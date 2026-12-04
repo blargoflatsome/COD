@@ -28,6 +28,19 @@ All in `content/journal/`:
 - **Sessions**: `sessions/c01-s03.md`, one per session. Frontmatter: `title`, `campaign` (a campaign slug), `session` (number), `summary`, optional `played` date (`2026-11-21`), `leftOff` (list), `tags`, `meanwhile`. The text below the frontmatter is the full write-up. The newest session's `leftOff` becomes "Where We Left Off".
 - **Quests**: `quests/<name>.md`. Frontmatter: `title`, `campaign` (a campaign slug, or `shared` to show it on the World tab), `status` (`active` or `completed`), `order`, `tags`.
 
+## Party Finder (`/schedule`)
+
+A scheduler for finding a day the whole party can play. It isn't in the menu; go to `/schedule` directly.
+
+1. Make an event and type in the players' names. Each player gets their own private link to send them.
+2. Players tap the days they're free (or maybe) for this month and next, then hit Save. No accounts.
+3. The host page (`/schedule/host/<id>/<key>`) shows the days everyone is free, the days that work if the maybes say yes, and the closest misses. **Set my days** adds the DM's own days.
+4. Alerts: install the free **ntfy** app on your phone and subscribe to the event's alert topic (shown when making an event, and under *Alerts and settings*). You get a notification whenever a player saves.
+
+The host link is the only way in to the results, so keep it private; anyone with it can see every answer. Events made on a device are listed on `/schedule` on that device.
+
+Where it lives: pages in `app/pages/schedule/`, the calendar in `app/components/schedule/MonthGrid.vue`, helpers in `app/composables/useSchedule.ts`, the API in `server/api/schedule/` and `server/utils/schedule.ts`. Data is kept in Netlify Blobs (no setup needed); in `npm run dev` it's kept in `.data/partyfinder`.
+
 ## Hidden pages
 
 Add `navigation: false` to a page's frontmatter to keep it out of the menu. Anyone with the link can still open it, so also add its path to `public/robots.txt` to keep search engines away.

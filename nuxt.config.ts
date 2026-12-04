@@ -45,6 +45,16 @@ export default defineNuxtConfig({
       }
     }
   },
+  nitro: {
+    // Party Finder (scheduler) data. On Netlify it lives in Netlify Blobs;
+    // in `npm run dev` it's kept in .data/partyfinder (gitignored).
+    storage: {
+      partyfinder: { driver: 'netlify-blobs', name: 'party-finder', consistency: 'strong' },
+    },
+    devStorage: {
+      partyfinder: { driver: 'fs', base: './.data/partyfinder' },
+    },
+  },
   routeRules: {
     // The journal moved from a single markdown page to /journal
     '/c/lore/journal': { redirect: '/journal' },

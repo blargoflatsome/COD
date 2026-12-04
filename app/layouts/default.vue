@@ -56,6 +56,9 @@ const pageRoutes = router
     // Exclude dynamic routes (e.g. individual journal sessions)
     if (route.path.includes(':')) return false
 
+    // Exclude the DM-only scheduler (Party Finder)
+    if (route.path.startsWith('/schedule')) return false
+
     // Otherwise, include
     return true
   })
