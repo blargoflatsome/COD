@@ -1,6 +1,6 @@
 <template>
-  <div class="pf my-6 max-w-2xl rounded-xl p-4 sm:p-6">
-    <h1 class="!mt-0">Party Finder</h1>
+  <div class="pf mx-auto max-w-2xl">
+    <h1>Party Finder</h1>
     <p class="text-gray-400">Find a day the whole party can play. Make an event, send each player their own link, and see which days work for everyone. Nobody needs an account.</p>
 
     <ClientOnly>
@@ -26,15 +26,6 @@
             </NuxtLink>
           </li>
         </ul>
-        <template #footer>
-          <UCollapsible>
-            <UButton label="Use on another device" variant="link" color="primary" icon="i-lucide-smartphone" trailing-icon="i-lucide-chevron-down" class="px-0" />
-            <template #content>
-              <p class="text-sm text-gray-400">Open this private link on your phone or another computer to see the same events and saved players there. Anyone with it can open all your events, so don't share it.</p>
-              <UButton color="primary" variant="outline" icon="i-lucide-copy" label="Copy my link" @click="copy(ownerLink(owner))" />
-            </template>
-          </UCollapsible>
-        </template>
       </UCard>
 
       <UCard class="my-6">
@@ -52,7 +43,7 @@
           <fieldset v-if="saved.length" class="space-y-2">
             <legend class="mb-2 text-sm font-medium text-white">Who's invited?</legend>
             <ul class="!my-0 flex flex-wrap gap-2 !pl-0 list-none">
-              <li v-for="p in saved" :key="p.id" class="!my-0 flex items-center rounded-md border border-gray-700 bg-gray-950">
+              <li v-for="p in saved" :key="p.id" class="!my-0 flex items-center rounded-md border border-default bg-black">
                 <UCheckbox :model-value="picked.includes(p.id)" :label="p.name" class="py-2 pl-3 pr-1" @update:model-value="toggle(p.id)" />
                 <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="`Forget ${p.name}`" @click="forget(p)" />
               </li>
@@ -84,7 +75,7 @@
 definePageMeta({ navigation: false })
 useSeoMeta({ title: 'Party Finder', robots: 'noindex, nofollow' })
 
-const { say, copy } = useScheduleActions()
+const { say } = useScheduleActions()
 
 const owner = ref('')
 const events = ref<(SavedEvent & Partial<OwnerEvent>)[]>([])

@@ -71,7 +71,6 @@ export function ownerKey() {
   }
   return k
 }
-export const ownerLink = (key: string) => `${location.origin}/schedule/o/${key}`
 
 export const playerLink = (id: string, token: string) => `${location.origin}/schedule/p/${id}/${token}`
 export const hostLink = (id: string, key: string) => `${location.origin}/schedule/host/${id}/${key}`

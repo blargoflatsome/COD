@@ -37,9 +37,9 @@ A scheduler for finding a day the whole party can play. It isn't in the menu; go
 3. The host page (`/schedule/host/<id>/<key>`) shows the days everyone is free, the days that work if the maybes say yes, and the closest misses. **Set my days** adds the DM's own days.
 4. Alerts: install the free **ntfy** app on your phone and subscribe to the event's alert topic (shown when making an event, and under *Alerts and settings*). You get a notification whenever a player saves.
 
-The host link is the only way in to the results, so keep it private; anyone with it can see every answer.
+The host link (shown at the top of the host page with a Copy button) is the only way in to the results, so keep it private; anyone with it can see every answer.
 
-`/schedule` lists your events and saved players. They're tied to a secret key kept on your device; **Use on another device** gives a private link (`/schedule/o/<key>`) that opens the same list on your phone or another computer. Anyone with that link can open all your events.
+`/schedule` lists your events and saved players. They're tied to a secret key kept in that browser, so another device starts with an empty list; open a host link there to add that event.
 
 Where it lives: pages in `app/pages/schedule/`, the calendar in `app/components/schedule/MonthGrid.vue`, helpers in `app/composables/useSchedule.ts`, the API in `server/api/schedule/` (your list is `owner/`) and `server/utils/schedule.ts`. The gray panel style is `.pf` in `main.css`. Data is kept in Netlify Blobs (no setup needed); in `npm run dev` it's kept in `.data/partyfinder`.
 

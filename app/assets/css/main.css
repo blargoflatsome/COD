@@ -364,18 +364,24 @@ a.journal-card:hover {
   background: var(--color-gray-darker);
 }
 
-/* Party Finder (/schedule): solid gray panels so forms are easy to read over the skull background */
+/* Party Finder (/schedule): opaque gray cards so the forms are easy to read over the skull
+   background, and Nuxt UI's surface colours set to the site's dark greys (they default to light) */
 .pf {
   --ui-text-highlighted: var(--color-white);
-  --ui-text: var(--color-gray-200);
-  --ui-text-toned: var(--color-gray-300);
-  --ui-text-muted: var(--color-gray-400);
-  --ui-text-dimmed: var(--color-gray-400);
-  background: var(--color-gray-950);
+  --ui-text: var(--color-gray-light);
+  --ui-text-toned: var(--color-gray-light);
+  --ui-text-muted: var(--color-gray-light);
+  --ui-text-dimmed: var(--color-gray-base);
+  --ui-bg-muted: var(--color-gray-darkest);
+  --ui-bg-elevated: var(--color-gray-darker);
+  --ui-bg-accented: var(--color-gray-darker);
+  --ui-border: var(--color-gray-darker);
+  --ui-border-muted: var(--color-gray-darker);
+  --ui-border-accented: var(--color-gray-dark);
 }
 .pf .bg-default {
-  background: var(--color-gray-900);
+  background: var(--color-gray-darkest);
 }
 .pf :is(input, textarea).bg-default {
-  background: var(--color-gray-950);
+  background: var(--color-black);
 }
