@@ -2,6 +2,7 @@
 .output
 .data
 .nuxt
+.nuxt-build
 .nitro
 .cache
 dist
@@ -26,3 +27,7 @@ logs
 # Claude Code: per-device settings and session worktrees
 .claude/settings.local.json
 .claude/worktrees/
+
+# Playwright
+/test-results/
+/playwright-report/

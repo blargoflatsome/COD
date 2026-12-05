@@ -1,7 +1,7 @@
 <template>
   <div>
     <h1>Journal</h1>
-    <p class="text-gray-300">What has happened so far, the quests still open, and where each party stands.</p>
+    <p class="text-toned">What has happened so far, the quests still open, and where each party stands.</p>
 
     <div v-if="activeTag" class="journal-callout flex flex-wrap items-center gap-3 my-4" style="border-left-color: var(--color-action-light)">
       <span>Showing everything tagged</span>

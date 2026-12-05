@@ -6,7 +6,7 @@
         <span v-if="member.npc" class="text-[0.65rem] uppercase tracking-wider text-dimmed border border-default rounded px-1">NPC</span>
       </div>
       <ul v-if="member.notes?.length" class="mt-2 space-y-1">
-        <li v-for="note in member.notes" :key="note" class="text-sm text-gray-300 flex gap-2">
+        <li v-for="note in member.notes" :key="note" class="text-sm text-toned flex gap-2">
           <span class="text-dimmed">•</span>{{ note }}
         </li>
       </ul>

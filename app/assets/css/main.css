@@ -97,22 +97,23 @@
 	--ui-error: var(--ui-color-error-500);
 	--ui-neutral: var(--ui-color-neutral-200);
 
-	--ui-text: var(--ui-color-neutral-800);
-	--ui-text-dimmed: var(--ui-color-neutral-400);
-	--ui-text-muted: var(--ui-color-neutral-600);
-	--ui-text-toned: var(--ui-color-neutral-700);
-	--ui-text-highlighted: var(--ui-color-neutral-900);
-	--ui-text-inverted: white;
+	/* The site is always dark: no light mode, so these are the only surface and text colours */
+	--ui-text: var(--color-gray-light);
+	--ui-text-dimmed: var(--color-gray-base);
+	--ui-text-muted: var(--color-gray-medium);
+	--ui-text-toned: var(--color-gray-light);
+	--ui-text-highlighted: var(--color-white);
+	--ui-text-inverted: var(--color-white);
 
-	--ui-bg-muted: var(--ui-color-neutral-50);
-	--ui-bg-elevated: var(--ui-color-neutral-100);
-	--ui-bg-accented: var(--ui-color-neutral-200);
-	--ui-bg-inverted: var(--ui-color-neutral-800);
+	--ui-bg-muted: var(--color-gray-darkest);
+	--ui-bg-elevated: var(--color-gray-darker);
+	--ui-bg-accented: var(--color-gray-darker);
+	--ui-bg-inverted: var(--color-white);
 
-	--ui-border: var(--ui-color-neutral-400);
-	--ui-border-muted: var(--ui-color-neutral-300);
-	--ui-border-accented: var(--ui-color-primary-600);
-	--ui-border-inverted: var(--ui-color-neutral-800);
+	--ui-border: var(--color-gray-darker);
+	--ui-border-muted: var(--color-gray-darkest);
+	--ui-border-accented: var(--color-gray-dark);
+	--ui-border-inverted: var(--color-white);
 
   --ui-header-height: auto;
 
@@ -120,6 +121,7 @@
   --color-gray-darker:  #4d4d4d;
   --color-gray-dark:    #6c6c6c;
   --color-gray-base:    #767676;
+  --color-gray-medium:  #a3a3a3;
   --color-gray-light:   #d5d5d5;
   --color-gray-lighter:#f3f3f3;
   --color-gray-lightest:#fafafa;
@@ -132,7 +134,6 @@
   --color-accent-lighter:#9D0208;
   --color-accent-fade:  #d48e8f40;
 
-  --ui-text-highlighted: var(--color-gray-600);
   --ui-bg: var(--color-black);
 }
 
@@ -328,6 +329,11 @@
     }
   }
 }
+/* Page titles keep their slate colour (Nuxt UI gives them text-highlighted, which is white) */
+h1.text-highlighted {
+  color: var(--color-gray-600);
+}
+
 /* Markdown h4s get Nuxt UI's dark "highlighted" grey, which is hard to read on black */
 .markdown h4 {
   color: var(--color-gray-lighter);
@@ -364,20 +370,10 @@ a.journal-card:hover {
   background: var(--color-gray-darker);
 }
 
-/* Party Finder (/schedule): opaque gray cards so the forms are easy to read over the skull
-   background, and Nuxt UI's surface colours set to the site's dark greys (they default to light) */
+/* Party Finder (/schedule): opaque gray cards so the forms are easy to read over the skull background */
 .pf {
-  --ui-text-highlighted: var(--color-white);
-  --ui-text: var(--color-gray-light);
-  --ui-text-toned: var(--color-gray-light);
-  --ui-text-muted: var(--color-gray-light);
-  --ui-text-dimmed: var(--color-gray-base);
-  --ui-bg-muted: var(--color-gray-darkest);
-  --ui-bg-elevated: var(--color-gray-darker);
-  --ui-bg-accented: var(--color-gray-darker);
-  --ui-border: var(--color-gray-darker);
-  --ui-border-muted: var(--color-gray-darker);
-  --ui-border-accented: var(--color-gray-dark);
+  /* the default red is too dark to read on the gray cards */
+  --ui-error: var(--ui-color-error-300);
 }
 .pf .bg-default {
   background: var(--color-gray-darkest);

@@ -6,7 +6,7 @@
       <span v-if="session.played" class="text-xs text-dimmed">· {{ formatDate(session.played) }}</span>
     </div>
     <div class="text-lg font-bold text-white">{{ session.title }}</div>
-    <p class="text-sm font-normal text-gray-300 my-1">{{ session.summary }}</p>
+    <p class="text-sm font-normal text-toned my-1">{{ session.summary }}</p>
   </NuxtLink>
 </template>
 

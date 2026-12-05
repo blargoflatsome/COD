@@ -4,6 +4,11 @@ import tailwind from '@tailwindcss/vite'
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
+  // Production builds use their own folder and content database, so `npm run build` never touches what a running dev server uses
+  $production: {
+    buildDir: '.nuxt-build',
+    content: { _localDatabase: { type: 'sqlite', filename: '.data/content/build.sqlite' } },
+  },
     modules: [
     '@nuxt/content',
     '@nuxt/eslint',
@@ -21,6 +26,8 @@ export default defineNuxtConfig({
     typeCheck: true,
   },
   ui: {
+    // The site is always dark: no light mode or colour-mode switching
+    colorMode: false,
 		theme: {
 			colors: [
 				'primary',
