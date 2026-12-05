@@ -1,3 +1,5 @@
 User-Agent: *
 # Player-only pages: reachable by link, but kept out of search engines
 Disallow: /c/npc/bernard-holloway-brief
+# Party Finder (scheduler): private links for the DM and players
+Disallow: /schedule
