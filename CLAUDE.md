@@ -5,6 +5,7 @@ The campaign website for the players: lore, NPCs, locations, mechanics and the s
 **Start every session by reading this file and [README.md](README.md) (where things live, and the Journal's frontmatter fields). Then read only the files the task touches.**
 
 ## Key rules
+- **Coding standards:** before any code change, read `F:\Brain\llm Wiki\Mentok\rules\coding.md`. Propose anything not explicitly asked for and wait for an OK before building it.
 - **Don't guess.** If it's unclear what a page, mechanic or NPC should say, ask. Never invent lore, rules, names, dates or what happened in a session; the campaign's facts come from the user.
 - **The site is public and the players read it.** Never put GM secrets, plans or spoilers in `content/` unless the user says the players may see them. A page with `navigation: false` is only hidden from the menu: anyone with the link can open it. Every hidden page also goes in `public/robots.txt`.
 - **The GM vault** (`F:\D&D\oblivion-vault`, see the `catacombs-vault-gm` skill) is where campaign facts and images come from. Read it; never edit it from this project. Copy only what the user says the players may see.
@@ -16,7 +17,8 @@ The campaign website for the players: lore, NPCs, locations, mechanics and the s
 - **Accessibility:** WCAG 2.2 Level AA. Real headings in order, alt text on every image, visible focus, keyboard use, readable contrast on the dark theme, tap targets ≥24 px. Everything must work at 320 px wide on iPhone Safari and Android Chrome.
 - **Modern web:** for HTML, CSS and browser JS, use the `modern-web-guidance` skill before writing ad-hoc solutions (Baseline Widely available; newer features only with a fallback). Keep its note in replies to a line or two.
 - **Moved or renamed pages** get a redirect in `routeRules` in `nuxt.config.ts` so old links the players saved keep working.
-- **Checking work:** there are no automated tests. After a change run `npm run lint` and `npm run build` (it also type-checks), and look at the changed pages in the dev server at desktop and phone width. No screenshots unless the user asks.
+- **Checking work:** after a change run `npm run lint`, `npm run build` (it also type-checks) and `npm run check:a11y` (axe, WCAG 2.2 AA, in `tests/`; add new pages there), and look at the changed pages in the dev server at desktop and phone width. CI runs lint, typecheck and the accessibility check on every pull request. No screenshots unless the user asks.
+- **Dark only:** the site has no light mode. Colours come from the theme (`text-muted`, `bg-elevated`, `border-default`…) or the `--color-*` tokens in `main.css`; lint rejects Tailwind's numbered greys.
 - **Git and deploys:** every push or merge to `master` deploys to Netlify (live at https://catacombsofdespair.netlify.app/), and the free plan allows about 20 production deploys a month. Work on a branch per change, batch small content edits together, and merge to `master` once per change, only when the user says to merge.
 - Confirm before deleting or renaming content pages or images.
 - Secrets (if any are ever needed) live only in `.env` (gitignored). Ask for each one when first needed.

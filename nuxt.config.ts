@@ -1,9 +1,16 @@
 import tailwind from '@tailwindcss/vite'
 
+// `nuxt build` / `nuxt generate` use their own folder and content database, so a build never
+// touches what a running dev server uses. (`nuxt prepare` and typecheck still use .nuxt.)
+// (Node's types aren't loaded for this file, hence the cast.)
+const argv = (globalThis as { process?: { argv: string[] } }).process?.argv ?? []
+const isBuild = argv.some(arg => arg === 'build' || arg === 'generate')
+
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
+  ...(isBuild && { buildDir: '.nuxt-build' }),
     modules: [
     '@nuxt/content',
     '@nuxt/eslint',
@@ -21,6 +28,8 @@ export default defineNuxtConfig({
     typeCheck: true,
   },
   ui: {
+    // The site is always dark: no light mode or colour-mode switching
+    colorMode: false,
 		theme: {
 			colors: [
 				'primary',
@@ -34,6 +43,7 @@ export default defineNuxtConfig({
 		},
 	},
   content: {
+    ...(isBuild && { _localDatabase: { type: 'sqlite' as const, filename: '.data/content/build.sqlite' } }),
     renderer: {
       anchorLinks: {
         h1: false,

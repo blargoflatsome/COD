@@ -1,21 +1,21 @@
 <template>
   <div class="pf mx-auto max-w-2xl">
     <h1>Party Finder</h1>
-    <p class="text-gray-400">Find a day the whole party can play. Make an event, send each player their own link, and see which days work for everyone. Nobody needs an account.</p>
+    <p class="text-muted">Find a day the whole party can play. Make an event, send each player their own link, and see which days work for everyone. Nobody needs an account.</p>
 
     <ClientOnly>
       <UCard class="my-6">
         <template #header>
           <h2 class="!my-0 text-lg">Your events</h2>
         </template>
-        <p v-if="loading" class="!my-0 text-gray-400">Loading…</p>
-        <p v-else-if="!events.length" class="!my-0 text-gray-400">No events yet. Make one below.</p>
+        <p v-if="loading" class="!my-0 text-muted">Loading…</p>
+        <p v-else-if="!events.length" class="!my-0 text-muted">No events yet. Make one below.</p>
         <ul v-else class="divide-y divide-default !my-0 !pl-0 list-none">
           <li v-for="e in events" :key="e.id" class="!my-0">
             <NuxtLink :to="`/schedule/host/${e.id}/${e.hostKey}`" class="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3 no-underline">
               <span>
                 <strong class="block text-white">{{ e.title }}</strong>
-                <span class="text-sm text-gray-400">{{ monthRange(e) }}<template v-if="e.createdAt"> · made {{ timeAgo(e.createdAt) }}</template></span>
+                <span class="text-sm text-muted">{{ monthRange(e) }}<template v-if="e.createdAt"> · made {{ timeAgo(e.createdAt) }}</template></span>
               </span>
               <UBadge
                 v-if="e.players"
@@ -48,7 +48,7 @@
                 <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="`Forget ${p.name}`" @click="forget(p)" />
               </li>
             </ul>
-            <p class="!my-0 text-sm text-gray-400">Tick the players for this event. Their days from last time will be filled in for them.</p>
+            <p class="!my-0 text-sm text-muted">Tick the players for this event. Their days from last time will be filled in for them.</p>
           </fieldset>
 
           <UFormField :label="saved.length ? 'Anyone new?' : 'Who\'s invited?'" :help="`One name per line. Players pick days in ${monthsLabel}.${saved.length ? '' : ' Everyone you add is saved for next time.'}`">
@@ -57,7 +57,7 @@
           <UCollapsible>
             <UButton label="Phone alerts (ntfy)" variant="link" color="primary" icon="i-lucide-bell" trailing-icon="i-lucide-chevron-down" class="px-0" />
             <template #content>
-              <p class="text-sm text-gray-400">Install the free ntfy app, tap +, and subscribe to this topic. You'll get a notification whenever a player saves. Anyone who knows the topic name could see the alerts, so keep it random.</p>
+              <p class="text-sm text-muted">Install the free ntfy app, tap +, and subscribe to this topic. You'll get a notification whenever a player saves. Anyone who knows the topic name could see the alerts, so keep it random.</p>
               <UFormField label="Alert topic">
                 <UInput v-model="topic" maxlength="64" class="w-full" />
               </UFormField>

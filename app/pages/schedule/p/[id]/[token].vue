@@ -1,6 +1,6 @@
 <template>
   <div class="pf mx-auto max-w-2xl pb-28">
-    <p v-if="loading" class="text-gray-400">Loading…</p>
+    <p v-if="loading" class="text-muted">Loading…</p>
 
     <UCard v-else-if="loadError" class="my-6">
       <h1 class="!mt-0 text-2xl">Hmm, that link didn't work</h1>
@@ -17,14 +17,14 @@
 
       <UAlert v-if="prefilled" class="my-4" color="info" variant="subtle" icon="i-lucide-history" title="We filled in your days from last time." description="Change anything that's different, then hit Save." />
 
-      <ul class="!my-4 flex flex-wrap gap-x-5 gap-y-2 !pl-0 list-none text-sm text-gray-400">
+      <ul class="!my-4 flex flex-wrap gap-x-5 gap-y-2 !pl-0 list-none text-sm text-muted">
         <li class="!my-0 flex items-center gap-2"><span class="size-3.5 rounded border border-slateSuccess-300 bg-slateSuccess-600" aria-hidden="true" /> Tap once: Free</li>
         <li class="!my-0 flex items-center gap-2"><span class="size-3.5 rounded border border-slateWarning-300 bg-slateWarning-800" aria-hidden="true" /> Twice: Maybe</li>
-        <li class="!my-0 flex items-center gap-2"><span class="size-3.5 rounded border border-gray-600" aria-hidden="true" /> Three times: clear</li>
+        <li class="!my-0 flex items-center gap-2"><span class="size-3.5 rounded border border-accented" aria-hidden="true" /> Three times: clear</li>
       </ul>
 
       <UCard>
-        <p class="!mt-0 text-sm"><strong>Quick fill:</strong> <span class="text-gray-400">mark every…</span></p>
+        <p class="!mt-0 text-sm"><strong>Quick fill:</strong> <span class="text-muted">mark every…</span></p>
         <div class="flex flex-wrap gap-2">
           <UButton v-for="(d, i) in WEEKDAYS" :key="d" :label="d" color="primary" variant="outline" size="sm" @click="fillWeekday(i)" />
           <UButton label="Clear" color="error" variant="ghost" size="sm" @click="clearAll" />
@@ -39,7 +39,7 @@
 
       <div class="fixed inset-x-0 bottom-0 z-40 border-t border-default bg-default/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
         <UContainer class="flex items-center justify-between gap-3 py-3">
-          <span class="text-sm text-gray-400" aria-live="polite">{{ status }}</span>
+          <span class="text-sm text-muted" aria-live="polite">{{ status }}</span>
           <UButton color="secondary" size="lg" label="Save" :loading="saving" :disabled="!dirty && !!savedAt" @click="save" />
         </UContainer>
       </div>

@@ -1,6 +1,6 @@
 <template>
   <div class="pf mx-auto max-w-3xl">
-    <p v-if="loading" class="text-gray-400">Loading…</p>
+    <p v-if="loading" class="text-muted">Loading…</p>
 
     <UCard v-else-if="loadError" class="my-6">
       <h1 class="!mt-0 text-2xl">Can't open this event</h1>
@@ -14,13 +14,13 @@
         <h1>{{ data.title }}</h1>
         <UBadge v-if="newCount" color="secondary" size="lg" :label="`${newCount} new`" />
       </div>
-      <p class="text-sm text-gray-400">{{ players.filter(p => p.savedAt).length }} of {{ players.length }} players have answered.</p>
+      <p class="text-sm text-muted">{{ players.filter(p => p.savedAt).length }} of {{ players.length }} players have answered.</p>
 
       <!-- Host link: the only way back in to this page, so it's up front -->
       <UCard class="my-6">
         <template #header>
           <h2 class="!my-0 text-lg">Your private host link</h2>
-          <p class="!mb-0 text-sm text-gray-400">Bookmark it or keep it somewhere safe. It's the only way back to this page, and anyone with it can see everyone's answers.</p>
+          <p class="!mb-0 text-sm text-muted">Bookmark it or keep it somewhere safe. It's the only way back to this page, and anyone with it can see everyone's answers.</p>
         </template>
         <div class="flex flex-wrap gap-2">
           <UInput :model-value="hostUrl" readonly aria-label="Your private host link" class="min-w-0 flex-1 basis-56" @focus="($event.target as HTMLInputElement).select()" />
@@ -33,14 +33,14 @@
         <template #header>
           <h2 class="!my-0 text-lg">Best days</h2>
         </template>
-        <p v-if="!players.some(p => p.savedAt)" class="!my-0 text-gray-400">No players have answered yet. Send them their links below.</p>
+        <p v-if="!players.some(p => p.savedAt)" class="!my-0 text-muted">No players have answered yet. Send them their links below.</p>
         <template v-else>
           <template v-if="best.everyone.length">
             <h3 class="!mt-0 text-base !text-slateSuccess-300">Everyone's free ({{ best.everyone.length }})</h3>
             <ul class="divide-y divide-default !my-0 !pl-0 list-none">
               <li v-for="r in best.everyone" :key="r.d" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-2">
                 <UButton variant="link" color="primary" class="px-0 text-base font-bold" :label="niceDate(r.d, true)" @click="pick(r.d)" />
-                <span class="text-sm text-gray-400">All {{ people.length }}</span>
+                <span class="text-sm text-muted">All {{ people.length }}</span>
               </li>
             </ul>
           </template>
@@ -51,7 +51,7 @@
             <ul class="divide-y divide-default !my-0 !pl-0 list-none">
               <li v-for="r in best.withMaybes" :key="r.d" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-2">
                 <UButton variant="link" color="primary" class="px-0 text-base font-bold" :label="niceDate(r.d, true)" @click="pick(r.d)" />
-                <span class="text-sm text-gray-400">Maybe: {{ names(r.maybe) }}</span>
+                <span class="text-sm text-muted">Maybe: {{ names(r.maybe) }}</span>
               </li>
             </ul>
           </template>
@@ -61,12 +61,12 @@
             <ul class="divide-y divide-default !my-0 !pl-0 list-none">
               <li v-for="r in best.near" :key="r.d" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-2">
                 <UButton variant="link" color="primary" class="px-0 text-base font-bold" :label="niceDate(r.d, true)" @click="pick(r.d)" />
-                <span class="text-sm text-gray-400">Missing {{ names([...r.busy, ...r.waiting]) }}</span>
+                <span class="text-sm text-muted">Missing {{ names([...r.busy, ...r.waiting]) }}</span>
               </li>
             </ul>
           </template>
 
-          <p v-if="!allAnswered" class="!mb-0 text-sm text-gray-400">Still waiting on {{ names(people.filter(p => !p.savedAt)) }}.</p>
+          <p v-if="!allAnswered" class="!mb-0 text-sm text-muted">Still waiting on {{ names(people.filter(p => !p.savedAt)) }}.</p>
         </template>
       </UCard>
 
@@ -75,7 +75,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="!my-0 text-lg">Your availability</h2>
-            <p class="!my-1 text-sm text-gray-400">Mark your own days so they count too.</p>
+            <p class="!my-1 text-sm text-muted">Mark your own days so they count too.</p>
           </div>
           <div class="flex items-center gap-3">
             <UBadge :color="host?.savedAt ? 'success' : 'neutral'" variant="subtle" :label="host?.savedAt ? `Saved ${timeAgo(host.savedAt)}` : 'Not set'" />
@@ -88,7 +88,7 @@
       <UCard class="my-6">
         <template #header>
           <h2 class="!my-0 text-lg">Calendar</h2>
-          <p class="!mb-0 text-sm text-gray-400">Solid green: everyone's free. The bar shows how many can make it. Tap a day to see who.</p>
+          <p class="!mb-0 text-sm text-muted">Solid green: everyone's free. The bar shows how many can make it. Tap a day to see who.</p>
         </template>
         <ScheduleMonthGrid v-for="m in data.months" :key="m" :month="m" :cell="heatCell" :selected="selected" @tap="pick" />
       </UCard>
@@ -99,7 +99,7 @@
           <template v-if="selectedRow.free.length"><dt class="font-semibold text-slateSuccess-300">Free</dt><dd class="!ml-0">{{ names(selectedRow.free) }}</dd></template>
           <template v-if="selectedRow.maybe.length"><dt class="font-semibold text-slateWarning-300">Maybe</dt><dd class="!ml-0">{{ names(selectedRow.maybe) }}</dd></template>
           <template v-if="selectedRow.busy.length"><dt class="font-semibold">Busy</dt><dd class="!ml-0">{{ names(selectedRow.busy) }}</dd></template>
-          <template v-if="selectedRow.waiting.length"><dt class="font-semibold text-gray-400">No answer</dt><dd class="!ml-0">{{ names(selectedRow.waiting) }}</dd></template>
+          <template v-if="selectedRow.waiting.length"><dt class="font-semibold text-muted">No answer</dt><dd class="!ml-0">{{ names(selectedRow.waiting) }}</dd></template>
         </dl>
         <UButton class="mt-4" color="primary" variant="outline" icon="i-lucide-copy" label="Copy date" @click="copy(`${data.title}: ${niceDate(selectedRow.d, true)}`, 'Date copied')" />
       </UCard>
@@ -108,7 +108,7 @@
       <UCard class="my-6">
         <template #header>
           <h2 class="!my-0 text-lg">Players and links</h2>
-          <p class="!mb-0 text-sm text-gray-400">Each person gets their own link. Send it however you like.</p>
+          <p class="!mb-0 text-sm text-muted">Each person gets their own link. Send it however you like.</p>
         </template>
         <ul class="divide-y divide-default !my-0 !pl-0 list-none">
           <li v-for="p in players" :key="p.token" class="!my-0 py-3">
@@ -125,7 +125,7 @@
                 <UButton color="error" variant="ghost" icon="i-lucide-x" :aria-label="`Remove ${p.name}`" @click="removePlayer(p)" />
               </div>
             </div>
-            <p v-if="p.note" class="!mb-0 text-sm text-gray-400">Note: {{ p.note }}</p>
+            <p v-if="p.note" class="!mb-0 text-sm text-muted">Note: {{ p.note }}</p>
           </li>
         </ul>
         <form class="mt-4 flex flex-wrap gap-2" @submit.prevent="addPlayer">
@@ -140,7 +140,7 @@
           <UButton label="Alerts and settings" variant="link" color="primary" icon="i-lucide-settings" trailing-icon="i-lucide-chevron-down" class="px-0 text-base font-semibold" />
           <template #content>
             <div class="space-y-4 pt-3">
-              <p class="!my-0 text-sm text-gray-400">Phone alerts use the free ntfy app. Subscribe to this topic in the app to get a notification whenever someone saves.</p>
+              <p class="!my-0 text-sm text-muted">Phone alerts use the free ntfy app. Subscribe to this topic in the app to get a notification whenever someone saves.</p>
               <UFormField label="Alert topic">
                 <UInput v-model="topic" maxlength="64" class="w-full" />
               </UFormField>

@@ -20,8 +20,8 @@
           <div class="flex flex-col">
             <h2 class="text-muted text-base">Useful Links</h2>
             <ul class="list-disc list-inside text-muted text-sm">
-              <li><a href="https://www.aftermidnightgaming.com/wp-content/uploads/2021/02/727668-Discerning_Merchants_Price_Guide_v4.1.pdf" target="_blank" rel="noopener">Discerning Merchants Price Guide</a></li>
-              <li><a href="https://www.dndbeyond.com/campaigns/join/58697612909311391" target="_blank" rel="noopener">Join Campaign</a></li>
+              <li><a href="https://www.aftermidnightgaming.com/wp-content/uploads/2021/02/727668-Discerning_Merchants_Price_Guide_v4.1.pdf" target="_blank" rel="noopener" class="inline-block py-1">Discerning Merchants Price Guide</a></li>
+              <li><a href="https://www.dndbeyond.com/campaigns/join/58697612909311391" target="_blank" rel="noopener" class="inline-block py-1">Join Campaign</a></li>
             </ul>
           </div>
         </template>

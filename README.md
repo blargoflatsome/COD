@@ -9,7 +9,10 @@ npm install
 npm run dev        # http://localhost:3000
 npm run build      # production build (also type-checks)
 npm run lint
+npm run check:a11y # accessibility check (WCAG 2.2 AA) of the main pages
 ```
+
+`npm run build` uses its own folders (`.nuxt-build`, `.data/content/build.sqlite`), so it's safe to run while `npm run dev` is running. The first time you run `check:a11y`, install its browser with `npx playwright install chromium`. GitHub runs lint, typecheck and the accessibility check on every pull request (`.github/workflows/check.yml`).
 
 ## Where things live
 
