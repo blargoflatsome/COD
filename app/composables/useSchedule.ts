@@ -19,6 +19,9 @@ export interface HostData {
   people: SchedulePerson[]
 }
 export interface SavedEvent { id: string, hostKey: string, title: string, createdAt: string }
+export interface OwnerEvent extends SavedEvent { months: string[], players: number, answered: number }
+export interface SavedPerson { id: string, name: string, isHost: boolean, savedAt: string | null }
+export interface OwnerData { events: OwnerEvent[], people: SavedPerson[] }
 
 export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -58,6 +61,17 @@ export function randomTopic() {
   const bytes = crypto.getRandomValues(new Uint8Array(8))
   return 'cod-party-' + Array.from(bytes, b => (b % 36).toString(36)).join('')
 }
+
+// The DM's secret key for their saved events and players list, kept on this device
+export function ownerKey() {
+  let k = local.get('pf_owner', '')
+  if (!/^[\w-]{16,40}$/.test(k)) {
+    k = Array.from(crypto.getRandomValues(new Uint8Array(24)), b => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'[b & 63]).join('')
+    local.set('pf_owner', k)
+  }
+  return k
+}
+export const ownerLink = (key: string) => `${location.origin}/schedule/o/${key}`
 
 export const playerLink = (id: string, token: string) => `${location.origin}/schedule/p/${id}/${token}`
 export const hostLink = (id: string, key: string) => `${location.origin}/schedule/host/${id}/${key}`

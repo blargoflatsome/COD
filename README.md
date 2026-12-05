@@ -32,14 +32,16 @@ All in `content/journal/`:
 
 A scheduler for finding a day the whole party can play. It isn't in the menu; go to `/schedule` directly.
 
-1. Make an event and type in the players' names. Each player gets their own private link to send them.
-2. Players tap the days they're free (or maybe) for this month and next, then hit Save. No accounts.
+1. Make an event: tick players you've invited before, or type in new names (they're saved for next time). Each player gets their own private link to send them.
+2. Players tap the days they're free (or maybe) for this month and next, then hit Save. No accounts. On a new event their days from last time are filled in for them (the same dates, or their usual weekdays), so they only adjust and save.
 3. The host page (`/schedule/host/<id>/<key>`) shows the days everyone is free, the days that work if the maybes say yes, and the closest misses. **Set my days** adds the DM's own days.
 4. Alerts: install the free **ntfy** app on your phone and subscribe to the event's alert topic (shown when making an event, and under *Alerts and settings*). You get a notification whenever a player saves.
 
-The host link is the only way in to the results, so keep it private; anyone with it can see every answer. Events made on a device are listed on `/schedule` on that device.
+The host link is the only way in to the results, so keep it private; anyone with it can see every answer.
 
-Where it lives: pages in `app/pages/schedule/`, the calendar in `app/components/schedule/MonthGrid.vue`, helpers in `app/composables/useSchedule.ts`, the API in `server/api/schedule/` and `server/utils/schedule.ts`. Data is kept in Netlify Blobs (no setup needed); in `npm run dev` it's kept in `.data/partyfinder`.
+`/schedule` lists your events and saved players. They're tied to a secret key kept on your device; **Use on another device** gives a private link (`/schedule/o/<key>`) that opens the same list on your phone or another computer. Anyone with that link can open all your events.
+
+Where it lives: pages in `app/pages/schedule/`, the calendar in `app/components/schedule/MonthGrid.vue`, helpers in `app/composables/useSchedule.ts`, the API in `server/api/schedule/` (your list is `owner/`) and `server/utils/schedule.ts`. The gray panel style is `.pf` in `main.css`. Data is kept in Netlify Blobs (no setup needed); in `npm run dev` it's kept in `.data/partyfinder`.
 
 ## Hidden pages
 

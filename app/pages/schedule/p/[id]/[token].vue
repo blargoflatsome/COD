@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-2xl pb-28">
+  <div class="pf my-6 mb-28 max-w-2xl rounded-xl p-4 sm:p-6">
     <p v-if="loading" class="text-gray-400">Loading…</p>
 
     <UCard v-else-if="loadError" class="my-6">
@@ -14,6 +14,8 @@
       <h1>{{ info.isHost ? 'Your availability' : `Hey ${info.name}!` }}</h1>
       <p v-if="info.isHost">For {{ info.title }}.</p>
       <p v-else>When can you play <strong>{{ info.title }}</strong>? Tap every day that works for you, then hit Save.</p>
+
+      <UAlert v-if="prefilled" class="my-4" color="info" variant="subtle" icon="i-lucide-history" title="We filled in your days from last time." description="Change anything that's different, then hit Save." />
 
       <ul class="!my-4 flex flex-wrap gap-x-5 gap-y-2 !pl-0 list-none text-sm text-gray-400">
         <li class="!my-0 flex items-center gap-2"><span class="size-3.5 rounded border border-slateSuccess-300 bg-slateSuccess-600" aria-hidden="true" /> Tap once: Free</li>
@@ -51,7 +53,7 @@ import type { Cell } from '~/components/schedule/MonthGrid.vue'
 definePageMeta({ navigation: false })
 useSeoMeta({ title: 'Pick your days', robots: 'noindex, nofollow' })
 
-interface PlayerInfo { title: string, months: string[], name: string, isHost: boolean, days: Record<string, DayState>, note: string, savedAt: string | null }
+interface PlayerInfo { title: string, months: string[], name: string, isHost: boolean, days: Record<string, DayState>, suggested: Record<string, DayState>, note: string, savedAt: string | null }
 
 const route = useRoute()
 const id = String(route.params.id)
@@ -67,6 +69,7 @@ const savedAt = ref<string | null>(null)
 const dirty = ref(false)
 const saving = ref(false)
 const backLink = ref('')
+const prefilled = ref(false)
 
 const status = computed(() => dirty.value ? 'Unsaved changes' : savedAt.value ? `Saved ${timeAgo(savedAt.value)}` : 'Not saved yet')
 
@@ -75,6 +78,14 @@ onMounted(async () => {
     const r = await $fetch<PlayerInfo>(`/api/schedule/p/${id}/${token}`)
     info.value = r
     days.value = { ...r.days }
+    // First visit: start from the days they gave last time
+    const today = todayStr()
+    const suggested = Object.entries(r.suggested ?? {}).filter(([d]) => d >= today)
+    if (!r.savedAt && suggested.length) {
+      days.value = Object.fromEntries(suggested)
+      prefilled.value = true
+      dirty.value = true
+    }
     note.value = r.note
     savedAt.value = r.savedAt
     const saved = local.get<SavedEvent[]>('pf_events', []).find(e => e.id === id)
