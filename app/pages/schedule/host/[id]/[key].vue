@@ -1,5 +1,5 @@
 <template>
-  <div class="pf my-6 max-w-3xl rounded-xl p-4 sm:p-6">
+  <div class="pf mx-auto max-w-3xl">
     <p v-if="loading" class="text-gray-400">Loading…</p>
 
     <UCard v-else-if="loadError" class="my-6">
@@ -15,6 +15,18 @@
         <UBadge v-if="newCount" color="secondary" size="lg" :label="`${newCount} new`" />
       </div>
       <p class="text-sm text-gray-400">{{ players.filter(p => p.savedAt).length }} of {{ players.length }} players have answered.</p>
+
+      <!-- Host link: the only way back in to this page, so it's up front -->
+      <UCard class="my-6">
+        <template #header>
+          <h2 class="!my-0 text-lg">Your private host link</h2>
+          <p class="!mb-0 text-sm text-gray-400">Bookmark it or keep it somewhere safe. It's the only way back to this page, and anyone with it can see everyone's answers.</p>
+        </template>
+        <div class="flex flex-wrap gap-2">
+          <UInput :model-value="hostUrl" readonly aria-label="Your private host link" class="min-w-0 flex-1 basis-56" @focus="($event.target as HTMLInputElement).select()" />
+          <UButton color="secondary" icon="i-lucide-copy" label="Copy" @click="copy(hostUrl, 'Host link copied')" />
+        </div>
+      </UCard>
 
       <!-- Best days -->
       <UCard class="my-6">
@@ -136,11 +148,6 @@
                 <UButton color="primary" variant="outline" label="Save topic" @click="saveTopic" />
                 <UButton color="primary" variant="ghost" icon="i-lucide-bell" label="Send test alert" @click="testAlert" />
               </div>
-              <div>
-                <p class="!mb-1 font-semibold">Your private host link</p>
-                <p class="!mt-0 text-sm text-gray-400">Bookmark it or keep it somewhere safe. Anyone with this link can see everyone's answers.</p>
-                <UButton color="primary" variant="outline" icon="i-lucide-copy" label="Copy host link" @click="copy(hostLink(id, key))" />
-              </div>
               <UButton color="error" variant="ghost" icon="i-lucide-trash-2" label="Delete event" @click="deleteEvent" />
             </div>
           </template>
@@ -170,6 +177,7 @@ const lastSeen = ref<string | null>(null)
 const newName = ref('')
 const topic = ref('')
 const api = `/api/schedule/host/${id}/${key}`
+const hostUrl = ref('')
 
 const people = computed(() => data.value?.people ?? [])
 const players = computed(() => people.value.filter(p => !p.isHost))
@@ -231,6 +239,7 @@ async function load() {
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(async () => {
   lastSeen.value = local.get<string | null>(seenKey, null)
+  hostUrl.value = hostLink(id, key)
   try {
     await load()
     // Remember this event on this device so it shows on the Party Finder page
