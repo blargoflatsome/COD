@@ -363,3 +363,19 @@ a.journal-card:hover {
   width: 2px;
   background: var(--color-gray-darker);
 }
+
+/* Party Finder (/schedule): solid gray panels so forms are easy to read over the skull background */
+.pf {
+  --ui-text-highlighted: var(--color-white);
+  --ui-text: var(--color-gray-200);
+  --ui-text-toned: var(--color-gray-300);
+  --ui-text-muted: var(--color-gray-400);
+  --ui-text-dimmed: var(--color-gray-400);
+  background: var(--color-gray-950);
+}
+.pf .bg-default {
+  background: var(--color-gray-900);
+}
+.pf :is(input, textarea).bg-default {
+  background: var(--color-gray-950);
+}

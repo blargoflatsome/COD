@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-3xl">
+  <div class="pf my-6 max-w-3xl rounded-xl p-4 sm:p-6">
     <p v-if="loading" class="text-gray-400">Loading…</p>
 
     <UCard v-else-if="loadError" class="my-6">

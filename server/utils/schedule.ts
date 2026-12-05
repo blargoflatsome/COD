@@ -5,7 +5,7 @@
 import type { H3Event } from 'h3'
 
 export type DayState = 'free' | 'maybe'
-export interface Person { name: string, token: string, isHost?: boolean }
+export interface Person { name: string, token: string, isHost?: boolean, rosterId?: string }
 export interface ScheduleEvent {
   id: string
   hostKey: string
@@ -14,6 +14,7 @@ export interface ScheduleEvent {
   ntfyTopic: string
   createdAt: string
   people: Person[]
+  ownerKey?: string
 }
 export interface ScheduleResponse { days: Record<string, DayState>, note: string, savedAt: string }
 
@@ -64,6 +65,83 @@ export async function getResponses(id: string) {
     if (r) out[k.split(':').pop()!] = r
   }
   return out
+}
+
+// The DM's own list, found by a secret owner key kept on their devices:
+// every event they made, and everyone they've invited with the days they last gave.
+export interface RosterPerson {
+  id: string
+  name: string
+  isHost?: boolean
+  days: Record<string, DayState> // every date they've answered, newest answer wins
+  months: string[] // the months those answers cover
+  note: string
+  savedAt: string | null
+}
+export interface OwnerEvent { id: string, hostKey: string, title: string, createdAt: string }
+export interface Owner { events: OwnerEvent[], people: RosterPerson[] }
+
+const ownerKeyOk = (k: unknown): k is string => typeof k === 'string' && /^[\w-]{16,40}$/.test(k)
+export async function getOwner(key: unknown): Promise<Owner | null> {
+  if (!ownerKeyOk(key)) return null
+  return (await store().getItem<Owner>(`owner:${key}`)) ?? { events: [], people: [] }
+}
+export const saveOwner = (key: string, o: Owner) => store().setItem(`owner:${key}`, o)
+
+// Find someone on the list by name (any case), or add them
+export function rosterPerson(o: Owner, name: string, isHost = false) {
+  const found = o.people.find(p => isHost ? p.isHost : !p.isHost && p.name.toLowerCase() === name.toLowerCase())
+  if (found) {
+    if (isHost) found.name = name
+    return found
+  }
+  const p: RosterPerson = { id: newId(), name, isHost, days: {}, months: [], note: '', savedAt: null }
+  o.people.push(p)
+  return p
+}
+
+// Days to start someone off with on a new event: the same dates if they already
+// answered them, otherwise their usual weekdays from past answers.
+export function suggestDays(p: RosterPerson, months: string[]) {
+  const out: Record<string, DayState> = {}
+  if (!p.savedAt) return out
+  // Only dates from their first answer on (earlier days in a month couldn't be picked)
+  const first = Object.keys(p.days).sort()[0] ?? ''
+  const pastDates = p.months.flatMap(allDates).filter(d => d >= first)
+  const usual = [0, 1, 2, 3, 4, 5, 6].map((dow) => {
+    const same = pastDates.filter(d => weekday(d) === dow)
+    if (!same.length) return undefined
+    const free = same.filter(d => p.days[d] === 'free').length
+    const any = same.filter(d => p.days[d]).length
+    return free * 2 >= same.length ? 'free' : any * 2 >= same.length ? 'maybe' : undefined
+  })
+  for (const d of months.flatMap(allDates)) {
+    const v = p.months.includes(d.slice(0, 7)) ? p.days[d] : usual[weekday(d)]
+    if (v) out[d] = v
+  }
+  return out
+}
+const weekday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay()
+function allDates(ym: string) {
+  const [y, m] = ym.split('-').map(Number) as [number, number]
+  const n = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`)
+}
+
+// After someone saves, remember their days on the DM's list for next time
+export async function rememberDays(ev: ScheduleEvent, person: Person, r: ScheduleResponse) {
+  if (!ev.ownerKey || !person.rosterId) return
+  const o = await getOwner(ev.ownerKey)
+  const p = o?.people.find(x => x.id === person.rosterId)
+  if (!o || !p) return
+  const kept = Object.entries(p.days).filter(([d]) => !ev.months.includes(d.slice(0, 7)))
+  p.days = { ...Object.fromEntries(kept), ...r.days }
+  // Keep only the last 6 months of answers
+  p.months = [...new Set([...p.months, ...ev.months])].sort().slice(-6)
+  p.days = Object.fromEntries(Object.entries(p.days).filter(([d]) => p.months.includes(d.slice(0, 7))))
+  p.note = r.note
+  p.savedAt = r.savedAt
+  await saveOwner(ev.ownerKey, o)
 }
 
 export const getResponse = (id: string, token: string) => store().getItem<ScheduleResponse>(respKey(id, token))

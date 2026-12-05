@@ -9,6 +9,7 @@ export default defineEventHandler(async (event) => {
     savedAt: new Date().toISOString(),
   }
   await saveResponse(ev.id, person.token, r)
+  await rememberDays(ev, person, r)
   if (!person.isHost) {
     const vals = Object.values(r.days)
     const free = vals.filter(v => v === 'free').length
