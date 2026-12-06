@@ -1,5 +1,3 @@
-# The Ossified
-
 <img src="/images/factions/ossified-symbol.webp" alt="Symbol of the Ossified: a single bone" width="96" height="96" class="float-right h-auto w-[96px] ml-4" />
 
 The Ossified revere bone. They believe the flesh lies, while bone is truth.
