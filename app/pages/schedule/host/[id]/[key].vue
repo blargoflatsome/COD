@@ -35,33 +35,19 @@
         </template>
         <p v-if="!players.some(p => p.savedAt)" class="!my-0 text-muted">No players have answered yet. Send them their links below.</p>
         <template v-else>
-          <template v-if="best.everyone.length">
-            <h3 class="!mt-0 text-base !text-slateSuccess-300">Everyone's free ({{ best.everyone.length }})</h3>
-            <ul class="divide-y divide-default !my-0 !pl-0 list-none">
-              <li v-for="r in best.everyone" :key="r.d" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-2">
-                <UButton variant="link" color="primary" class="px-0 text-base font-bold" :label="niceDate(r.d, true)" @click="pick(r.d)" />
-                <span class="text-sm text-muted">All {{ people.length }}</span>
-              </li>
-            </ul>
-          </template>
-          <p v-else class="!mt-0">{{ allAnswered ? 'There\'s no day when everyone is free.' : 'No day works for everyone yet.' }}</p>
+          <p v-if="!best.everyone.length" class="!mt-0">{{ allAnswered ? 'There\'s no day when everyone is free.' : 'No day works for everyone yet.' }}</p>
 
-          <template v-if="best.withMaybes.length">
-            <h3 class="text-base !text-slateWarning-300">Works if the maybes say yes</h3>
+          <template v-for="(s, si) in bestSections" :key="s.title">
+            <h3 class="text-base" :class="[s.class, { '!mt-0': si === 0 && best.everyone.length }]">{{ s.title }}</h3>
             <ul class="divide-y divide-default !my-0 !pl-0 list-none">
-              <li v-for="r in best.withMaybes" :key="r.d" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-2">
-                <UButton variant="link" color="primary" class="px-0 text-base font-bold" :label="niceDate(r.d, true)" @click="pick(r.d)" />
-                <span class="text-sm text-muted">Maybe: {{ names(r.maybe) }}</span>
-              </li>
-            </ul>
-          </template>
-
-          <template v-if="!best.everyone.length && !best.withMaybes.length && best.near.length">
-            <h3 class="text-base">Closest</h3>
-            <ul class="divide-y divide-default !my-0 !pl-0 list-none">
-              <li v-for="r in best.near" :key="r.d" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-2">
-                <UButton variant="link" color="primary" class="px-0 text-base font-bold" :label="niceDate(r.d, true)" @click="pick(r.d)" />
-                <span class="text-sm text-muted">Missing {{ names([...r.busy, ...r.waiting]) }}</span>
+              <li v-for="r in s.rows" :key="r.d" class="!my-0 flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                <strong class="text-white">{{ niceDate(r.d, true) }}</strong>
+                <dl class="grid grid-cols-[auto_1fr] gap-x-3 !my-0 text-sm sm:max-w-[60%]">
+                  <template v-if="r.free.length"><dt class="font-semibold text-slateSuccess-300">Free</dt><dd class="!ml-0">{{ names(r.free) }}</dd></template>
+                  <template v-if="r.maybe.length"><dt class="font-semibold text-slateWarning-300">Maybe</dt><dd class="!ml-0">{{ names(r.maybe) }}</dd></template>
+                  <template v-if="r.busy.length"><dt class="font-semibold">Busy</dt><dd class="!ml-0">{{ names(r.busy) }}</dd></template>
+                  <template v-if="r.waiting.length"><dt class="font-semibold text-muted">No answer</dt><dd class="!ml-0">{{ names(r.waiting) }}</dd></template>
+                </dl>
               </li>
             </ul>
           </template>
@@ -211,6 +197,16 @@ const best = computed(() => {
           .sort((a, b) => (b.free.length * 2 + b.maybe.length) - (a.free.length * 2 + a.maybe.length)).slice(0, 6)
       : [],
   }
+})
+
+const bestSections = computed(() => {
+  const b = best.value
+  const list = [
+    { title: `Everyone's free (${b.everyone.length})`, class: '!text-slateSuccess-300', rows: b.everyone },
+    { title: 'Works if the maybes say yes', class: '!text-slateWarning-300', rows: b.withMaybes },
+  ]
+  if (!b.everyone.length && !b.withMaybes.length) list.push({ title: 'Closest', class: '', rows: b.near })
+  return list.filter(s => s.rows.length)
 })
 
 function heatCell(d: string): Cell {
