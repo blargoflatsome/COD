@@ -28,7 +28,7 @@
 
         <template #right>
           <p class="text-muted text-sm">
-            Copyright © {{ new Date().getFullYear() }} Catacombs of Despair
+            Copyright © {{ new Date().getFullYear() }} Jordan Buermann
           </p>
         </template>
 
