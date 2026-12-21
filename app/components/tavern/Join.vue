@@ -12,7 +12,7 @@
           :name-error="nameError"
           id-base="join"
         />
-        <p class="!my-0 text-sm text-muted">Fix any number that's out of date, then join.</p>
+        <p class="!my-0 text-sm text-muted">Fix any number that's out of date and pick your look, then join.<template v-if="picked.id"> Your look is kept for next time.</template></p>
         <div class="flex flex-wrap gap-2">
           <UButton type="submit" color="secondary" size="lg" :label="picked.id ? `Join as ${picked.name}` : 'Join'" />
           <UButton color="neutral" variant="ghost" size="lg" label="Back" @click="picked = null" />
@@ -43,7 +43,7 @@ const nameError = ref('')
 
 function pick(c: Character | null) {
   nameError.value = ''
-  picked.value = c ? { ...c } : blankCharacter('')
+  picked.value = c ? structuredClone(toRaw(c)) : blankCharacter('')
 }
 
 function submit() {

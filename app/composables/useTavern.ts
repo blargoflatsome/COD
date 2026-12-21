@@ -125,3 +125,16 @@ export function useTavernRoom(code: string) {
 export function drinkLabel(d: { name: string, dc: number, points: number }) {
   return `${d.name} (DC ${d.dc}, ${d.points} point${d.points === 1 ? '' : 's'} a failed save)`
 }
+
+/** The table's Pause animations setting, shared by the table and the dice and kept on this device (WCAG 2.2.2). */
+export function useTavernStill() {
+  const still = useState('tavern_still', () => false)
+  onMounted(() => {
+    still.value = local.get('tavern_still', false)
+  })
+  function toggleStill() {
+    still.value = !still.value
+    local.set('tavern_still', still.value)
+  }
+  return { still, toggleStill }
+}

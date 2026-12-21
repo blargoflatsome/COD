@@ -52,15 +52,16 @@ The pub games from the Mini-Games page, played live on everyone's phones. Only t
 
 **Game night**
 
-1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Sleight of Hand, Deception, Performance, Passive Perception and Passive Insight.
+1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Sleight of Hand, Deception, Performance, Passive Perception and Passive Insight, whether they have advantage on saves against poison or are immune to poison, and their look (species, class, colours).
 2. Make a setup ahead of time: the drink, who's playing, NPCs (they roll on their own) and the RP prompts for that scene.
-3. **Start game** opens a room with a 4-letter code and a QR code. Players scan it (or type the code at `/tavern`), pick their character and check their numbers. No accounts.
-4. You start each round; everyone taps Drink. Your screen shows the real Drunk Scores, any fakes, secret alerts when your NPCs catch a cheat, and the full roll log. Sign in on your phone too and open the same game to run it from there.
-5. A room shuts an hour after the last action and nothing is kept.
+3. **Start game** opens a room with a 4-letter code and a QR code. Players scan it (or type the code at `/tavern`), pick their character, check their numbers and pick their look. A party member's look is saved back to the party, so it stays the same every game. No accounts.
+4. You start each round. Players drink (or chug once a game), toast, buy rounds, vote to change the drink between rounds, and cheat. Your screen shows everyone seated round the table, drinking when they roll, plus the real Drunk Scores, mugs that were spiked or watered, fakes, NPC choices (bought rounds, votes), secret alerts and the full roll log.
+5. **For now your game screen is also the shared screen** everyone watches, which is handy for testing. The last build step splits it: the shared screen shows only the table, and your own phone shows what happened, the next-round button and the real scores.
+6. A room shuts an hour after the last action and nothing is kept.
 
 **How it fits together**
 
-- Rules and what each phone sees: plain TS in `shared/tavern/` (drinking contest, cheats, prompts, views), tested with Vitest: `npm run test:unit`. To add a cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`.
+- Rules and what each phone sees: plain TS in `shared/tavern/` (drinking contest, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`.
 - Live rooms: a Cloudflare Worker with one Durable Object per room, in `workers/tavern/`. Every die is rolled there.
 - The site: pages in `app/pages/tavern/`, components in `app/components/tavern/`, the connection in `app/composables/useTavern.ts`, the DM's API in `server/api/tavern/` and `server/utils/tavern.ts`. The party, setups and running games are kept in Netlify Blobs (`.data/tavern` in dev).
 

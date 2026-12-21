@@ -1,5 +1,5 @@
 <template>
-  <div class="pf mx-auto max-w-3xl">
+  <div class="pf mx-auto" :class="view?.kind === 'dm' ? 'max-w-6xl' : 'max-w-3xl'">
     <h1>{{ view?.title ?? 'Tavern Games' }}</h1>
 
     <p v-if="!valid" class="text-muted">
@@ -23,7 +23,7 @@
         <TavernPlayer v-else-if="view.you" :view="view" @act="act" />
         <template v-else>
           <TavernJoin :open="view.open" @join="join" />
-          <TavernBoard v-if="view.board.length" class="mt-6" :board="view.board" :phase="view.phase" />
+          <TavernBoard v-if="view.board.length" class="mt-6" :board="view.board" :phase="view.phase" :round="view.round" :drink="view.drink" :feed="view.feed" />
         </template>
       </template>
     </ClientOnly>
