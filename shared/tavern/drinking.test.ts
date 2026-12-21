@@ -172,3 +172,196 @@ describe('what phones see', () => {
     expect(seat(s, 's1').prompt).toBeNull()
   })
 })
+
+const P3: Actor = { role: 'player', seat: 's3' }
+const cara = { name: 'Cara', con: 0, sleight: 0, deception: 0, performance: 0, passivePerception: 10, passiveInsight: 10 }
+
+// Tami (s1), Bram (s2) and Cara (s3), all joined
+function three(drink = 'liquor'): DrinkingState {
+  let s = startDrinking({ drink, characters: [tami, bram, cara] })!
+  s = joinDrinking(s, { seat: 's1', character: tami }, 't1').state!
+  s = joinDrinking(s, { seat: 's2', character: bram }, 't2').state!
+  s = joinDrinking(s, { seat: 's3', character: cara }, 't3').state!
+  return s
+}
+
+describe('chug it', () => {
+  it('two saves at once, once a game; both kept down shakes everyone else and drops your penalties', () => {
+    let s = three()
+    seat(s, 's1').ds = 5
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'drink', chug: true }, 20, 20)
+    expect(seat(s, 's1')).toMatchObject({ sips: 2, results: [true, true], chugged: true, ignorePenaltyNext: true })
+    expect(seat(s, 's2').disadvantageNext).toBe(true)
+    expect(seat(s, 's3').disadvantageNext).toBe(true)
+    s = play(s, P2, { type: 'drink' }, 2, 20) // disadvantage keeps the 2
+    expect(seat(s, 's2').lastSave).toMatchObject({ edge: 'disadvantage', natural: 2 })
+    s = play(s, P3, { type: 'drink' }, 2, 20)
+    s = play(s, DM, { type: 'start-round' })
+    expect(applyDrinking(s, P1, { type: 'drink', chug: true }, dice(20, 20)).error).toMatch(/once a game/)
+    s = play(s, P1, { type: 'drink' }, 10) // 10 + 2, no −2 penalty: 12
+    expect(seat(s, 's1').lastSave).toMatchObject({ penalty: 0, total: 12 })
+  })
+
+  it('a chug stops after the first save if it knocks you out', () => {
+    let s = three()
+    seat(s, 's1').ds = 9
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'drink', chug: true }, 2, 2) // Poisoned: two dice
+    expect(seat(s, 's1').sips).toBe(1)
+  })
+})
+
+describe('buying a round', () => {
+  it('a refused round changes nothing', () => {
+    let s = three()
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'buy', targets: ['s2', 's3'] })
+    expect(applyDrinking(s, P1, { type: 'buy', targets: ['s2'] }, dice()).error).toMatch(/already bought/)
+    s = play(s, P2, { type: 'answer', from: 's1', accept: false })
+    expect(seat(s, 's2')).toMatchObject({ offers: [], sips: 0, chugged: false })
+  })
+
+  it('accepting is a free chug; failing it gives the buyer advantage', () => {
+    let s = three()
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'buy', targets: ['s2'] })
+    s = play(s, P2, { type: 'answer', from: 's1', accept: true }, 20, 2)
+    expect(seat(s, 's2')).toMatchObject({ sips: 2, chugged: false, drank: true })
+    expect(seat(s, 's1').advantageNext).toBe(true)
+  })
+
+  it('the round waits for answers', () => {
+    let s = three()
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'buy', targets: ['s3'] })
+    s = play(s, P1, { type: 'drink' }, 20)
+    s = play(s, P2, { type: 'drink' }, 20)
+    s = play(s, P3, { type: 'drink' }, 20)
+    expect(s.phase).toBe('round')
+    s = play(s, P3, { type: 'answer', from: 's1', accept: false })
+    expect(s.phase).toBe('between')
+  })
+
+  it('the DM answers for NPCs', () => {
+    let s = game('ale', true)
+    s = play(s, DM, { type: 'start-round' }, 20)
+    s = play(s, P1, { type: 'buy', targets: ['s3'] })
+    expect(s.dmAlerts.at(-1)!.text).toMatch(/Ollie a round/)
+    s = play(s, DM, { type: 'npc-answer', seat: 's3', from: 's1', accept: true }, 20, 20)
+    expect(seat(s, 's3').sips).toBe(3)
+  })
+})
+
+describe('toasts', () => {
+  it('a good toast drinks last; a bad one drinks first', () => {
+    let s = three()
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'toast' }, 11) // 11 + 1 = 12: good
+    expect(applyDrinking(s, P1, { type: 'drink' }, dice(20)).error).toMatch(/last/)
+    s = play(s, P2, { type: 'toast' }, 2) // bad
+    expect(applyDrinking(s, P3, { type: 'drink' }, dice(20)).error).toMatch(/Bram drinks first/)
+    s = play(s, P2, { type: 'drink' }, 20)
+    s = play(s, P3, { type: 'drink' }, 20)
+    s = play(s, P1, { type: 'drink' }, 20)
+    expect(s.phase).toBe('between')
+    s = play(s, DM, { type: 'start-round' })
+    expect(applyDrinking(s, P1, { type: 'toast' }, dice(20)).error).toMatch(/once a game/)
+  })
+})
+
+describe('drink votes', () => {
+  it('majority wins between rounds; a tie changes nothing', () => {
+    let s = three('ale')
+    s = play(s, DM, { type: 'start-round' })
+    expect(applyDrinking(s, P1, { type: 'call-vote', drink: 'moonshine' }, dice()).error).toMatch(/between rounds/)
+    s = play(s, P1, { type: 'drink' }, 20)
+    s = play(s, P2, { type: 'drink' }, 20)
+    s = play(s, P3, { type: 'drink' }, 20)
+    s = play(s, P1, { type: 'call-vote', drink: 'moonshine' })
+    expect(applyDrinking(s, DM, { type: 'start-round' }, dice()).error).toMatch(/vote/)
+    s = play(s, P2, { type: 'vote', yes: true })
+    s = play(s, P3, { type: 'vote', yes: false })
+    expect(s).toMatchObject({ drink: 'moonshine', vote: null, lastVote: { yes: 2, no: 1, passed: true } })
+    s = play(s, P2, { type: 'call-vote', drink: 'ale' })
+    s = play(s, P1, { type: 'vote', yes: false })
+    s = play(s, DM, { type: 'close-vote' })
+    expect(s).toMatchObject({ drink: 'moonshine', lastVote: { yes: 1, no: 1, passed: false } })
+  })
+
+  it('players who vomited still vote; passed out ones can do nothing', () => {
+    let s = three('ale')
+    seat(s, 's2').ds = 10
+    seat(s, 's3').ds = 11
+    s.phase = 'between'
+    s = play(s, P2, { type: 'call-vote', drink: 'liquor' })
+    expect(applyDrinking(s, P3, { type: 'vote', yes: true }, dice()).error).toMatch(/passed out/)
+    s = play(s, P1, { type: 'vote', yes: true })
+    expect(s.drink).toBe('liquor')
+  })
+})
+
+describe('new cheats', () => {
+  it('a spiked mug gives disadvantage, and swapping passes it on', () => {
+    let s = three()
+    s = play(s, P1, { type: 'cheat', cheat: 'spike', target: 's2' }, 20)
+    expect(seat(s, 's2').mug.spiked).toBe(true)
+    s = play(s, P2, { type: 'cheat', cheat: 'swap', target: 's3' }, 1) // caught, but works anyway
+    expect(seat(s, 's3').mug.spiked).toBe(true)
+    expect(seat(s, 's2').mug.spiked).toBe(false)
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P3, { type: 'drink' }, 18, 4)
+    expect(seat(s, 's3').lastSave).toMatchObject({ edge: 'disadvantage', natural: 4 })
+  })
+
+  it('a watered mug drinks one step weaker', () => {
+    let s = three('moonshine')
+    s = play(s, P1, { type: 'cheat', cheat: 'water' }, 20)
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'drink' }, 12) // 14 fails Moonshine's 17 but meets Liquor's 14
+    expect(seat(s, 's1').lastSave).toMatchObject({ drink: 'liquor', passed: true })
+    expect(applyDrinking(three('ale'), P1, { type: 'cheat', cheat: 'water' }, dice(20)).error).toMatch(/Ale/)
+  })
+
+  it('a distraction works only if nobody sees through it', () => {
+    let s = three()
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P3, { type: 'cheat', cheat: 'distract', target: 's1' }, 5) // 5 against Insight 11 and 14
+    expect(seat(s, 's1').drank).toBe(false)
+    expect(seat(s, 's3').alerts.at(-1)!.text).toMatch(/saw through/)
+    s = play(s, P1, { type: 'cheat', cheat: 'distract', target: 's2' }, 20) // 21 beats Cara's 10
+    expect(seat(s, 's2')).toMatchObject({ drank: true, distracted: true, sips: 0 })
+  })
+
+  it('after vomiting, only social moves are left', () => {
+    let s = three()
+    seat(s, 's1').ds = 10
+    s = play(s, DM, { type: 'start-round' })
+    expect(applyDrinking(s, P1, { type: 'cheat', cheat: 'pour' }, dice(20, 1)).error).toMatch(/social/)
+    expect(applyDrinking(s, P1, { type: 'toast' }, dice(20)).error).toBeTruthy()
+    s = play(s, P1, { type: 'buy', targets: ['s2'] })
+    s = play(s, P1, { type: 'cheat', cheat: 'distract', target: 's3' }, 20)
+    expect(seat(s, 's3').distracted).toBe(true)
+  })
+})
+
+describe('looks', () => {
+  it('a player\'s look comes with them, and party members remember who they are', () => {
+    let s = startDrinking({ characters: [{ id: 'p-tami', ...tami }, bram] })!
+    s = joinDrinking(s, { seat: 's1', character: { ...tami, avatar: { species: 'dragonborn', cls: 'sorcerer', skin: 2, hair: 0 } } }, 't1').state!
+    expect(seat(s, 's1')).toMatchObject({ partyId: 'p-tami', character: { avatar: { species: 'dragonborn', cls: 'sorcerer', skin: 2 } } })
+  })
+})
+
+describe('poison traits', () => {
+  it('advantage against poison rolls every drink save with advantage; immunity never rolls', () => {
+    let s = startDrinking({ drink: 'goblins-hootch', characters: [{ ...tami, poisonAdvantage: true }, { ...bram, poisonImmune: true }] })!
+    s = joinDrinking(s, { seat: 's1', character: { ...tami, poisonAdvantage: true } }, 't1').state!
+    s = joinDrinking(s, { seat: 's2', character: { ...bram, poisonImmune: true } }, 't2').state!
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'drink' }, 3, 18)
+    expect(seat(s, 's1').lastSave).toMatchObject({ edge: 'advantage', natural: 18 })
+    s = play(s, P2, { type: 'drink' })
+    expect(seat(s, 's2')).toMatchObject({ ds: 0, results: [true] })
+  })
+})

@@ -16,6 +16,8 @@ export type Drink = typeof DRINKS[number]
 export type DrinkId = Drink['id']
 /** The drink with this id, or Ale. */
 export const drinkById = (id: unknown): Drink => DRINKS.find(d => d.id === id) ?? DRINKS[0]
+/** The drink one step weaker on the list (Ale stays Ale), for a watered-down mug. */
+export const weaker = (d: Drink): Drink => DRINKS[Math.max(0, DRINKS.indexOf(d) - 1)]!
 
 // Each stage starts at a Drunk Score. Thresholds are cumulative, so Poisoned keeps the −2.
 export const STAGES = [
@@ -31,6 +33,8 @@ export const VOMITED = 4
 export const PASSED_OUT = 5
 /** Highest stage a cheater can fake: the stages past it mean leaving the game. */
 export const MAX_FAKE_STAGE = POISONED
+/** Performance check to call a toast (spec "Call a toast"). */
+export const TOAST_DC = 12
 
 /** The stage (index into STAGES) for a Drunk Score. */
 export function stageFor(ds: number) {
@@ -43,6 +47,7 @@ export function stageFor(ds: number) {
 
 export interface SaveResult {
   round: number
+  drink: DrinkId
   rolls: number[]
   natural: number
   edge: Edge
@@ -56,26 +61,51 @@ export interface SaveResult {
 }
 export interface Alert { id: number, text: string }
 export interface LogEntry { id: number, round: number, text: string }
+/** Anything done to a mug goes with it when mugs are swapped (spec "Swap mugs"). */
+export interface Mug { spiked: boolean, watered: boolean }
+/** Drink first after a failed toast, last after a good one (spec "Call a toast"). */
+export type Order = 'first' | 'last' | null
 
 export interface Seat {
   id: string
   /** The phone holding this seat. Never sent to any phone except in the `joined` message. */
   token: string | null
+  /** The DM's saved party member this seat plays, so a new look can be saved back. */
+  partyId: string | null
   character: Character
   npc: boolean
   claimed: boolean
   ds: number
   drank: boolean
   skipped: boolean
+  distracted: boolean
   lastSave: SaveResult | null
   advantageNext: boolean
+  disadvantageNext: boolean
+  ignorePenaltyNext: boolean
+  mug: Mug
   cheatsThisRound: Record<string, number>
+  /** Chug it, once per game (a bought round doesn't use it). */
+  chugged: boolean
+  /** Call a toast, once per game. */
+  toasted: boolean
+  order: Order
+  boughtThisRound: boolean
+  /** Who has bought this seat a round that it hasn't answered yet. */
+  offers: string[]
+  /** Saves made this game: a phone animates the avatar when it goes up. */
+  sips: number
+  /** This round's saves, kept down or not, shown at the table. */
+  results: boolean[]
   /** The stage everyone else sees while a Deception or Performance lie holds. */
   lie: number | null
   lieSlipped: boolean
   prompt: string | null
   alerts: Alert[]
 }
+
+export interface Vote { by: string, drink: DrinkId, votes: Record<string, boolean> }
+export interface VoteResult { drink: DrinkId, yes: number, no: number, passed: boolean }
 
 export type Phase = 'lobby' | 'round' | 'between' | 'over'
 export interface GameResult { winners: string[], allLost: boolean, ended: boolean }
@@ -88,8 +118,13 @@ export interface DrinkingState {
   round: number
   seats: Seat[]
   prompts: string[]
+  vote: Vote | null
+  lastVote: VoteResult | null
   dmAlerts: Alert[]
+  /** Everything, for the DM. */
   log: LogEntry[]
+  /** What the whole table saw happen, for every phone. */
+  feed: LogEntry[]
   result: GameResult | null
   nextId: number
 }
@@ -100,9 +135,13 @@ export type Outcome = { state: DrinkingState, error?: undefined } | { error: str
 const MAX_SEATS = 20
 const MAX_ALERTS = 20
 const MAX_LOG = 300
+const MAX_FEED = 40
 
 export const inGame = (s: Seat) => s.npc || s.claimed
 export const isOut = (s: Seat) => stageFor(s.ds) >= VOMITED
+export const passedOut = (s: Seat) => stageFor(s.ds) >= PASSED_OUT
+/** Still drinking: in the game and not out. */
+export const standing = (s: Seat) => inGame(s) && !isOut(s)
 
 /** A new game from the DM's setup (sent by the COD site). Null if it can't be played. */
 export function startDrinking(input: unknown): DrinkingState | null {
@@ -115,8 +154,11 @@ export function startDrinking(input: unknown): DrinkingState | null {
     round: 0,
     seats: [],
     prompts: cleanPrompts(raw.prompts),
+    vote: null,
+    lastVote: null,
     dmAlerts: [],
     log: [],
+    feed: [],
     result: null,
     nextId: 1,
   }
@@ -124,7 +166,8 @@ export function startDrinking(input: unknown): DrinkingState | null {
     for (const c of Array.isArray(list) ? list : []) {
       const id = `s${state.nextId++}`
       const character = cleanCharacter(c, id)
-      if (character && state.seats.length < MAX_SEATS) state.seats.push(newSeat(id, character, npc))
+      const partyId = !npc && typeof c?.id === 'string' ? c.id.slice(0, 40) : null
+      if (character && state.seats.length < MAX_SEATS) state.seats.push(newSeat(id, character, npc, partyId))
     }
   }
   add(raw.characters, false)
@@ -132,14 +175,16 @@ export function startDrinking(input: unknown): DrinkingState | null {
   return state.seats.length ? state : null
 }
 
-function newSeat(id: string, character: Character, npc: boolean): Seat {
+function newSeat(id: string, character: Character, npc: boolean, partyId: string | null = null): Seat {
   return {
-    id, token: null, character, npc, claimed: false, ds: 0, drank: false, skipped: false, lastSave: null,
-    advantageNext: false, cheatsThisRound: {}, lie: null, lieSlipped: false, prompt: null, alerts: [],
+    id, token: null, partyId, character, npc, claimed: false, ds: 0, drank: false, skipped: false, distracted: false,
+    lastSave: null, advantageNext: false, disadvantageNext: false, ignorePenaltyNext: false, mug: { spiked: false, watered: false },
+    cheatsThisRound: {}, chugged: false, toasted: false, order: null, boughtThisRound: false, offers: [], sips: 0, results: [],
+    lie: null, lieSlipped: false, prompt: null, alerts: [],
   }
 }
 
-/** A phone joins as a character from the setup (`seat`) or as someone new. Numbers can be corrected. */
+/** A phone joins as a character from the setup (`seat`) or as someone new. Numbers and look can be corrected. */
 export function joinDrinking(prev: DrinkingState, input: unknown, token: string): Outcome & { seat?: string } {
   const state = structuredClone(prev)
   const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
@@ -156,7 +201,7 @@ export function joinDrinking(prev: DrinkingState, input: unknown, token: string)
     state.seats.push(seat)
   }
   else {
-    // Players may fix an out-of-date number, but the DM's name for the character stays
+    // Players may fix an out-of-date number or their look, but the DM's name for the character stays
     const fixed = cleanCharacter({ ...(raw.character as object), name: seat.character.name }, seat.id)
     if (fixed) seat.character = fixed
   }
@@ -164,7 +209,7 @@ export function joinDrinking(prev: DrinkingState, input: unknown, token: string)
   seat.token = token
   // Someone joining mid-round sits this round out
   seat.drank = state.phase === 'round'
-  addLog(state, `${seat.character.name} joined.`)
+  addLog(state, `${seat.character.name} joined.`, true)
   return { state, seat: seat.id }
 }
 
@@ -172,9 +217,10 @@ export function joinDrinking(prev: DrinkingState, input: unknown, token: string)
 export function applyDrinking(prev: DrinkingState, actor: Actor, action: unknown, dice: Dice): Outcome {
   const state = structuredClone(prev)
   const a = (action && typeof action === 'object' ? action : {}) as Record<string, unknown>
-  const done = (error?: string): Outcome => error ? { error } : { state }
+  const done = (error?: string | null): Outcome => error ? { error } : { state }
 
   if (actor.role === 'dm') {
+    const npc = state.seats.find(s => s.id === a.seat && s.npc)
     switch (a.type) {
       case 'start-round': return done(startRound(state, dice))
       case 'skip': return done(skip(state, a.seat))
@@ -185,28 +231,38 @@ export function applyDrinking(prev: DrinkingState, actor: Actor, action: unknown
       case 'dismiss':
         state.dmAlerts = state.dmAlerts.filter(x => x.id !== a.alert)
         return done()
+      case 'close-vote':
+        if (!state.vote) return done('There\'s no vote going.')
+        closeVote(state)
+        return done()
+      // The DM answers for NPCs: bought rounds and drink votes
+      case 'npc-answer': return done(npc ? answerOffer(state, npc, a, dice) : 'That isn\'t one of your NPCs.')
+      case 'npc-vote': return done(npc ? castVote(state, npc, a.yes) : 'That isn\'t one of your NPCs.')
     }
     return done('Unknown action.')
   }
 
   const seat = state.seats.find(s => s.id === actor.seat && s.claimed)
   if (!seat) return done('You\'re not in this game.')
+  if (a.type === 'dismiss') {
+    if (a.prompt) seat.prompt = null
+    else seat.alerts = seat.alerts.filter(x => x.id !== a.alert)
+    return done()
+  }
+  // Passed out: no more actions (spec "Out")
+  if (passedOut(seat)) return done('You\'ve passed out.')
+  if (state.phase === 'over') return done('The game is over.')
   switch (a.type) {
-    case 'drink':
-      if (state.phase !== 'round') return done('Wait for the DM to start the round.')
-      if (isOut(seat)) return done('You\'re out of the contest.')
-      if (seat.drank) return done(seat.skipped ? 'The DM skipped you this round.' : 'You\'ve already drunk this round.')
-      drink(state, seat, dice)
-      endRoundIfDone(state)
-      return done()
+    case 'drink': return done(drinkTurn(state, seat, a.chug === true, dice))
+    case 'answer': return done(answerOffer(state, seat, a, dice))
+    case 'buy': return done(buyRound(state, seat, a.targets))
+    case 'toast': return done(toast(state, seat, dice))
+    case 'call-vote': return done(callVote(state, seat, a.drink))
+    case 'vote': return done(castVote(state, seat, a.yes))
     case 'cheat': return done(cheat(state, seat, a, dice))
     case 'drop-lie':
       seat.lie = null
       seat.lieSlipped = false
-      return done()
-    case 'dismiss':
-      if (a.prompt) seat.prompt = null
-      else seat.alerts = seat.alerts.filter(x => x.id !== a.alert)
       return done()
   }
   return done('Unknown action.')
@@ -215,52 +271,196 @@ export function applyDrinking(prev: DrinkingState, actor: Actor, action: unknown
 function startRound(state: DrinkingState, dice: Dice) {
   if (state.phase === 'round') return 'This round isn\'t over yet.'
   if (state.phase === 'over') return 'The game is over.'
+  if (state.vote) return 'Finish the drink vote first.'
   const drinkers = state.seats.filter(inGame)
   if (drinkers.filter(s => !isOut(s)).length < 2) return 'You need at least two drinkers.'
   state.round++
   state.phase = 'round'
+  state.lastVote = null
   for (const s of drinkers) {
     s.cheatsThisRound = {}
+    s.order = null
+    s.boughtThisRound = false
+    s.offers = []
+    s.results = []
+    s.distracted = false
     if (!isOut(s)) {
       s.drank = false
       s.skipped = false
     }
   }
-  addLog(state, `Round ${state.round} starts.`)
+  addLog(state, `Round ${state.round}: ${drinkById(state.drink).name}.`, true)
   // NPCs drink on their own (Tavern Games spec: NPCs roll on their own each round)
-  for (const s of drinkers) if (s.npc && !isOut(s)) drink(state, s, dice)
+  for (const s of drinkers) if (s.npc && !isOut(s)) drinkOnce(state, s, dice)
   endRoundIfDone(state)
 }
 
 function skip(state: DrinkingState, seatId: unknown) {
   const seat = state.seats.find(s => s.id === seatId)
   if (state.phase !== 'round') return 'There\'s no round going.'
-  if (!seat || !inGame(seat) || seat.drank) return 'They can\'t be skipped now.'
+  if (!seat || !inGame(seat) || (seat.drank && !seat.offers.length)) return 'They can\'t be skipped now.'
   seat.drank = true
   seat.skipped = true
-  addLog(state, `${seat.character.name} sits this round out.`)
+  seat.offers = []
+  addLog(state, `${seat.character.name} sits this round out.`, true)
   endRoundIfDone(state)
 }
 
-function drink(state: DrinkingState, seat: Seat, dice: Dice) {
-  const d = drinkById(state.drink)
+/** Who must drink before this seat may (spec "Call a toast"). */
+function waitingOn(state: DrinkingState, seat: Seat) {
+  const left = state.seats.filter(s => s !== seat && standing(s) && !s.drank)
+  if (seat.order !== 'first') {
+    const first = left.find(s => s.order === 'first')
+    if (first) return `${first.character.name} drinks first (their toast fell flat).`
+  }
+  if (seat.order === 'last' && left.some(s => s.order !== 'last')) return 'Your toast went well: you drink last.'
+  return null
+}
+
+function drinkTurn(state: DrinkingState, seat: Seat, chug: boolean, dice: Dice) {
+  if (state.phase !== 'round') return 'Wait for the DM to start the round.'
+  if (isOut(seat)) return 'You\'re out of the contest.'
+  if (seat.drank) return seat.skipped ? 'The DM skipped you this round.' : seat.distracted ? 'You were let off this round.' : 'You\'ve already drunk this round.'
+  if (chug && seat.chugged) return 'You can only chug once a game.'
+  const wait = waitingOn(state, seat)
+  if (wait) return wait
+  if (chug) {
+    seat.chugged = true
+    chugTwo(state, seat, dice, null)
+  }
+  else drinkOnce(state, seat, dice)
+  endRoundIfDone(state)
+}
+
+/** One Con save against this round's drink, with everything that's waiting on the next save. */
+function drinkOnce(state: DrinkingState, seat: Seat, dice: Dice) {
+  const base = drinkById(state.drink)
+  const d = seat.mug.watered ? weaker(base) : base
   const before = stageFor(seat.ds)
-  const penalty = STAGES[before]!.penalty
-  const roll = rollD20(dice, seat.advantageNext, before >= POISONED)
+  // Chug it: "ignore any Drunk Score penalties on your next roll", which includes Poisoned's disadvantage
+  const ignore = seat.ignorePenaltyNext
+  const penalty = ignore ? 0 : STAGES[before]!.penalty
+  const disadvantage = (!ignore && before >= POISONED) || seat.disadvantageNext || seat.mug.spiked
+  // Immune to poison: no roll, it always stays down. Advantage against poison: every drink save.
+  const immune = seat.character.poisonImmune
+  const roll = immune ? { rolls: [], natural: 20, edge: 'normal' as const } : rollD20(dice, seat.advantageNext || seat.character.poisonAdvantage, disadvantage)
   seat.advantageNext = false
+  seat.disadvantageNext = false
+  seat.ignorePenaltyNext = false
+  seat.mug = { spiked: false, watered: false }
   const bonus = seat.character.con
   const total = roll.natural + bonus + penalty
   // A fumble is a natural 1: it always fails and scores double (Mini-Games page)
-  const fumble = roll.natural === 1
-  const passed = !fumble && total >= d.dc
+  const fumble = !immune && roll.natural === 1
+  const passed = immune || (!fumble && total >= d.dc)
   const points = passed ? 0 : d.points * (fumble ? 2 : 1)
   seat.ds += points
   seat.drank = true
-  seat.lastSave = { round: state.round, ...roll, bonus, penalty, total, dc: d.dc, passed, fumble, points }
+  seat.sips++
+  seat.results.push(passed)
+  seat.lastSave = { round: state.round, drink: d.id, ...roll, bonus, penalty, total, dc: d.dc, passed, fumble, points }
   const after = stageFor(seat.ds)
-  const rolled = roll.edge === 'normal' ? `${roll.natural}` : `${roll.rolls.join(' and ')} (${roll.edge})`
-  addLog(state, `${seat.character.name} rolled ${rolled}, total ${total} against DC ${d.dc}: ${passed ? 'kept it down' : `failed${fumble ? ' (fumble)' : ''}, +${points} to ${seat.ds}`}.`)
+  const name = seat.character.name
+  const rolled = immune ? 'nothing (immune to poison)' : roll.edge === 'normal' ? `${roll.natural}` : `${roll.rolls.join(' and ')} (${roll.edge})`
+  addLog(state, `${name} rolled ${rolled}, total ${total} against DC ${d.dc}${d !== base ? ' (watered down)' : ''}: ${passed ? 'kept it down' : `failed${fumble ? ' (fumble)' : ''}, +${points} to ${seat.ds}`}.`)
+  addFeed(state, passed ? `${name} drinks and keeps it down.` : `${name} drinks and gags.`)
   if (after > before) reachStage(state, seat, after, dice)
+  return passed
+}
+
+/**
+ * Chug it: two saves at once (spec "Chug it"). Both kept down: no Drunk Score penalties on your
+ * next save, and everyone else has disadvantage on theirs. `buyer` bought the round: they get
+ * advantage on their next save if either save fails.
+ */
+function chugTwo(state: DrinkingState, seat: Seat, dice: Dice, buyer: Seat | null) {
+  const name = seat.character.name
+  addLog(state, `${name} chugs two at once!`, true)
+  const first = drinkOnce(state, seat, dice)
+  const second = isOut(seat) ? false : drinkOnce(state, seat, dice)
+  if (first && second) {
+    seat.ignorePenaltyNext = true
+    for (const s of state.seats) if (s !== seat && standing(s)) s.disadvantageNext = true
+    addLog(state, `${name} kept both down! Everyone else is shaken: disadvantage on their next save.`, true)
+  }
+  else if (buyer) {
+    buyer.advantageNext = true
+    pushAlert(state, buyer.alerts, `${name} couldn't handle the round you bought. Advantage on your next Con save.`)
+  }
+}
+
+function buyRound(state: DrinkingState, seat: Seat, targets: unknown) {
+  if (state.phase !== 'round') return 'You can only buy a round during a round.'
+  if (seat.boughtThisRound) return 'You\'ve already bought a round this round.'
+  const ids = new Set(Array.isArray(targets) ? targets : [])
+  const picked = state.seats.filter(s => ids.has(s.id) && s !== seat && standing(s) && !s.offers.includes(seat.id))
+  if (!picked.length) return 'Pick who to buy a round for.'
+  seat.boughtThisRound = true
+  for (const t of picked) {
+    t.offers.push(seat.id)
+    if (t.npc) pushAlert(state, state.dmAlerts, `${seat.character.name} bought ${t.character.name} a round. Accept or refuse for them.`)
+  }
+  addLog(state, `${seat.character.name} buys a round for ${listNames(picked)}!`, true)
+}
+
+function answerOffer(state: DrinkingState, seat: Seat, a: Record<string, unknown>, dice: Dice) {
+  if (state.phase !== 'round' || !seat.offers.includes(a.from as string)) return 'There\'s no round waiting for you.'
+  if (isOut(seat)) return 'You\'re out of the contest.'
+  const buyer = state.seats.find(s => s.id === a.from)!
+  seat.offers = seat.offers.filter(id => id !== buyer.id)
+  if (a.accept !== true) addLog(state, `${seat.character.name} turns down ${buyer.character.name}'s round.`, true)
+  else chugTwo(state, seat, dice, buyer)
+  endRoundIfDone(state)
+}
+
+function toast(state: DrinkingState, seat: Seat, dice: Dice) {
+  if (state.phase !== 'round') return 'You can only toast during a round.'
+  if (isOut(seat)) return 'You\'re out of the contest.'
+  if (seat.toasted) return 'You can only toast once a game.'
+  if (seat.drank) return 'Toast before you drink.'
+  seat.toasted = true
+  const natural = dice(20)
+  const total = natural + seat.character.performance
+  const good = total >= TOAST_DC
+  seat.order = good ? 'last' : 'first'
+  addLog(state, `${seat.character.name} raises a toast (Performance ${total} against DC ${TOAST_DC}).`)
+  addLog(state, good
+    ? `${seat.character.name}'s toast wins the room. They drink last.`
+    : `${seat.character.name}'s toast falls flat. They drink first.`, true)
+}
+
+function callVote(state: DrinkingState, seat: Seat, drink: unknown) {
+  if (state.phase !== 'between') return 'Call a vote between rounds.'
+  if (state.vote) return 'There\'s already a vote going.'
+  const d = DRINKS.find(x => x.id === drink)
+  if (!d) return 'Pick a drink.'
+  if (d.id === state.drink) return `You're already drinking ${d.name}.`
+  state.vote = { by: seat.id, drink: d.id, votes: {} }
+  addLog(state, `${seat.character.name} calls a vote to switch to ${d.name}.`, true)
+  return castVote(state, seat, true)
+}
+
+/** Everyone in the game who hasn't passed out votes, NPCs through the DM (spec "Change the drink"). */
+export const voters = (state: DrinkingState) => state.seats.filter(s => inGame(s) && !passedOut(s))
+
+function castVote(state: DrinkingState, seat: Seat, yes: unknown) {
+  if (!state.vote) return 'There\'s no vote going.'
+  if (!inGame(seat) || passedOut(seat)) return 'You can\'t vote.'
+  state.vote.votes[seat.id] = yes === true
+  if (voters(state).every(s => s.id in state.vote!.votes)) closeVote(state)
+}
+
+function closeVote(state: DrinkingState) {
+  const v = state.vote!
+  const yes = Object.values(v.votes).filter(Boolean).length
+  const no = Object.values(v.votes).length - yes
+  // Majority wins; a tie changes nothing
+  const passed = yes > no
+  const d = drinkById(v.drink)
+  if (passed) state.drink = d.id
+  state.vote = null
+  state.lastVote = { drink: d.id, yes, no, passed }
+  addLog(state, `The vote ${passed ? 'passes' : 'fails'}, ${yes} to ${no}. ${passed ? `Next round is ${d.name}.` : `Still ${drinkById(state.drink).name}.`}`, true)
 }
 
 function reachStage(state: DrinkingState, seat: Seat, stage: number, dice: Dice) {
@@ -269,61 +469,86 @@ function reachStage(state: DrinkingState, seat: Seat, stage: number, dice: Dice)
     seat.lie = null
     seat.lieSlipped = true
   }
-  if (stage >= VOMITED) addLog(state, `${seat.character.name} ${stage === PASSED_OUT ? 'vomits and passes out' : 'vomits'}. Out!`)
+  if (stage >= VOMITED) {
+    seat.offers = []
+    addLog(state, `${seat.character.name} ${stage === PASSED_OUT ? 'vomits and passes out' : 'vomits'}. Out!`, true)
+  }
   else if (!seat.npc && state.prompts.length) seat.prompt = state.prompts[dice(state.prompts.length) - 1]!
 }
 
 function endRoundIfDone(state: DrinkingState) {
   const drinkers = state.seats.filter(inGame)
-  if (state.phase !== 'round' || drinkers.some(s => !s.drank)) return
-  const standing = drinkers.filter(s => !isOut(s))
-  if (standing.length === 1) finish(state, [standing[0]!.id], false)
+  // The round waits for everyone to drink and to answer any round bought for them
+  if (state.phase !== 'round' || drinkers.some(s => !isOut(s) && (!s.drank || s.offers.length))) return
+  const left = drinkers.filter(s => !isOut(s))
+  if (left.length === 1) finish(state, [left[0]!.id], false)
   // Everyone still in went out in the same round: they all lose (spec)
-  else if (!standing.length) finish(state, [], true)
+  else if (!left.length) finish(state, [], true)
   else state.phase = 'between'
 }
 
 function finish(state: DrinkingState, winners: string[], allLost: boolean, ended = false) {
   state.phase = 'over'
+  state.vote = null
   state.result = { winners, allLost, ended }
   const names = winners.map(id => state.seats.find(s => s.id === id)?.character.name).join(', ')
-  addLog(state, ended ? 'The DM ended the game.' : allLost ? 'Everyone left went down together. They all lose.' : `${names} wins!`)
+  addLog(state, ended ? 'The DM ended the game.' : allLost ? 'Everyone left went down together. They all lose.' : `${names} wins!`, true)
 }
 
 function cheat(state: DrinkingState, seat: Seat, a: Record<string, unknown>, dice: Dice) {
   const def = CHEATS.find(c => c.id === a.cheat)
   if (!def) return 'Unknown cheat.'
-  if (state.phase === 'over' || isOut(seat)) return 'You can\'t cheat now.'
+  if (isOut(seat) && !def.whileOut) return 'You\'re out: only social moves now.'
+  if (def.duringRound && state.phase !== 'round') return 'Only during a round.'
   const used = seat.cheatsThisRound[def.id] ?? 0
   if (def.perRound && used >= def.perRound) return `You can only try that ${def.perRound === 1 ? 'once' : `${def.perRound} times`} a round.`
+  const target = def.target ? state.seats.find(s => s.id === a.target && s !== seat && standing(s)) : undefined
+  if (def.target && !target) return 'Pick someone still drinking.'
   const skill = def.skills.includes(a.skill as Skill) ? a.skill as Skill : def.skills[0]!
   const input = { skill, stage: typeof a.stage === 'number' ? a.stage : undefined }
-  const why = def.check?.(input)
+  const why = def.check?.(input, state, seat, target)
   if (why) return why
 
   const natural = dice(20)
   const total = natural + seat.character[skill]
   seat.cheatsThisRound[def.id] = used + 1
-  const told = def.effect(seat, input, dice)
-  pushAlert(state, seat.alerts, `${told} (${SKILL_LABELS[skill]}: ${total})`)
 
   // Everyone else at the table checks with their passive score, unless they've passed out
-  const watchers = state.seats.filter(s => s !== seat && inGame(s) && stageFor(s.ds) < PASSED_OUT)
+  const watchers = state.seats.filter(s => s !== seat && inGame(s) && !passedOut(s))
   const caught = watchers.filter(w => total < w.character[def.against])
+  const works = !def.unseen || !caught.length
+  const told = works ? def.effect(seat, input, dice, target) : def.failed!
+  pushAlert(state, seat.alerts, `${told} (${SKILL_LABELS[skill]}: ${total})`)
+
   const name = seat.character.name
+  const what = def.caught(target)
   for (const w of caught) {
-    if (w.npc) pushAlert(state, state.dmAlerts, `${w.character.name} caught ${name} ${def.caught}.`)
-    else pushAlert(state, w.alerts, `You caught ${name} ${def.caught}.`)
+    if (w.npc) pushAlert(state, state.dmAlerts, `${w.character.name} caught ${name} ${what}.`)
+    else pushAlert(state, w.alerts, `You caught ${name} ${what}.`)
   }
-  addLog(state, `${name} tried “${def.label}” (${SKILL_LABELS[skill]} ${total}). ${caught.length ? `Caught by ${caught.map(w => w.character.name).join(', ')}.` : 'Nobody noticed.'}`)
+  addLog(state, `${name} tried “${def.label}”${target ? ` on ${target.character.name}` : ''} (${SKILL_LABELS[skill]} ${total}). ${caught.length ? `Caught by ${listNames(caught)}.` : 'Nobody noticed.'}`)
+  if (works && def.id === 'distract') {
+    addLog(state, `A commotion! ${target!.character.name} doesn't have to drink this round.`, true)
+    endRoundIfDone(state)
+  }
 }
+
+const listNames = (seats: Seat[]) => seats.map(s => s.character.name).join(', ')
 
 function pushAlert(state: DrinkingState, list: Alert[], text: string) {
   list.push({ id: state.nextId++, text })
   if (list.length > MAX_ALERTS) list.shift()
 }
 
-function addLog(state: DrinkingState, text: string) {
-  state.log.push({ id: state.nextId++, round: state.round, text })
+/** Adds to the DM's log; `table` also shows it to everyone. */
+function addLog(state: DrinkingState, text: string, table = false) {
+  const entry = { id: state.nextId++, round: state.round, text }
+  state.log.push(entry)
   if (state.log.length > MAX_LOG) state.log.shift()
+  if (table) addFeed(state, text, entry.id)
+}
+
+function addFeed(state: DrinkingState, text: string, id = state.nextId++) {
+  state.feed.push({ id, round: state.round, text })
+  if (state.feed.length > MAX_FEED) state.feed.shift()
 }

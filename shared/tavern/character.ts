@@ -1,18 +1,32 @@
-/** One character's numbers for tavern games: a party member or an NPC. */
+import { cleanAvatar, defaultAvatar, type Avatar } from './avatar'
+
+/** One character's numbers and look for tavern games: a party member or an NPC. */
 export interface Character {
   id: string
   name: string
+  avatar: Avatar
   con: number
   sleight: number
   deception: number
   performance: number
   passivePerception: number
   passiveInsight: number
+  /** Always rolls the drink save with advantage. */
+  poisonAdvantage: boolean
+  /** Never rolls the drink save: always keeps it down. */
+  poisonImmune: boolean
 }
 
 export type Skill = 'sleight' | 'deception' | 'performance'
 export type Passive = 'passivePerception' | 'passiveInsight'
-export type CharacterNumber = Exclude<keyof Character, 'id' | 'name'>
+export type CharacterFlag = 'poisonAdvantage' | 'poisonImmune'
+export type CharacterNumber = Exclude<keyof Character, 'id' | 'name' | 'avatar' | CharacterFlag>
+
+/** Tick boxes in the character form (Jordan, 2026-12-21). */
+export const CHARACTER_FLAGS: { key: CharacterFlag, label: string }[] = [
+  { key: 'poisonAdvantage', label: 'Advantage on saves against poison' },
+  { key: 'poisonImmune', label: 'Immune to poison' },
+]
 
 export const NAME_MAX = 40
 
@@ -34,7 +48,7 @@ export const SKILL_LABELS: Record<Skill, string> = {
 
 /** A blank character with everyday numbers, for the "add" buttons. */
 export function blankCharacter(id: string, name = ''): Character {
-  const c = { id, name } as Character
+  const c = { id, name, avatar: defaultAvatar(name), poisonAdvantage: false, poisonImmune: false } as Character
   for (const f of CHARACTER_FIELDS) c[f.key] = f.start
   return c
 }
@@ -51,5 +65,7 @@ export function cleanCharacter(input: unknown, id: string): Character | null {
   if (!name) return null
   const c = blankCharacter(id, name)
   for (const f of CHARACTER_FIELDS) c[f.key] = clampInt(raw[f.key], f.min, f.max, f.start)
+  c.avatar = cleanAvatar(raw.avatar, name)
+  for (const f of CHARACTER_FLAGS) c[f.key] = raw[f.key] === true
   return c
 }

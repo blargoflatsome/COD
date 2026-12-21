@@ -1,7 +1,7 @@
 // Tavern Games: the DM's saved party, game setups and live rooms (Netlify Blobs, .data/tavern in dev).
 // Only the DM reaches these, through requireAdmin. Live games themselves run on the Cloudflare Worker.
 import type { H3Event } from 'h3'
-import type { Character } from '#shared/tavern/character'
+import { cleanCharacter, type Character } from '#shared/tavern/character'
 import type { TavernGame, TavernSetup } from '#shared/tavern/setup'
 
 const store = () => useStorage('tavern')
@@ -24,7 +24,10 @@ async function getList<T>(key: string): Promise<T[]> {
   return Array.isArray(v) ? v : []
 }
 
-export const getParty = () => getList<Character>('party')
+/** The saved party, cleaned so characters saved before looks existed get a starting look. */
+export const getParty = async () => (await getList<Character>('party'))
+  .map(c => cleanCharacter(c, c.id))
+  .filter((c): c is Character => !!c)
 export const saveParty = (party: Character[]) => store().setItem('party', party)
 
 export async function getSetups() {

@@ -136,6 +136,41 @@
 
   --ui-bg: var(--color-black);
 }
+/* Tavern Games avatar paints (shared/tavern/avatar.ts): skin, scales and hair, not UI colours */
+:root {
+  --tavern-skin-1: #f3d9c1;
+  --tavern-skin-2: #e2b48f;
+  --tavern-skin-3: #c08a5f;
+  --tavern-skin-4: #8d5a3a;
+  --tavern-skin-5: #5a3724;
+  --tavern-orc-1: #7f9d5b;
+  --tavern-orc-2: #56743f;
+  --tavern-orc-3: #8e9488;
+  --tavern-orc-4: #9a9457;
+  --tavern-scale-red: #b5402f;
+  --tavern-scale-gold: #d0a43c;
+  --tavern-scale-blue: #3f72ad;
+  --tavern-scale-green: #3f8a4f;
+  --tavern-scale-bronze: #a36c33;
+  --tavern-scale-silver: #b9c0c7;
+  --tavern-scale-black: #3b3a42;
+  --tavern-scale-white: #e8e6e1;
+  --tavern-tiefling-1: #bf4a42;
+  --tavern-tiefling-2: #8e2a2e;
+  --tavern-tiefling-3: #855397;
+  --tavern-tiefling-4: #5266ad;
+  --tavern-stone-1: #a3a39c;
+  --tavern-stone-2: #7f8790;
+  --tavern-stone-3: #bba98f;
+  --tavern-stone-4: #66625d;
+  --tavern-hair-black: #221c18;
+  --tavern-hair-brown: #5e3d24;
+  --tavern-hair-auburn: #8e3d1f;
+  --tavern-hair-blonde: #dcb563;
+  --tavern-hair-red: #bb4a2b;
+  --tavern-hair-grey: #8f8c88;
+  --tavern-hair-white: #ece8e0;
+}
 
 @layer base {
   body {

@@ -78,6 +78,14 @@ test.describe('Tavern Games pages', () => {
     await expect(phone.getByText('Drunk Score 0')).toBeVisible()
     await expectNoViolations(phone)
 
+    // A round in play, with the table on the DM's screen and a cheat dialog open on the phone
+    await page.getByRole('button', { name: 'Start the first round' }).click()
+    await expect(phone.getByRole('button', { name: 'Drink the Ale' })).toBeVisible()
+    await expectNoViolations(page)
+    await phone.getByRole('listitem').filter({ hasText: 'Spike a rival' }).getByRole('button').click()
+    await expect(phone.getByRole('dialog', { name: 'Spike a rival\'s mug' })).toBeVisible()
+    await expectNoViolations(phone)
+
     await page.request.delete(`/api/tavern/setups/${id}`)
   })
 })

@@ -1,121 +1,487 @@
 <template>
   <svg
-    viewBox="0 0 100 120"
+    viewBox="0 0 120 130"
     class="tavern-avatar"
-    :class="[`stage-${stage}`, { still }]"
-    :style="{ '--tunic': `var(${TUNICS[tunic % TUNICS.length]})` }"
+    :class="[`stage-${stage}`, `cls-${avatar.cls}`, { still, drinking, [`react-${reaction}`]: reaction }]"
+    :style="paint"
     aria-hidden="true"
     focusable="false"
   >
-    <g class="figure">
-      <!-- legs and body -->
-      <rect x="38" y="88" width="9" height="26" rx="3" class="legs" />
-      <rect x="53" y="88" width="9" height="26" rx="3" class="legs" />
-      <path d="M30 92 Q30 56 50 56 Q70 56 70 92 Z" class="tunic" />
-      <!-- arm and mug -->
-      <path d="M66 66 Q78 70 76 80" class="arm" />
-      <rect x="70" y="72" width="14" height="16" rx="2" class="mug" />
-      <path d="M84 76 q6 0 6 5 q0 5 -6 5" class="mug-handle" />
-      <ellipse cx="77" cy="72" rx="8" ry="3" class="foam" />
-      <!-- head -->
-      <circle cx="50" cy="36" r="19" class="face" />
-      <g v-if="stage >= 2" class="eyes-heavy">
-        <path d="M40 33 h7 M53 33 h7" />
+    <g class="body">
+      <!-- Behind the body: halo, cape, hood, long hair, lute -->
+      <ellipse v-if="avatar.species === 'aasimar'" cx="60" cy="22" rx="17" ry="4.5" class="halo" />
+      <path v-if="avatar.cls === 'paladin'" d="M16 130 Q15 88 40 81 L80 81 Q105 88 104 130 Z" class="cape" />
+      <path v-if="hood" d="M35 72 Q33 20 60 16 Q87 20 85 72 Z" class="hood" />
+      <path v-else-if="avatar.species === 'elf' && !hairless" d="M40 40 Q38 23 60 23 Q82 23 80 40 L85 78 L72 74 L74 46 L46 46 L48 74 L35 78 Z" class="hair" />
+      <path v-if="avatar.cls === 'bard'" d="M30 130 L15 72" class="lute" />
+      <rect v-if="avatar.cls === 'bard'" x="10" y="64" width="9" height="11" rx="2" class="lute-head" />
+
+      <!-- Torso and clothes -->
+      <rect x="53" y="58" width="14" height="26" class="skin" />
+      <path d="M20 130 Q20 88 44 81 L76 81 Q100 88 100 130 Z" class="outfit" />
+      <g v-if="avatar.cls === 'barbarian'">
+        <path d="M84 82 L42 130" class="strap" />
+        <path d="M21 98 Q25 80 44 77 Q52 84 60 79 Q68 84 76 77 Q95 80 99 98 Q90 92 84 97 Q76 90 68 95 Q60 88 52 95 Q44 90 36 97 Q28 92 21 98 Z" class="fur" />
       </g>
-      <g v-else class="eyes">
-        <circle cx="43" cy="33" r="2.5" />
-        <circle cx="57" cy="33" r="2.5" />
+      <g v-else-if="avatar.cls === 'bard'">
+        <ellipse cx="60" cy="83" rx="15" ry="4" class="ruff" />
+        <circle cx="60" cy="96" r="1.8" class="gold" />
+        <circle cx="60" cy="106" r="1.8" class="gold" />
+        <circle cx="60" cy="116" r="1.8" class="gold" />
       </g>
-      <g v-if="stage >= 1" class="cheeks">
-        <ellipse cx="38" cy="41" rx="4.5" ry="3" />
-        <ellipse cx="62" cy="41" rx="4.5" ry="3" />
+      <g v-else-if="avatar.cls === 'cleric'">
+        <rect x="50" y="82" width="20" height="48" class="tabard" />
+        <circle cx="60" cy="100" r="5" class="symbol" />
       </g>
-      <ellipse v-if="stage >= 4" cx="50" cy="46" rx="5" ry="4" class="mouth-open" />
-      <path v-else d="M43 45 q7 5 14 0" class="mouth" />
-      <!-- vomit -->
-      <path v-if="stage >= 4" d="M47 49 q-4 20 -14 34 q14 4 28 0 q-10 -14 -9 -34 Z" class="vomit" />
+      <g v-else-if="avatar.cls === 'druid'">
+        <path d="M48 81 L60 96 L72 81" class="trim-line" />
+        <ellipse cx="46" cy="92" rx="4" ry="2.2" transform="rotate(-30 46 92)" class="leaf" />
+      </g>
+      <g v-else-if="avatar.cls === 'fighter'">
+        <path d="M24 96 H96 M22 104 H98 M21 112 H99 M20 120 H100" class="mail" />
+        <ellipse cx="30" cy="90" rx="11" ry="7" class="plate" />
+        <ellipse cx="90" cy="90" rx="11" ry="7" class="plate" />
+        <rect x="20" y="122" width="80" height="5" class="belt" />
+      </g>
+      <g v-else-if="avatar.cls === 'monk'">
+        <path d="M47 81 L60 104 L73 81 Z" class="skin" />
+        <path d="M44 81 L64 130" class="trim-line" />
+        <rect x="20" y="114" width="80" height="6" class="sash" />
+      </g>
+      <g v-else-if="avatar.cls === 'paladin'">
+        <path d="M44 81 L60 92 L76 81" class="trim-line gold-line" />
+        <circle cx="60" cy="104" r="6.5" class="emblem" />
+        <ellipse cx="29" cy="90" rx="13" ry="8" class="plate" />
+        <ellipse cx="91" cy="90" rx="13" ry="8" class="plate" />
+      </g>
+      <g v-else-if="avatar.cls === 'ranger'">
+        <path d="M48 81 L60 100 L72 81 Z" class="tunic" />
+        <path d="M82 84 L40 130" class="strap" />
+      </g>
+      <g v-else-if="avatar.cls === 'rogue'">
+        <path d="M38 84 L80 130" class="strap" />
+        <rect x="49" y="99" width="3" height="11" transform="rotate(-42 50 104)" class="blade" />
+        <rect x="63" y="114" width="3" height="11" transform="rotate(-42 64 119)" class="blade" />
+      </g>
+      <g v-else-if="avatar.cls === 'sorcerer'">
+        <path d="M42 81 L38 70 L50 80 M78 81 L82 70 L70 80" class="collar" />
+        <path d="M24 100 l2 -5 l2 5 l5 2 l-5 2 l-2 5 l-2 -5 l-5 -2 Z" class="spark" />
+        <path d="M92 112 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 Z" class="spark" />
+      </g>
+      <g v-else-if="avatar.cls === 'warlock'">
+        <path d="M54 82 V130 M66 82 V130" class="trim-line warlock-trim" />
+        <ellipse cx="60" cy="96" rx="6" ry="4" class="amulet" />
+        <circle cx="60" cy="96" r="1.8" class="pupil" />
+      </g>
+      <g v-else-if="avatar.cls === 'wizard'">
+        <path d="M32 104 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 Z" class="star" />
+        <path d="M80 118 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 Z" class="star" />
+        <path d="M60 96 l1.5 -4 l1.5 4 l4 1.5 l-4 1.5 l-1.5 4 l-1.5 -4 l-4 -1.5 Z" class="star" />
+      </g>
+
+      <!-- Resting arm -->
+      <path d="M30 92 Q25 116 40 124" class="sleeve" />
+      <circle cx="42" cy="124" r="5" class="skin" />
+
+      <!-- Head -->
+      <g class="head" :transform="headScale">
+        <!-- Ears sit behind the face -->
+        <template v-if="!hood && avatar.species !== 'dragonborn'">
+          <template v-if="avatar.species === 'elf'">
+            <path d="M43 42 L25 28 L42 51 Z" class="skin" />
+            <path d="M77 42 L95 28 L78 51 Z" class="skin" />
+          </template>
+          <template v-else-if="pointy">
+            <path d="M43 42 L32 35 L42 51 Z" class="skin" />
+            <path d="M77 42 L88 35 L78 51 Z" class="skin" />
+          </template>
+          <template v-else>
+            <ellipse cx="41" cy="47" rx="3.5" ry="5" class="skin" />
+            <ellipse cx="79" cy="47" rx="3.5" ry="5" class="skin" />
+          </template>
+        </template>
+
+        <template v-if="avatar.species === 'dragonborn'">
+          <path d="M47 28 Q38 16 33 7 Q45 13 53 25 Z" class="horn" />
+          <path d="M73 28 Q82 16 87 7 Q75 13 67 25 Z" class="horn" />
+          <path d="M41 44 L33 40 L41 52 Z M79 44 L87 40 L79 52 Z" class="skin frill" />
+          <path d="M42 46 Q42 22 60 22 Q78 22 78 46 Q79 66 60 68 Q41 66 42 46 Z" class="skin face" />
+          <ellipse cx="60" cy="57" rx="11" ry="8" class="muzzle" />
+          <circle cx="56" cy="53.5" r="1.2" class="dark" />
+          <circle cx="64" cy="53.5" r="1.2" class="dark" />
+          <path d="M55 23 l2 -5 l2 5 M61 23 l2 -5 l2 5" class="skin ridge" />
+        </template>
+        <ellipse v-else cx="60" cy="46" :rx="avatar.species === 'dwarf' ? 21 : 19" ry="20" class="skin face" />
+
+        <!-- Drunk-stage face: green tint from Poisoned on -->
+        <ellipse v-if="stage >= 3" cx="60" cy="46" rx="19" ry="20" class="green" />
+        <g v-if="stage >= 1 && avatar.species !== 'dragonborn'" class="cheeks">
+          <ellipse cx="49" cy="52" rx="4" ry="2.6" />
+          <ellipse cx="71" cy="52" rx="4" ry="2.6" />
+        </g>
+        <g v-if="closedEyes" class="lines">
+          <path d="M50 44 q3 2 6 0 M64 44 q3 2 6 0" />
+        </g>
+        <g v-else-if="stage >= 2" class="lines">
+          <path d="M50 43 h6 M64 43 h6" />
+        </g>
+        <g v-else class="eyes">
+          <circle cx="53" cy="43" r="2.4" />
+          <circle cx="67" cy="43" r="2.4" />
+        </g>
+        <circle v-if="avatar.species === 'gnome'" cx="60" cy="50" r="4.5" class="skin nose" />
+        <g v-if="avatar.species !== 'dragonborn'">
+          <ellipse v-if="stage === 4 || drinking" cx="60" cy="57" rx="4" ry="3.2" class="dark" />
+          <path v-else d="M54 56 q6 4 12 0" class="lines" />
+        </g>
+        <g v-if="avatar.species === 'orc'" class="tusk">
+          <path d="M53.5 58 l1.6 -5.5 l1.6 5.5 Z" />
+          <path d="M63.3 58 l1.6 -5.5 l1.6 5.5 Z" />
+        </g>
+        <g v-if="avatar.species === 'goliath'" class="markings">
+          <path d="M47 34 l5 6 M73 34 l-5 6 M60 27 v7 M48 50 l-3 4 M72 50 l3 4" />
+        </g>
+
+        <!-- Hair and beards -->
+        <template v-if="!hairless && !hood">
+          <path v-if="avatar.species === 'dwarf'" d="M41 49 Q42 74 60 79 Q78 74 79 49 Q72 59 60 59 Q48 59 41 49 Z" class="hair" />
+          <path v-if="avatar.species === 'dwarf'" d="M51 55 q9 -4 18 0 q-9 3 -18 0 Z" class="hair" />
+          <g v-if="avatar.species === 'halfling'" class="hair">
+            <circle cx="45" cy="33" r="6" /><circle cx="52" cy="28" r="6" /><circle cx="60" cy="26" r="6" />
+            <circle cx="68" cy="28" r="6" /><circle cx="75" cy="33" r="6" />
+          </g>
+          <g v-else-if="avatar.species === 'gnome'" class="hair">
+            <ellipse cx="41" cy="36" rx="5" ry="7" /><ellipse cx="79" cy="36" rx="5" ry="7" />
+            <ellipse cx="60" cy="27" rx="9" ry="4" />
+          </g>
+          <rect v-else-if="avatar.species === 'orc'" x="55" y="20" width="10" height="16" rx="4" class="hair" />
+          <path v-else-if="!headgear" d="M41 44 Q39 23 60 24 Q81 23 79 44 Q74 31 60 31 Q46 31 41 44 Z" class="hair" />
+        </template>
+
+        <!-- Horns poke through hoods and hats -->
+        <g v-if="avatar.species === 'tiefling'" class="horn">
+          <path d="M48 30 Q36 21 39 9 Q44 18 53 26 Z" />
+          <path d="M72 30 Q84 21 81 9 Q76 18 67 26 Z" />
+        </g>
+
+        <!-- Headgear -->
+        <path v-if="hood" d="M39 48 Q38 20 60 19 Q82 20 81 48 Q77 30 60 29 Q43 30 39 48 Z" class="hood" />
+        <g v-if="avatar.cls === 'wizard'" class="hat">
+          <path d="M44 32 L66 0 L77 32 Z" />
+          <path d="M33 32 Q60 26 87 32 Q60 38 33 32 Z" />
+          <path d="M63 20 l1.2 -3 l1.2 3 l3 1.2 l-3 1.2 l-1.2 3 l-1.2 -3 l-3 -1.2 Z" class="star" />
+        </g>
+        <g v-else-if="avatar.cls === 'bard'">
+          <path d="M40 32 Q41 20 60 20 Q79 20 80 32 Z" class="cap" />
+          <path d="M77 25 Q95 8 93 2 Q86 14 73 22 Z" class="feather" />
+        </g>
+        <g v-else-if="avatar.cls === 'druid'" class="leaf">
+          <ellipse cx="44" cy="31" rx="4" ry="2" transform="rotate(-40 44 31)" />
+          <ellipse cx="52" cy="27" rx="4" ry="2" transform="rotate(-20 52 27)" />
+          <ellipse cx="60" cy="26" rx="4" ry="2" />
+          <ellipse cx="68" cy="27" rx="4" ry="2" transform="rotate(20 68 27)" />
+          <ellipse cx="76" cy="31" rx="4" ry="2" transform="rotate(40 76 31)" />
+        </g>
+      </g>
+
+      <!-- Drinking arm: lifts the mug to the mouth -->
+      <g class="arm">
+        <path d="M88 89 Q93 106 78 108" class="sleeve" />
+        <g class="mug">
+          <rect x="62" y="98" width="13" height="16" rx="2" class="mug-body" />
+          <path d="M75 101 q5 0 5 5 q0 5 -5 5" class="mug-handle" />
+          <ellipse cx="68.5" cy="98" rx="7" ry="2.5" class="foam" />
+        </g>
+        <circle cx="78" cy="107" r="5" class="skin" />
+      </g>
+
+      <path v-if="stage === 4" d="M44 130 Q46 118 60 120 Q76 117 78 130 Z" class="vomit" />
     </g>
-    <g v-if="stage === 2 || stage === 3" class="burp">
-      <ellipse cx="80" cy="16" rx="18" ry="10" />
-      <text x="80" y="20" text-anchor="middle">burp</text>
+
+    <g v-if="reaction" class="bubble">
+      <ellipse cx="96" cy="16" rx="22" ry="11" />
+      <text x="96" y="20" text-anchor="middle">{{ reaction === 'pass' ? 'Ahh!' : 'Urk!' }}</text>
     </g>
-    <text v-if="stage === 5" x="70" y="40" class="zzz">z z z</text>
+    <g v-else-if="stage === 2 || stage === 3" class="bubble burp">
+      <ellipse cx="96" cy="16" rx="20" ry="10" />
+      <text x="96" y="20" text-anchor="middle">burp</text>
+    </g>
+    <text v-if="stage === 5" x="84" y="30" class="zzz">z z z</text>
   </svg>
 </template>
 
 <script setup lang="ts">
-// A generic tavern-goer whose look follows the drunk stages (Tavern Games spec "Drinking contest details").
-// The stage's words are always shown beside it, so nothing relies on the picture alone.
-withDefaults(defineProps<{ stage: number, tunic?: number, still?: boolean }>(), { tunic: 0, still: false })
+import { HAIR, HAIRLESS, skinsFor, type Avatar } from '#shared/tavern/avatar'
 
-const TUNICS = ['--color-slatePrimary-400', '--color-slateInfo-400', '--color-slateSuccess-400', '--color-slateSecondary-400', '--color-slateWarning-600', '--color-slateError-600']
+// A character seated at the tavern table (Tavern Games spec "Avatars"): their species and class,
+// their drunk stage, and a drink when `sips` goes up. The words beside it always say the same
+// thing, so nothing relies on the picture alone.
+const props = withDefaults(defineProps<{
+  avatar: Avatar
+  stage: number
+  /** Saves made so far; each rise plays a drink. */
+  sips?: number
+  /** Whether the latest save was kept down. */
+  lastResult?: boolean | null
+  still?: boolean
+}>(), { sips: 0, lastResult: null, still: false })
+
+const DRINK_MS = 1400
+const REACT_MS = 1800
+
+const hood = computed(() => ['ranger', 'rogue', 'warlock'].includes(props.avatar.cls))
+const headgear = computed(() => ['wizard', 'bard'].includes(props.avatar.cls))
+const hairless = computed(() => HAIRLESS.includes(props.avatar.species))
+const pointy = computed(() => ['orc', 'tiefling', 'gnome'].includes(props.avatar.species))
+// Smaller folk get a smaller head, scaled from the neck
+const headScale = computed(() => ['halfling', 'gnome'].includes(props.avatar.species) ? 'translate(60 66) scale(0.88) translate(-60 -66)' : undefined)
+const paint = computed(() => {
+  const skins = skinsFor(props.avatar.species)
+  return {
+    '--skin': `var(${skins[props.avatar.skin]?.color ?? skins[0]!.color})`,
+    '--hair': `var(${HAIR[props.avatar.hair]?.color ?? HAIR[0]!.color})`,
+  }
+})
+
+// Plays one drink per new save, then a reaction. Reduced motion shows the same poses without
+// the movement between them (the CSS below).
+const drinking = ref(false)
+const reaction = ref<'pass' | 'fail' | null>(null)
+const closedEyes = computed(() => drinking.value || props.stage === 5)
+let queued = 0
+let running = false
+let timer: ReturnType<typeof setTimeout> | undefined
+const wait = (ms: number) => new Promise<void>((resolve) => {
+  timer = setTimeout(resolve, ms)
+})
+
+watch(() => props.sips, (now, before) => {
+  if (before === undefined || now <= before) return
+  queued += now - before
+  play()
+})
+
+async function play() {
+  if (running) return
+  running = true
+  reaction.value = null
+  while (queued > 0) {
+    queued--
+    drinking.value = true
+    await wait(DRINK_MS)
+    drinking.value = false
+    await wait(150)
+  }
+  reaction.value = props.lastResult === null ? null : props.lastResult ? 'pass' : 'fail'
+  await wait(REACT_MS)
+  reaction.value = null
+  running = false
+}
+
+onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <style scoped>
 .tavern-avatar {
   overflow: visible;
+  --outfit: var(--color-slateSecondary-400);
 }
-.figure {
+/* Clothes by class, from the site's theme colours */
+.cls-barbarian { --outfit: var(--skin); }
+.cls-bard { --outfit: var(--color-slatePrimary-400); }
+.cls-cleric { --outfit: var(--color-gray-light); }
+.cls-druid { --outfit: var(--color-slateSuccess-500); }
+.cls-fighter { --outfit: var(--color-slateNeutral-600); }
+.cls-monk { --outfit: var(--color-slateWarning-600); }
+.cls-paladin { --outfit: var(--color-slateNeutral-300); }
+.cls-ranger { --outfit: var(--color-slateSuccess-700); }
+.cls-rogue { --outfit: var(--color-slateNeutral-800); }
+.cls-sorcerer { --outfit: var(--color-slateError-700); }
+.cls-warlock { --outfit: var(--color-slateNeutral-950); }
+.cls-wizard { --outfit: var(--color-slateInfo-500); }
+
+.body, .head, .arm, .mug {
   transform-box: view-box;
-  transform-origin: 50px 114px;
 }
-.legs { fill: var(--color-slateSecondary-700); }
-.tunic { fill: var(--tunic); }
-.arm {
+.body { transform-origin: 60px 130px; }
+.head { transform-origin: 60px 66px; }
+.arm { transform-origin: 88px 89px; }
+.mug { transform-origin: 78px 107px; }
+
+.skin { fill: var(--skin); }
+.face { transition: fill 0.6s; }
+.hair { fill: var(--hair); }
+.outfit { fill: var(--outfit); }
+.sleeve {
   fill: none;
-  stroke: var(--tunic);
-  stroke-width: 7;
+  stroke: var(--outfit);
+  stroke-width: 9;
   stroke-linecap: round;
 }
-.mug { fill: var(--color-slateSecondary-400); }
+.cls-barbarian .sleeve, .cls-monk .sleeve { stroke: var(--skin); }
+.cls-warlock .outfit, .cls-warlock .sleeve, .cls-rogue .outfit { stroke: var(--color-slateNeutral-600); stroke-width: 1; }
+.cls-warlock .sleeve, .cls-rogue .sleeve { stroke-width: 9; stroke: var(--outfit); }
+.dark, .eyes, .pupil { fill: var(--color-black); }
+.lines {
+  fill: none;
+  stroke: var(--color-black);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.cheeks { fill: var(--color-slateError-400); opacity: 0.75; }
+.green { fill: var(--color-slateSuccess-300); opacity: 0.45; }
+.muzzle { fill: var(--color-white); opacity: 0.18; }
+.frill { opacity: 0.85; }
+.ridge { stroke: var(--skin); stroke-width: 1; }
+.nose { stroke: var(--color-black); stroke-opacity: 0.25; }
+.horn {
+  fill: var(--color-slateNeutral-800);
+  stroke: var(--color-slateNeutral-950);
+  stroke-width: 0.5;
+}
+.tusk { fill: var(--color-slateSecondary-50); }
+.markings {
+  fill: none;
+  stroke: var(--color-slateNeutral-900);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.6;
+}
+.halo {
+  fill: none;
+  stroke: var(--color-slateWarning-300);
+  stroke-width: 2.4;
+}
+.cape { fill: var(--color-slatePrimary-400); }
+.hood { fill: var(--outfit); }
+.cls-ranger .hood { fill: var(--color-slateSuccess-800); }
+.lute {
+  stroke: var(--color-slateSecondary-400);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.lute-head { fill: var(--color-slateSecondary-600); }
+.strap {
+  stroke: var(--color-slateSecondary-700);
+  stroke-width: 6;
+}
+.fur { fill: var(--color-slateSecondary-600); }
+.ruff { fill: var(--color-gray-lighter); }
+.gold, .symbol { fill: var(--color-slateWarning-400); }
+.gold-line { stroke: var(--color-slateWarning-400) !important; }
+.tabard { fill: var(--color-slateWarning-600); }
+.symbol { fill: var(--color-gray-lighter); }
+.trim-line {
+  fill: none;
+  stroke: var(--color-slateSecondary-700);
+  stroke-width: 2;
+}
+.warlock-trim { stroke: var(--color-slateInfo-400); }
+.leaf, .leaf ellipse { fill: var(--color-slateSuccess-300); }
+.mail {
+  stroke: var(--color-slateNeutral-800);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 2;
+}
+.plate { fill: var(--color-slateNeutral-200); stroke: var(--color-slateNeutral-600); }
+.belt, .sash { fill: var(--color-slateSecondary-700); }
+.cls-monk .sash { fill: var(--color-slatePrimary-400); }
+.emblem { fill: var(--color-slateWarning-400); }
+.tunic { fill: var(--color-slateSecondary-600); }
+.blade { fill: var(--color-slateNeutral-300); }
+.collar {
+  fill: none;
+  stroke: var(--color-slateError-500);
+  stroke-width: 2.5;
+}
+.spark, .star { fill: var(--color-slateWarning-300); }
+.amulet { fill: var(--color-slateWarning-400); }
+.hat path:not(.star) { fill: var(--color-slateInfo-600); }
+.cap { fill: var(--color-slatePrimary-600); }
+.feather { fill: var(--color-slateError-400); }
+.mug-body { fill: var(--color-slateSecondary-400); }
 .mug-handle {
   fill: none;
   stroke: var(--color-slateSecondary-400);
   stroke-width: 3;
 }
 .foam { fill: var(--color-gray-lighter); }
-.face {
-  fill: var(--color-slateSecondary-100);
-  transition: fill 0.6s;
-}
-.eyes { fill: var(--color-black); }
-.eyes-heavy path, .mouth {
-  fill: none;
-  stroke: var(--color-black);
-  stroke-width: 2.5;
-  stroke-linecap: round;
-}
-.mouth-open { fill: var(--color-black); }
-.cheeks { fill: var(--color-slateError-400); opacity: 0.8; }
-.stage-3 .face, .stage-4 .face, .stage-5 .face { fill: var(--color-slateSuccess-200); }
 .vomit { fill: var(--color-slateSuccess-300); }
-.burp ellipse {
-  fill: var(--color-gray-lighter);
+.bubble {
+  transform-box: fill-box;
+  transform-origin: center;
 }
-.burp text, .zzz {
+.bubble ellipse { fill: var(--color-gray-lighter); }
+.bubble text, .zzz {
   font: 700 11px sans-serif;
   fill: var(--color-black);
 }
 .zzz { fill: var(--color-gray-light); }
-/* Passed out: lying on the floor */
-.stage-5 .figure { rotate: -90deg; translate: 0 -8px; }
 
-/* Swaying is opt-in, and the page has a pause button (WCAG 2.2.2) */
+/* Passed out: slumped onto the table */
+.stage-5 .body { rotate: 8deg; translate: 0 10px; }
+.stage-5 .head { rotate: 55deg; translate: 6px 22px; }
+
+/* Mug at the mouth: the pose while drinking, held still when motion is reduced or paused */
+.drinking .arm { rotate: 100deg; translate: -8px -16px; }
+.drinking .mug { rotate: -150deg; }
+.drinking .head { rotate: -10deg; }
+/* The raised sleeve can't bend at the elbow, so only the hand and mug show at the mouth */
+.drinking .arm .sleeve { opacity: 0; }
+.react-fail .face { fill: var(--color-slateSuccess-300); }
+
+/* Movement is opt-in, and the table has a pause button (WCAG 2.2.2) */
 @media (prefers-reduced-motion: no-preference) {
-  .tavern-avatar:not(.still).stage-2 .figure,
-  .tavern-avatar:not(.still).stage-3 .figure {
+  .tavern-avatar:not(.still) .body {
+    animation: breathe 4s ease-in-out infinite;
+  }
+  .tavern-avatar:not(.still).stage-2 .body,
+  .tavern-avatar:not(.still).stage-3 .body {
     animation: sway 2.4s ease-in-out infinite;
   }
+  .tavern-avatar:not(.still).stage-5 .body { animation: none; }
   .tavern-avatar:not(.still) .burp {
     animation: burp 4s ease-in-out infinite;
   }
+  .tavern-avatar:not(.still).drinking .arm { animation: lift 1.4s ease-in-out both; }
+  .tavern-avatar:not(.still).drinking .mug { animation: tip 1.4s ease-in-out both; }
+  .tavern-avatar:not(.still).drinking .head { animation: gulp 1.4s ease-in-out both; }
+  .tavern-avatar:not(.still).react-fail .head { animation: shudder 0.6s ease-in-out 2; }
+  .tavern-avatar:not(.still).react-pass .bubble,
+  .tavern-avatar:not(.still).react-fail .bubble { animation: pop 0.3s ease-out both; }
+}
+@keyframes breathe {
+  0%, 100% { scale: 1 1; }
+  50% { scale: 1 1.012; }
 }
 @keyframes sway {
-  0%, 100% { rotate: -5deg; }
-  50% { rotate: 5deg; }
+  0%, 100% { rotate: -4deg; }
+  50% { rotate: 4deg; }
 }
 @keyframes burp {
   0%, 55%, 100% { opacity: 0; }
   65%, 90% { opacity: 1; }
+}
+@keyframes lift {
+  0%, 100% { rotate: 0deg; translate: 0 0; }
+  30%, 75% { rotate: 100deg; translate: -8px -16px; }
+}
+@keyframes tip {
+  0%, 100% { rotate: 0deg; }
+  30% { rotate: -120deg; }
+  75% { rotate: -160deg; }
+}
+@keyframes gulp {
+  0%, 100% { rotate: 0deg; }
+  35%, 75% { rotate: -10deg; }
+}
+@keyframes shudder {
+  0%, 100% { translate: 0 0; }
+  25% { translate: -2px 0; }
+  75% { translate: 2px 0; }
+}
+@keyframes pop {
+  from { scale: 0.6; opacity: 0; }
+  to { scale: 1; opacity: 1; }
 }
 </style>
