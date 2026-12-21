@@ -15,7 +15,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -45,5 +45,39 @@ test.describe('Party Finder event pages', () => {
     await page.goto(`/schedule/p/${ev.id}/${playerToken}`)
     await expect(page.getByRole('heading', { name: 'Hey Alex!' })).toBeVisible()
     await expectNoViolations(page)
+  })
+})
+
+// Needs the Worker running locally (`npm run dev` in workers/tavern) and dev sign-in, so CI skips it
+test.describe('Tavern Games pages', () => {
+  test.skip(!process.env.TAVERN_WORKER, 'Set TAVERN_WORKER=1 with the Worker running locally')
+
+  test('setup, DM and player game pages meet WCAG 2.2 AA', async ({ page, browser }) => {
+    await page.goto('/auth/dev')
+    // NPCs only, so the DM's saved party is left alone
+    const { id } = await (await page.request.post('/api/tavern/setups')).json()
+    await page.request.put(`/api/tavern/setups/${id}`, { data: { title: 'Axe check', drink: 'ale', characterIds: [], npcs: [{ name: 'Axe Npc' }], prompts: ['Sing.'] } })
+    await page.goto(`/tavern/dm/${id}`)
+    await expect(page.getByText('Axe Npc', { exact: true })).toBeVisible()
+    await expectNoViolations(page)
+
+    const res = await page.request.post('/api/tavern/games', { data: { setupId: id } })
+    const game = await res.json()
+    expect(res.status(), JSON.stringify(game)).toBe(201)
+    await page.goto(`/tavern/${game.code}`)
+    await expect(page.getByText(game.code, { exact: true })).toBeVisible()
+    await expectNoViolations(page)
+
+    // A player's phone: a separate browser with no DM sign-in
+    const phone = await (await browser.newContext()).newPage()
+    await phone.goto(`/tavern/${game.code}`)
+    await phone.getByRole('button', { name: 'Someone else' }).click()
+    await phone.getByLabel('Name').fill('Axe Ava')
+    await expectNoViolations(phone)
+    await phone.getByRole('button', { name: 'Join', exact: true }).click()
+    await expect(phone.getByText('Drunk Score 0')).toBeVisible()
+    await expectNoViolations(phone)
+
+    await page.request.delete(`/api/tavern/setups/${id}`)
   })
 })

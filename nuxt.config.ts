@@ -16,8 +16,18 @@ export default defineNuxtConfig({
     '@nuxt/eslint',
     '@nuxt/image',
     '@nuxt/ui',
-    '@nuxt/scripts'
+    '@nuxt/scripts',
+    'nuxt-auth-utils',
   ],
+  // Tavern Games. Set by NUXT_* env vars: .env locally, Netlify live (see README).
+  runtimeConfig: {
+    tavernCreateSecret: '',
+    // GitHub usernames that count as DM, comma-separated
+    tavernAdmins: '',
+    public: {
+      tavernUrl: 'http://localhost:8787',
+    },
+  },
   css: ['@/assets/css/main.css'],
   vite: {
     plugins: [
@@ -60,9 +70,12 @@ export default defineNuxtConfig({
     // in `npm run dev` it's kept in .data/partyfinder (gitignored).
     storage: {
       partyfinder: { driver: 'netlify-blobs', name: 'party-finder', consistency: 'strong' },
+      // Tavern Games: the party's characters, game setups and live room codes
+      tavern: { driver: 'netlify-blobs', name: 'tavern', consistency: 'strong' },
     },
     devStorage: {
       partyfinder: { driver: 'fs', base: './.data/partyfinder' },
+      tavern: { driver: 'fs', base: './.data/tavern' },
     },
   },
   routeRules: {
