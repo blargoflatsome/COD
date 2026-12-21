@@ -1,6 +1,6 @@
 // Drinking contest rules (Mini-Games page and Tavern Games spec "Drinking contest details").
 // Pure functions: the game room on Cloudflare runs them, and Vitest checks them with fixed dice.
-import { cleanCharacter, SKILL_LABELS, type Character, type Skill } from './character'
+import { CHARACTER_FIELDS, cleanCharacter, SKILL_LABELS, type Character, type Skill } from './character'
 import { CHEATS } from './cheats'
 import { cleanPrompts } from './prompts'
 import { rollD20, type Dice, type Edge } from './dice'
@@ -59,6 +59,8 @@ export interface SaveResult {
   fumble: boolean
   points: number
 }
+/** Chug it's two saves together, so the phone can say what came of it (spec "Chug it"). */
+export interface ChugResult { round: number, saves: SaveResult[], keptBoth: boolean, buyer: string | null }
 export interface Alert { id: number, text: string }
 export interface LogEntry { id: number, round: number, text: string }
 /** Anything done to a mug goes with it when mugs are swapped (spec "Swap mugs"). */
@@ -80,6 +82,8 @@ export interface Seat {
   skipped: boolean
   distracted: boolean
   lastSave: SaveResult | null
+  /** Set when the last drink was a chug (their own or a bought round). */
+  lastChug: ChugResult | null
   advantageNext: boolean
   disadvantageNext: boolean
   ignorePenaltyNext: boolean
@@ -178,7 +182,7 @@ export function startDrinking(input: unknown): DrinkingState | null {
 function newSeat(id: string, character: Character, npc: boolean, partyId: string | null = null): Seat {
   return {
     id, token: null, partyId, character, npc, claimed: false, ds: 0, drank: false, skipped: false, distracted: false,
-    lastSave: null, advantageNext: false, disadvantageNext: false, ignorePenaltyNext: false, mug: { spiked: false, watered: false },
+    lastSave: null, lastChug: null, advantageNext: false, disadvantageNext: false, ignorePenaltyNext: false, mug: { spiked: false, watered: false },
     cheatsThisRound: {}, chugged: false, toasted: false, order: null, boughtThisRound: false, offers: [], sips: 0, results: [],
     lie: null, lieSlipped: false, prompt: null, alerts: [],
   }
@@ -217,12 +221,17 @@ export function joinDrinking(prev: DrinkingState, input: unknown, token: string)
 export function applyDrinking(prev: DrinkingState, actor: Actor, action: unknown, dice: Dice): Outcome {
   const state = structuredClone(prev)
   const a = (action && typeof action === 'object' ? action : {}) as Record<string, unknown>
-  const done = (error?: string | null): Outcome => error ? { error } : { state }
+  const done = (error?: string | null): Outcome => {
+    if (error) return { error }
+    npcsDrink(state, dice)
+    endRoundIfDone(state)
+    return { state }
+  }
 
   if (actor.role === 'dm') {
     const npc = state.seats.find(s => s.id === a.seat && s.npc)
     switch (a.type) {
-      case 'start-round': return done(startRound(state, dice))
+      case 'start-round': return done(startRound(state))
       case 'skip': return done(skip(state, a.seat))
       case 'end':
         if (state.phase === 'over') return done('The game is already over.')
@@ -238,6 +247,7 @@ export function applyDrinking(prev: DrinkingState, actor: Actor, action: unknown
       // The DM answers for NPCs: bought rounds and drink votes
       case 'npc-answer': return done(npc ? answerOffer(state, npc, a, dice) : 'That isn\'t one of your NPCs.')
       case 'npc-vote': return done(npc ? castVote(state, npc, a.yes) : 'That isn\'t one of your NPCs.')
+      case 'edit-seat': return done(editSeat(state, a))
     }
     return done('Unknown action.')
   }
@@ -268,7 +278,7 @@ export function applyDrinking(prev: DrinkingState, actor: Actor, action: unknown
   return done('Unknown action.')
 }
 
-function startRound(state: DrinkingState, dice: Dice) {
+function startRound(state: DrinkingState) {
   if (state.phase === 'round') return 'This round isn\'t over yet.'
   if (state.phase === 'over') return 'The game is over.'
   if (state.vote) return 'Finish the drink vote first.'
@@ -290,9 +300,17 @@ function startRound(state: DrinkingState, dice: Dice) {
     }
   }
   addLog(state, `Round ${state.round}: ${drinkById(state.drink).name}.`, true)
-  // NPCs drink on their own (Tavern Games spec: NPCs roll on their own each round)
-  for (const s of drinkers) if (s.npc && !isOut(s)) drinkOnce(state, s, dice)
-  endRoundIfDone(state)
+}
+
+/**
+ * NPCs roll on their own once every player has drunk or been let off, except a player whose
+ * toast went well: they still drink last of all (Jordan, 2026-12-21).
+ */
+function npcsDrink(state: DrinkingState, dice: Dice) {
+  if (state.phase !== 'round') return
+  const npcs = state.seats.filter(s => s.npc && standing(s) && !s.drank)
+  if (!npcs.length || state.seats.some(s => !s.npc && standing(s) && !s.drank && s.order !== 'last')) return
+  for (const s of npcs) drinkOnce(state, s, dice)
 }
 
 function skip(state: DrinkingState, seatId: unknown) {
@@ -303,7 +321,6 @@ function skip(state: DrinkingState, seatId: unknown) {
   seat.skipped = true
   seat.offers = []
   addLog(state, `${seat.character.name} sits this round out.`, true)
-  endRoundIfDone(state)
 }
 
 /** Who must drink before this seat may (spec "Call a toast"). */
@@ -329,7 +346,6 @@ function drinkTurn(state: DrinkingState, seat: Seat, chug: boolean, dice: Dice) 
     chugTwo(state, seat, dice, null)
   }
   else drinkOnce(state, seat, dice)
-  endRoundIfDone(state)
 }
 
 /** One Con save against this round's drink, with everything that's waiting on the next save. */
@@ -348,6 +364,7 @@ function drinkOnce(state: DrinkingState, seat: Seat, dice: Dice) {
   seat.disadvantageNext = false
   seat.ignorePenaltyNext = false
   seat.mug = { spiked: false, watered: false }
+  seat.lastChug = null
   const bonus = seat.character.con
   const total = roll.natural + bonus + penalty
   // A fumble is a natural 1: it always fails and scores double (Mini-Games page)
@@ -377,7 +394,10 @@ function chugTwo(state: DrinkingState, seat: Seat, dice: Dice, buyer: Seat | nul
   const name = seat.character.name
   addLog(state, `${name} chugs two at once!`, true)
   const first = drinkOnce(state, seat, dice)
+  const saves = [seat.lastSave!]
   const second = isOut(seat) ? false : drinkOnce(state, seat, dice)
+  if (saves[0] !== seat.lastSave) saves.push(seat.lastSave!)
+  seat.lastChug = { round: state.round, saves, keptBoth: first && second, buyer: buyer?.id ?? null }
   if (first && second) {
     seat.ignorePenaltyNext = true
     for (const s of state.seats) if (s !== seat && standing(s)) s.disadvantageNext = true
@@ -410,7 +430,6 @@ function answerOffer(state: DrinkingState, seat: Seat, a: Record<string, unknown
   seat.offers = seat.offers.filter(id => id !== buyer.id)
   if (a.accept !== true) addLog(state, `${seat.character.name} turns down ${buyer.character.name}'s round.`, true)
   else chugTwo(state, seat, dice, buyer)
-  endRoundIfDone(state)
 }
 
 function toast(state: DrinkingState, seat: Seat, dice: Dice) {
@@ -529,8 +548,40 @@ function cheat(state: DrinkingState, seat: Seat, a: Record<string, unknown>, dic
   addLog(state, `${name} tried “${def.label}”${target ? ` on ${target.character.name}` : ''} (${SKILL_LABELS[skill]} ${total}). ${caught.length ? `Caught by ${listNames(caught)}.` : 'Nobody noticed.'}`)
   if (works && def.id === 'distract') {
     addLog(state, `A commotion! ${target!.character.name} doesn't have to drink this round.`, true)
-    endRoundIfDone(state)
   }
+}
+
+/** What the DM can set on the next Con save (Jordan, 2026-12-21). */
+export type NextSave = 'normal' | 'advantage' | 'disadvantage'
+export const DS_MAX = 30
+
+/**
+ * The DM corrects a character mid-game: their numbers, Drunk Score and next save. A new Drunk
+ * Score just takes effect: no roleplay prompt and no slipped lie, but vomiting still puts them out.
+ */
+function editSeat(state: DrinkingState, a: Record<string, unknown>) {
+  const seat = state.seats.find(s => s.id === a.seat)
+  if (!seat) return 'That character isn\'t in this game.'
+  if (state.phase === 'over') return 'The game is over.'
+  const numbers = (a.numbers && typeof a.numbers === 'object' ? a.numbers : {}) as Record<string, unknown>
+  const picked = Object.fromEntries(CHARACTER_FIELDS.map(f => [f.key, numbers[f.key] ?? seat.character[f.key]]))
+  seat.character = cleanCharacter({ ...seat.character, ...picked }, seat.id) ?? seat.character
+  const wasOut = isOut(seat)
+  const before = seat.ds
+  const ds = Math.round(Number(a.ds))
+  if (Number.isFinite(ds)) seat.ds = Math.min(DS_MAX, Math.max(0, ds))
+  if (a.next === 'normal' || a.next === 'advantage' || a.next === 'disadvantage') {
+    seat.advantageNext = a.next === 'advantage'
+    seat.disadvantageNext = a.next === 'disadvantage'
+  }
+  const name = seat.character.name
+  if (!wasOut && isOut(seat)) {
+    seat.offers = []
+    addLog(state, `${name} is out!`, true)
+  }
+  // Brought back mid-round: they sit the rest of this round out
+  else if (wasOut && !isOut(seat) && state.phase === 'round') seat.drank = true
+  addLog(state, `You changed ${name}${before !== seat.ds ? `: Drunk Score ${before} to ${seat.ds}` : ''}.`)
 }
 
 const listNames = (seats: Seat[]) => seats.map(s => s.character.name).join(', ')

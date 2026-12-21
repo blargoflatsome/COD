@@ -86,15 +86,27 @@
             <span v-if="s.lie !== null" class="block text-sm text-muted">Faking: others see “{{ STAGES[s.lie]!.look }}”</span>
             <span v-if="mugText(s)" class="block text-sm text-muted">Mug: {{ mugText(s) }}</span>
             <span v-if="s.lastSave" class="block text-sm text-muted">Last save: {{ s.lastSave.total }} vs {{ s.lastSave.dc }}, {{ s.lastSave.passed ? 'kept it down' : `+${s.lastSave.points}` }}</span>
+            <span v-if="nextText(s)" class="block text-sm text-muted">Next save: {{ nextText(s) }}</span>
           </span>
-          <UButton
-            v-if="view.phase === 'round' && (s.npc || s.claimed) && !s.out && (!s.drank || s.offerIds.length)"
-            color="neutral"
-            variant="outline"
-            size="sm"
-            :label="`Skip ${s.name}`"
-            @click="act({ type: 'skip', seat: s.id })"
-          />
+          <span class="flex flex-wrap gap-2">
+            <UButton
+              v-if="view.phase !== 'over'"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              icon="i-lucide-pencil"
+              :label="`Edit ${s.name}`"
+              @click="openEdit(s)"
+            />
+            <UButton
+              v-if="view.phase === 'round' && (s.npc || s.claimed) && !s.out && (!s.drank || s.offerIds.length)"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :label="`Skip ${s.name}`"
+              @click="act({ type: 'skip', seat: s.id })"
+            />
+          </span>
         </li>
       </ul>
     </UCard>
@@ -109,13 +121,36 @@
         </li>
       </ol>
     </UCard>
+
+    <TavernDialog v-model="editOpen" :title="`Edit ${editing?.name ?? ''}`">
+      <form :id="formId" novalidate class="space-y-4" @submit.prevent="saveEdit">
+        <div class="grid grid-cols-2 gap-3">
+          <UFormField v-for="f in editFields" :key="f.key" :label="f.label" :error="editErrors[f.key]">
+            <UInput
+              :id="`${formId}-${f.key}`"
+              v-model.number="editValues[f.key]"
+              type="number"
+              inputmode="numeric"
+              :min="f.min"
+              :max="f.max"
+              class="w-full"
+            />
+          </UFormField>
+        </div>
+        <URadioGroup v-model="editNext" legend="Next Con save" orientation="horizontal" :items="NEXT_SAVES" />
+        <p class="!my-0 text-sm text-muted">A new Drunk Score just takes effect: no roleplay prompt, and fakes hold. 10 or more puts them out.</p>
+      </form>
+      <template #actions>
+        <UButton type="submit" :form="formId" color="secondary" label="Save" />
+      </template>
+    </TavernDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { sameAvatar, type Avatar } from '#shared/tavern/avatar'
-import type { Character } from '#shared/tavern/character'
-import { drinkById, STAGES } from '#shared/tavern/drinking'
+import { CHARACTER_FIELDS, type Character } from '#shared/tavern/character'
+import { drinkById, DS_MAX, type NextSave, STAGES } from '#shared/tavern/drinking'
 import type { DmSeat, DmView } from '#shared/tavern/views'
 
 // The DM's screen: room code, round controls, NPC choices, real scores and secret alerts.
@@ -145,6 +180,49 @@ const npcOffers = computed(() => props.view.seats
 const npcVoters = computed(() => props.view.vote
   ? props.view.seats.filter(s => s.npc && !s.passedOut && s.vote === null)
   : [])
+
+function nextText(s: DmSeat) {
+  return s.advantageNext && s.disadvantageNext ? 'advantage and disadvantage cancel' : s.advantageNext ? 'advantage' : s.disadvantageNext ? 'disadvantage' : ''
+}
+
+// The DM corrects a character mid-game: numbers, Drunk Score and their next save (Jordan, 2026-12-21)
+const NEXT_SAVES: { label: string, value: NextSave }[] = [
+  { label: 'Normal', value: 'normal' },
+  { label: 'Advantage', value: 'advantage' },
+  { label: 'Disadvantage', value: 'disadvantage' },
+]
+const editFields = [{ key: 'ds', label: 'Drunk Score', min: 0, max: DS_MAX }, ...CHARACTER_FIELDS]
+const formId = useId()
+const editOpen = ref(false)
+const editing = ref<DmSeat | null>(null)
+const editValues = ref<Record<string, number | string>>({})
+const editErrors = ref<Record<string, string>>({})
+const editNext = ref<NextSave>('normal')
+
+function openEdit(s: DmSeat) {
+  editing.value = s
+  editValues.value = { ds: s.ds, ...Object.fromEntries(CHARACTER_FIELDS.map(f => [f.key, s.character[f.key]])) }
+  editErrors.value = {}
+  editNext.value = s.advantageNext === s.disadvantageNext ? 'normal' : s.advantageNext ? 'advantage' : 'disadvantage'
+  editOpen.value = true
+}
+
+function saveEdit() {
+  const errors: Record<string, string> = {}
+  for (const f of editFields) {
+    const v = editValues.value[f.key]
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < f.min || v > f.max) errors[f.key] = `A whole number from ${f.min} to ${f.max}.`
+  }
+  editErrors.value = errors
+  const bad = editFields.find(f => errors[f.key])
+  if (bad) {
+    document.getElementById(`${formId}-${bad.key}`)?.focus()
+    return
+  }
+  const { ds, ...numbers } = editValues.value
+  act({ type: 'edit-seat', seat: editing.value!.id, ds, numbers, next: editNext.value })
+  editOpen.value = false
+}
 
 function mugText(s: DmSeat) {
   return [s.mug.spiked && 'spiked', s.mug.watered && 'watered down'].filter(Boolean).join(', ')

@@ -86,7 +86,10 @@
       </div>
       <p v-if="drinkBlocked === null && !you.chugged" class="!my-0 text-center text-sm text-muted">Chug it, once a game: two saves. Keep both down and you ignore your Drunk Score penalties next save, and everyone else has disadvantage on theirs.</p>
       <TavernDice v-if="you.lastSave?.rolls.length" :save="you.lastSave" :sips="me?.sips ?? 0" :still="still" />
-      <p v-if="saveText" class="!my-0 text-center">{{ saveText }}</p>
+      <div v-if="chugText.length" class="space-y-1 text-center" role="status">
+        <p v-for="line in chugText" :key="line" class="!my-0">{{ line }}</p>
+      </div>
+      <p v-else-if="saveText" class="!my-0 text-center">{{ saveText }}</p>
     </section>
     <p v-else class="!my-0 text-center text-white" role="status">You vomited: you're out. You can still buy rounds, make a scene and vote.</p>
 
@@ -168,9 +171,8 @@
           :items="dialog.cheat.skills.map(s => ({ label: `${SKILL_LABELS[s]} ${sign(you.character[s])}`, value: s }))"
         />
         <URadioGroup v-if="dialog.cheat.target" v-model="cheatTarget" legend="On who?" :items="targetsFor(dialog.cheat)" />
-        <UFormField v-if="dialog.cheat.pickStage" label="Look like">
-          <USelect v-model="cheatStage" :items="fakeStages" class="w-full" />
-        </UFormField>
+        <!-- Radios, not a dropdown: a dropdown's list opens behind the modal dialog -->
+        <URadioGroup v-if="dialog.cheat.pickStage" v-model="cheatStage" legend="Look like" :items="fakeStages" />
         <p v-if="dialogError" class="!my-0 text-sm text-error" role="alert">{{ dialogError }}</p>
       </template>
       <template #actions>
@@ -183,7 +185,7 @@
 <script setup lang="ts">
 import { SKILL_LABELS, type Skill } from '#shared/tavern/character'
 import { CHEATS, type CheatDef } from '#shared/tavern/cheats'
-import { DRINKS, drinkById, type DrinkId, MAX_FAKE_STAGE, PASSED_OUT, STAGES, TOAST_DC, VOMITED } from '#shared/tavern/drinking'
+import { DRINKS, drinkById, type DrinkId, MAX_FAKE_STAGE, PASSED_OUT, type SaveResult, STAGES, TOAST_DC, VOMITED } from '#shared/tavern/drinking'
 import type { BoardSeat, PlayerView, YouView } from '#shared/tavern/views'
 
 // A player's phone during the drinking contest: their drink, moves, cheats and the table
@@ -229,13 +231,27 @@ const drinkBlocked = computed(() => {
 const turnText = computed(() => drinkBlocked.value
   ?? `Round ${props.view.round}: Con save ${sign(you.value.character.con + (you.value.ignorePenaltyNext ? 0 : STAGES[you.value.stage]!.penalty))} against DC ${drink.value.dc}.`)
 
-const saveText = computed(() => {
-  const s = you.value.lastSave
-  if (!s) return ''
-  if (!s.rolls.length) return `Last drink (round ${s.round}, ${drinkById(s.drink).name}): immune to poison, so no roll. You kept it down.`
+// One save in words: the roll, the total and what it did
+function saveLine(s: SaveResult) {
+  if (!s.rolls.length) return 'immune to poison, so no roll. You kept it down.'
   const dice = s.edge === 'normal' ? `${s.natural}` : `${s.rolls.join(' and ')} with ${s.edge}, kept ${s.natural}`
   const result = s.passed ? 'you kept it down.' : `${s.fumble ? 'a fumble! ' : ''}+${s.points} Drunk Score.`
-  return `Last save (round ${s.round}, ${drinkById(s.drink).name}): you rolled ${dice}, total ${s.total} against DC ${s.dc}: ${result}`
+  return `you rolled ${dice}, total ${s.total} against DC ${s.dc}: ${result}`
+}
+const saveText = computed(() => {
+  const s = you.value.lastSave
+  return s ? `Last save (round ${s.round}, ${drinkById(s.drink).name}): ${saveLine(s)}` : ''
+})
+// Chug it: both saves and what came of them (spec "Chug it")
+const chugText = computed(() => {
+  const c = you.value.lastChug
+  if (!c) return []
+  const lines = [`You chugged two mugs of ${drinkById(c.saves[0]!.drink).name} in round ${c.round}.`]
+  c.saves.forEach((s, i) => lines.push(`${i ? 'Second' : 'First'}: ${saveLine(s)}`))
+  if (c.saves.length < 2) lines.push('You were out before the second.')
+  if (c.keptBoth) lines.push('You kept both down! No Drunk Score penalties on your next save, and everyone else is shaken: disadvantage on their next save.')
+  else lines.push(c.buyer ? `You didn't keep both down, so no bonus. ${nameOf(c.buyer)} gets advantage on their next save.` : 'You didn\'t keep both down, so no bonus.')
+  return lines
 })
 
 const lastVoteText = computed(() => {

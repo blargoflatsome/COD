@@ -111,10 +111,34 @@ describe('going out and winning', () => {
     expect(s.result).toEqual({ winners: [], allLost: true, ended: false })
   })
 
-  it('NPCs drink on their own when the round starts', () => {
+  it('NPCs drink on their own once every player has', () => {
     let s = game('ale', true)
-    s = play(s, DM, { type: 'start-round' }, 1)
+    s = play(s, DM, { type: 'start-round' })
+    expect(seat(s, 's3').drank).toBe(false)
+    s = play(s, P1, { type: 'drink' }, 20)
+    expect(seat(s, 's3').drank).toBe(false)
+    s = play(s, P2, { type: 'drink' }, 20, 1)
     expect(seat(s, 's3')).toMatchObject({ drank: true, ds: 2 })
+    expect(s.phase).toBe('between')
+  })
+
+  it('NPCs drink before a player whose toast went well', () => {
+    let s = game('ale', true)
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'toast' }, 20)
+    s = play(s, P2, { type: 'drink' }, 20, 20)
+    expect(seat(s, 's3').drank).toBe(true)
+    expect(s.phase).toBe('round')
+    s = play(s, P1, { type: 'drink' }, 20)
+    expect(s.phase).toBe('between')
+  })
+
+  it('NPCs drink straight away when the DM skips the last player', () => {
+    let s = game('ale', true)
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'drink' }, 20)
+    s = play(s, DM, { type: 'skip', seat: 's2' }, 20)
+    expect(seat(s, 's3').drank).toBe(true)
   })
 
   it('a player can\'t start a round', () => {
@@ -245,11 +269,11 @@ describe('buying a round', () => {
 
   it('the DM answers for NPCs', () => {
     let s = game('ale', true)
-    s = play(s, DM, { type: 'start-round' }, 20)
+    s = play(s, DM, { type: 'start-round' })
     s = play(s, P1, { type: 'buy', targets: ['s3'] })
     expect(s.dmAlerts.at(-1)!.text).toMatch(/Ollie a round/)
     s = play(s, DM, { type: 'npc-answer', seat: 's3', from: 's1', accept: true }, 20, 20)
-    expect(seat(s, 's3').sips).toBe(3)
+    expect(seat(s, 's3').sips).toBe(2)
   })
 })
 
@@ -363,5 +387,42 @@ describe('poison traits', () => {
     expect(seat(s, 's1').lastSave).toMatchObject({ edge: 'advantage', natural: 18 })
     s = play(s, P2, { type: 'drink' })
     expect(seat(s, 's2')).toMatchObject({ ds: 0, results: [true] })
+  })
+})
+
+describe('chug it feedback', () => {
+  it('keeps both saves and whether both stayed down', () => {
+    let s = game('ale')
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'drink', chug: true }, 15, 3)
+    const c = seat(s, 's1').lastChug!
+    expect(c.saves.map(x => x.natural)).toEqual([15, 3])
+    expect(c.keptBoth).toBe(false)
+    s = play(s, P2, { type: 'drink' }, 20)
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'drink' }, 20)
+    expect(seat(s, 's1').lastChug).toBeNull()
+  })
+})
+
+describe('the DM edits a character', () => {
+  it('sets numbers, Drunk Score and the next save, without a prompt', () => {
+    let s = game('ale', false, ['Sing'])
+    s = play(s, DM, { type: 'edit-seat', seat: 's1', ds: 6, numbers: { con: 5, sleight: 99 }, next: 'advantage' })
+    const t = seat(s, 's1')
+    expect(t).toMatchObject({ ds: 6, advantageNext: true, disadvantageNext: false, prompt: null })
+    expect(t.character).toMatchObject({ name: 'Tami', con: 5, sleight: 20, deception: 3 })
+  })
+
+  it('a Drunk Score of 10 puts them out and can end the game', () => {
+    let s = game('ale')
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'drink' }, 20)
+    s = play(s, DM, { type: 'edit-seat', seat: 's2', ds: 10 })
+    expect(s.result).toEqual({ winners: ['s1'], allLost: false, ended: false })
+  })
+
+  it('players can\'t edit', () => {
+    expect(applyDrinking(game(), P1, { type: 'edit-seat', seat: 's1', ds: 0 }, dice()).error).toBeTruthy()
   })
 })

@@ -53,9 +53,9 @@ The pub games from the Mini-Games page, played live on everyone's phones. Only t
 **Game night**
 
 1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Sleight of Hand, Deception, Performance, Passive Perception and Passive Insight, whether they have advantage on saves against poison or are immune to poison, and their look (species, class, colours).
-2. Make a setup ahead of time: the drink, who's playing, NPCs (they roll on their own) and the RP prompts for that scene.
+2. Make a setup ahead of time: the drink, who's playing, NPCs (they roll on their own once every player has drunk, before anyone whose toast went well) and the RP prompts for that scene.
 3. **Start game** opens a room with a 4-letter code and a QR code. Players scan it (or type the code at `/tavern`), pick their character, check their numbers and pick their look. A party member's look is saved back to the party, so it stays the same every game. No accounts.
-4. You start each round. Players drink (or chug once a game), toast, buy rounds, vote to change the drink between rounds, and cheat. Your screen shows everyone seated round the table, drinking when they roll, plus the real Drunk Scores, mugs that were spiked or watered, fakes, NPC choices (bought rounds, votes), secret alerts and the full roll log.
+4. You start each round. Players drink (or chug once a game), toast, buy rounds, vote to change the drink between rounds, and cheat. Your screen shows everyone seated round the table, drinking when they roll, plus the real Drunk Scores, mugs that were spiked or watered, fakes, NPC choices (bought rounds, votes), secret alerts and the full roll log. **Edit** on any character changes their numbers, Drunk Score and whether their next save has advantage or disadvantage.
 5. **For now your game screen is also the shared screen** everyone watches, which is handy for testing. The last build step splits it: the shared screen shows only the table, and your own phone shows what happened, the next-round button and the real scores.
 6. A room shuts an hour after the last action and nothing is kept.
 
