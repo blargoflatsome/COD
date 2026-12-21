@@ -2,7 +2,7 @@
 // the DM sees everything.
 import type { Avatar } from './avatar'
 import type { Character } from './character'
-import { inGame, isOut, passedOut, stageFor, voters, type Alert, type DrinkId, type DrinkingState, type GameResult, type LogEntry, type Mug, type Order, type Phase, type SaveResult, type Seat, type VoteResult } from './drinking'
+import { inGame, isOut, passedOut, stageFor, voters, type Alert, type ChugResult, type DrinkId, type DrinkingState, type GameResult, type LogEntry, type Mug, type Order, type Phase, type SaveResult, type Seat, type VoteResult } from './drinking'
 
 export interface BoardSeat {
   id: string
@@ -39,6 +39,7 @@ export interface YouView {
   ds: number
   stage: number
   lastSave: SaveResult | null
+  lastChug: ChugResult | null
   advantageNext: boolean
   disadvantageNext: boolean
   ignorePenaltyNext: boolean
@@ -84,6 +85,8 @@ export interface DmSeat extends BoardSeat {
   lie: number | null
   mug: Mug
   lastSave: SaveResult | null
+  advantageNext: boolean
+  disadvantageNext: boolean
   /** Seat ids of whoever bought them a round they haven't answered. */
   offerIds: string[]
   /** How this seat voted, if it has. */
@@ -149,6 +152,7 @@ export function playerView(state: DrinkingState, seatId: string | null): PlayerV
           ds: s.ds,
           stage: stageFor(s.ds),
           lastSave: s.lastSave,
+          lastChug: s.lastChug,
           advantageNext: s.advantageNext,
           disadvantageNext: s.disadvantageNext,
           ignorePenaltyNext: s.ignorePenaltyNext,
@@ -182,6 +186,8 @@ export function dmView(state: DrinkingState): DmView {
       lie: s.lie,
       mug: s.mug,
       lastSave: s.lastSave,
+      advantageNext: s.advantageNext,
+      disadvantageNext: s.disadvantageNext,
       offerIds: s.offers,
       vote: state.vote?.votes[s.id] ?? null,
     })),
