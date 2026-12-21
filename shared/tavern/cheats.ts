@@ -1,9 +1,10 @@
 // Drinking contest cheats (Tavern Games spec "Cheats").
 // To add a cheat, add one entry here: the skills it uses, the passive score it's checked against,
 // and what it does. The phones and the game room pick it up from this list.
-import type { Passive, Skill } from './character'
+import { SKILL_LABELS, type Passive, type Skill } from './character'
 import type { Dice } from './dice'
-import { DRINKS, MAX_FAKE_STAGE, STAGES, type DrinkingState, type Seat } from './drinking'
+import { DRINKS, MAX_FAKE_STAGE, STAGES, type DrinkingState, type Phase, type Seat } from './drinking'
+import type { BoardSeat } from './views'
 
 export interface CheatInput { skill: Skill, stage?: number }
 
@@ -132,3 +133,22 @@ export const CHEATS: CheatDef[] = [
     caught: () => 'faking how drunk they look',
   },
 ]
+
+/** Why a phone greys out a cheat's button now, or null. The room checks again when it's tried. */
+export function cheatBlocked(c: CheatDef, phase: Phase, out: boolean, used: number, targets: number) {
+  if (phase === 'over') return 'The game is over'
+  if (out && !c.whileOut) return 'Out: social moves only'
+  if (c.duringRound && phase !== 'round') return 'Only during a round'
+  if (c.perRound && used >= c.perRound) return 'Used this round'
+  if (c.target && !targets) return 'Nobody to pick'
+  return null
+}
+
+/** Who the cheater can pick: anyone else still drinking, and for round-only cheats, not yet drunk. */
+export const cheatTargets = (c: CheatDef, board: BoardSeat[], cheater: string) => board
+  .filter(s => s.id !== cheater && !s.out && !(c.duringRound && s.drank))
+  .map(s => ({ label: s.name, value: s.id }))
+
+/** Skill check against which passive score, for a cheat's small print. */
+export const cheatNote = (c: CheatDef) =>
+  `${c.skills.map(s => SKILL_LABELS[s]).join(' or ')} against ${c.against === 'passivePerception' ? 'Passive Perception' : 'Passive Insight'}${c.perRound ? ', once a round' : ''}.`

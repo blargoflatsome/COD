@@ -99,6 +99,23 @@
               @click="openEdit(s)"
             />
             <UButton
+              v-if="s.npc && view.phase !== 'over' && !s.passedOut"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              icon="i-lucide-eye-off"
+              :label="`Cheat as ${s.name}`"
+              @click="openCheat(s)"
+            />
+            <UButton
+              v-if="s.npc && s.lie !== null"
+              color="neutral"
+              variant="outline"
+              size="sm"
+              :label="`${s.name} drops the lie`"
+              @click="act({ type: 'npc-drop-lie', seat: s.id })"
+            />
+            <UButton
               v-if="view.phase === 'round' && (s.npc || s.claimed) && !s.out && (!s.drank || s.offerIds.length)"
               color="neutral"
               variant="outline"
@@ -144,13 +161,33 @@
         <UButton type="submit" :form="formId" color="secondary" label="Save" />
       </template>
     </TavernDialog>
+
+    <TavernDialog v-model="cheatOpen" :title="`${cheater?.name ?? ''} cheats`">
+      <template v-if="cheater">
+        <URadioGroup v-model="cheatId" legend="Which cheat?" :items="cheatItems" />
+        <TavernCheatFields
+          v-if="cheat"
+          v-model:skill="cheatSkill"
+          v-model:target="cheatTarget"
+          v-model:stage="cheatStage"
+          :cheat="cheat"
+          :character="cheater.character"
+          :targets="cheatTargets(cheat, view.board, cheater.id)"
+        />
+        <p class="!my-0 text-sm text-muted">Everyone else checks with their passive score. You'll see how it went in your alerts.</p>
+      </template>
+      <template #actions>
+        <UButton color="secondary" label="Try it" :disabled="!cheat" @click="tryCheat" />
+      </template>
+    </TavernDialog>
   </div>
 </template>
 
 <script setup lang="ts">
 import { sameAvatar, type Avatar } from '#shared/tavern/avatar'
-import { CHARACTER_FIELDS, type Character } from '#shared/tavern/character'
-import { drinkById, DS_MAX, type NextSave, STAGES } from '#shared/tavern/drinking'
+import { CHARACTER_FIELDS, type Character, type Skill } from '#shared/tavern/character'
+import { CHEATS, cheatBlocked, cheatNote, cheatTargets, type CheatDef } from '#shared/tavern/cheats'
+import { drinkById, DS_MAX, MAX_FAKE_STAGE, type NextSave, STAGES } from '#shared/tavern/drinking'
 import type { DmSeat, DmView } from '#shared/tavern/views'
 
 // The DM's screen: room code, round controls, NPC choices, real scores and secret alerts.
@@ -222,6 +259,51 @@ function saveEdit() {
   const { ds, ...numbers } = editValues.value
   act({ type: 'edit-seat', seat: editing.value!.id, ds, numbers, next: editNext.value })
   editOpen.value = false
+}
+
+// The DM cheats for NPCs, with the same cheats and checks as a player (Jordan, 2026-12-21)
+const cheatOpen = ref(false)
+const cheaterId = ref('')
+const cheater = computed(() => props.view.seats.find(s => s.id === cheaterId.value) ?? null)
+const cheatId = ref('')
+const cheatSkill = ref<Skill>('sleight')
+const cheatTarget = ref('')
+const cheatStage = ref(0)
+const blockedFor = (s: DmSeat) => (c: CheatDef) =>
+  cheatBlocked(c, props.view.phase, s.out, s.cheatsThisRound[c.id] ?? 0, cheatTargets(c, props.view.board, s.id).length)
+const cheatItems = computed(() => {
+  const s = cheater.value
+  if (!s) return []
+  const blocked = blockedFor(s)
+  return CHEATS.map(c => ({ label: c.label, value: c.id, description: blocked(c) ?? cheatNote(c), disabled: !!blocked(c) }))
+})
+const cheat = computed(() => {
+  const s = cheater.value
+  const c = CHEATS.find(x => x.id === cheatId.value)
+  return s && c && !blockedFor(s)(c) ? c : null
+})
+// Picking a cheat starts its choices fresh, like a player's dialog does
+function freshChoices() {
+  const c = cheat.value
+  const s = cheater.value
+  if (!c || !s) return
+  cheatSkill.value = c.skills[0]!
+  cheatTarget.value = cheatTargets(c, props.view.board, s.id)[0]?.value ?? ''
+  cheatStage.value = Math.min(s.stage, MAX_FAKE_STAGE)
+}
+watch(cheatId, freshChoices)
+
+function openCheat(s: DmSeat) {
+  cheaterId.value = s.id
+  cheatId.value = CHEATS.find(c => !blockedFor(s)(c))?.id ?? ''
+  freshChoices()
+  cheatOpen.value = true
+}
+
+function tryCheat() {
+  if (!cheat.value || !cheater.value) return
+  act({ type: 'npc-cheat', seat: cheater.value.id, cheat: cheat.value.id, skill: cheatSkill.value, target: cheatTarget.value, stage: cheatStage.value })
+  cheatOpen.value = false
 }
 
 function mugText(s: DmSeat) {

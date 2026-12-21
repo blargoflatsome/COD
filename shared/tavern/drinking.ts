@@ -247,6 +247,16 @@ export function applyDrinking(prev: DrinkingState, actor: Actor, action: unknown
       // The DM answers for NPCs: bought rounds and drink votes
       case 'npc-answer': return done(npc ? answerOffer(state, npc, a, dice) : 'That isn\'t one of your NPCs.')
       case 'npc-vote': return done(npc ? castVote(state, npc, a.yes) : 'That isn\'t one of your NPCs.')
+      // The DM cheats for NPCs too (Jordan, 2026-12-21)
+      case 'npc-cheat':
+        if (!npc) return done('That isn\'t one of your NPCs.')
+        if (state.phase === 'over') return done('The game is over.')
+        if (passedOut(npc)) return done(`${npc.character.name} has passed out.`)
+        return done(cheat(state, npc, a, dice))
+      case 'npc-drop-lie':
+        if (!npc) return done('That isn\'t one of your NPCs.')
+        dropLie(npc)
+        return done()
       case 'edit-seat': return done(editSeat(state, a))
     }
     return done('Unknown action.')
@@ -271,11 +281,15 @@ export function applyDrinking(prev: DrinkingState, actor: Actor, action: unknown
     case 'vote': return done(castVote(state, seat, a.yes))
     case 'cheat': return done(cheat(state, seat, a, dice))
     case 'drop-lie':
-      seat.lie = null
-      seat.lieSlipped = false
+      dropLie(seat)
       return done()
   }
   return done('Unknown action.')
+}
+
+function dropLie(seat: Seat) {
+  seat.lie = null
+  seat.lieSlipped = false
 }
 
 function startRound(state: DrinkingState) {
@@ -517,7 +531,7 @@ function finish(state: DrinkingState, winners: string[], allLost: boolean, ended
 function cheat(state: DrinkingState, seat: Seat, a: Record<string, unknown>, dice: Dice) {
   const def = CHEATS.find(c => c.id === a.cheat)
   if (!def) return 'Unknown cheat.'
-  if (isOut(seat) && !def.whileOut) return 'You\'re out: only social moves now.'
+  if (isOut(seat) && !def.whileOut) return seat.npc ? `${seat.character.name} is out: only social moves now.` : 'You\'re out: only social moves now.'
   if (def.duringRound && state.phase !== 'round') return 'Only during a round.'
   const used = seat.cheatsThisRound[def.id] ?? 0
   if (def.perRound && used >= def.perRound) return `You can only try that ${def.perRound === 1 ? 'once' : `${def.perRound} times`} a round.`
@@ -537,9 +551,11 @@ function cheat(state: DrinkingState, seat: Seat, a: Record<string, unknown>, dic
   const caught = watchers.filter(w => total < w.character[def.against])
   const works = !def.unseen || !caught.length
   const told = works ? def.effect(seat, input, dice, target) : def.failed!
-  pushAlert(state, seat.alerts, `${told} (${SKILL_LABELS[skill]}: ${total})`)
-
   const name = seat.character.name
+  // An NPC's result goes to the DM, who played the cheat for them
+  if (seat.npc) pushAlert(state, state.dmAlerts, `${name}: ${told} (${SKILL_LABELS[skill]}: ${total})`)
+  else pushAlert(state, seat.alerts, `${told} (${SKILL_LABELS[skill]}: ${total})`)
+
   const what = def.caught(target)
   for (const w of caught) {
     if (w.npc) pushAlert(state, state.dmAlerts, `${w.character.name} caught ${name} ${what}.`)
