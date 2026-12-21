@@ -2,6 +2,9 @@
 import withNuxt from './.nuxt/eslint.config.mjs'
 
 export default withNuxt({
+  // The Worker's local build output (wrangler dev)
+  ignores: ['workers/*/.wrangler/**'],
+}, {
   files: ['**/*.vue'],
   rules: {
     // Use the theme's colours (text-muted, bg-elevated, border-default…) or the site's

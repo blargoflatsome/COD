@@ -3,3 +3,5 @@ User-Agent: *
 Disallow: /c/npc/bernard-holloway-brief
 # Party Finder (scheduler): private links for the DM and players
 Disallow: /schedule
+# Tavern Games: live games joined by room code
+Disallow: /tavern

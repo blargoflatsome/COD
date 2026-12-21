@@ -1,0 +1,2 @@
+# Copy to .dev.vars for `npm run dev`. Must match NUXT_TAVERN_CREATE_SECRET in the site's .env.
+ROOM_CREATE_SECRET=

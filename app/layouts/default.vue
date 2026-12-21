@@ -59,6 +59,9 @@ const pageRoutes = router
     // Exclude the DM-only scheduler (Party Finder)
     if (route.path.startsWith('/schedule')) return false
 
+    // Tavern Games: players arrive by QR code or room code
+    if (route.path.startsWith('/tavern')) return false
+
     // Otherwise, include
     return true
   })

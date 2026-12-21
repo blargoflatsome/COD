@@ -46,6 +46,39 @@ The host link (shown at the top of the host page with a Copy button) is the only
 
 Where it lives: pages in `app/pages/schedule/`, the calendar in `app/components/schedule/MonthGrid.vue`, helpers in `app/composables/useSchedule.ts`, the API in `server/api/schedule/` (your list is `owner/`) and `server/utils/schedule.ts`. The gray panel style is `.pf` in `main.css`. Data is kept in Netlify Blobs (no setup needed); in `npm run dev` it's kept in `.data/partyfinder`.
 
+## Tavern Games (`/tavern`)
+
+The pub games from the Mini-Games page, played live on everyone's phones. Only the drinking contest so far. The full design is the "Tavern games for the COD site" doc.
+
+**Game night**
+
+1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Sleight of Hand, Deception, Performance, Passive Perception and Passive Insight.
+2. Make a setup ahead of time: the drink, who's playing, NPCs (they roll on their own) and the RP prompts for that scene.
+3. **Start game** opens a room with a 4-letter code and a QR code. Players scan it (or type the code at `/tavern`), pick their character and check their numbers. No accounts.
+4. You start each round; everyone taps Drink. Your screen shows the real Drunk Scores, any fakes, secret alerts when your NPCs catch a cheat, and the full roll log. Sign in on your phone too and open the same game to run it from there.
+5. A room shuts an hour after the last action and nothing is kept.
+
+**How it fits together**
+
+- Rules and what each phone sees: plain TS in `shared/tavern/` (drinking contest, cheats, prompts, views), tested with Vitest: `npm run test:unit`. To add a cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`.
+- Live rooms: a Cloudflare Worker with one Durable Object per room, in `workers/tavern/`. Every die is rolled there.
+- The site: pages in `app/pages/tavern/`, components in `app/components/tavern/`, the connection in `app/composables/useTavern.ts`, the DM's API in `server/api/tavern/` and `server/utils/tavern.ts`. The party, setups and running games are kept in Netlify Blobs (`.data/tavern` in dev).
+
+**Running it locally**
+
+1. Copy `.env.example` to `.env` and `workers/tavern/.dev.vars.example` to `workers/tavern/.dev.vars`. Put the same long random string in `NUXT_TAVERN_CREATE_SECRET` and `ROOM_CREATE_SECRET`.
+2. `cd workers/tavern`, `npm install`, `npm run dev` (the Worker, on port 8787). Then `npm run dev` for the site as usual.
+3. Sign in at `/auth/dev` (dev only; it signs you in as the first name in `NUXT_TAVERN_ADMINS`), or set up the GitHub app below.
+4. To try a player in the same browser, open the game at `http://[::1]:3000/tavern/<code>`: a different address, so you're not signed in there. Add that address to `ALLOWED_ORIGINS` in `.dev.vars`.
+5. `TAVERN_WORKER=1 npm run check:a11y` also checks the setup and game pages (needs the Worker running).
+
+**Going live (once)**
+
+1. GitHub OAuth app (github.com/settings/developers): callback URL `https://catacombsofdespair.netlify.app/auth/github`. A second app with `http://localhost:3000/auth/github` for local sign-in.
+2. In `workers/tavern`: `npx wrangler login`, `npx wrangler secret put ROOM_CREATE_SECRET`, `npm run deploy`. Note the `workers.dev` address it prints.
+3. Netlify environment variables: `NUXT_PUBLIC_TAVERN_URL` (that address), `NUXT_TAVERN_CREATE_SECRET` (same value as the Worker secret), `NUXT_SESSION_PASSWORD` (32+ random characters), `NUXT_TAVERN_ADMINS`, `NUXT_OAUTH_GITHUB_CLIENT_ID`, `NUXT_OAUTH_GITHUB_CLIENT_SECRET`.
+4. Redeploy the Worker (`npm run deploy`) whenever `workers/tavern` or `shared/tavern` changes.
+
 ## Hidden pages
 
 Add `navigation: false` to a page's frontmatter to keep it out of the menu. Anyone with the link can still open it, so also add its path to `public/robots.txt` to keep search engines away.
