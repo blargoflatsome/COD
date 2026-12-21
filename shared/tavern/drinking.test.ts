@@ -426,3 +426,30 @@ describe('the DM edits a character', () => {
     expect(applyDrinking(game(), P1, { type: 'edit-seat', seat: 's1', ds: 0 }, dice()).error).toBeTruthy()
   })
 })
+
+describe('the DM cheats for an NPC', () => {
+  it('the cheat works, its result goes to the DM, and players who catch it are told', () => {
+    let s = game('ale', true)
+    s = play(s, DM, { type: 'npc-cheat', seat: 's3', cheat: 'spike', target: 's1' }, 1) // 1 + 0: both catch it
+    expect(seat(s, 's1').mug.spiked).toBe(true)
+    expect(s.dmAlerts.map(a => a.text)).toEqual(['Ollie: You spike Tami\'s mug. Disadvantage on their next Con save. (Sleight of Hand: 1)'])
+    expect(seat(s, 's2').alerts.map(a => a.text)).toEqual(['You caught Ollie spiking Tami\'s mug.'])
+    expect(applyDrinking(s, DM, { type: 'npc-cheat', seat: 's3', cheat: 'spike', target: 's2' }, dice(20)).error).toMatch(/once/)
+  })
+
+  it('an NPC can fake a stage and drop the lie', () => {
+    let s = game('ale', true)
+    s = play(s, DM, { type: 'npc-cheat', seat: 's3', cheat: 'fake', skill: 'deception', stage: 2 }, 20)
+    expect(playerView(s, 's1').board.find(b => b.id === 's3')!.look).toBe(2)
+    s = play(s, DM, { type: 'npc-drop-lie', seat: 's3' })
+    expect(seat(s, 's3').lie).toBeNull()
+  })
+
+  it('only for NPCs, and players can\'t do it', () => {
+    let s = game('ale', true)
+    expect(applyDrinking(s, DM, { type: 'npc-cheat', seat: 's1', cheat: 'pour' }, dice(20, 1)).error).toMatch(/NPC/)
+    expect(applyDrinking(s, P1, { type: 'npc-cheat', seat: 's3', cheat: 'pour' }, dice(20, 1)).error).toBeTruthy()
+    s = play(s, DM, { type: 'end' })
+    expect(applyDrinking(s, DM, { type: 'npc-cheat', seat: 's3', cheat: 'pour' }, dice(20, 1)).error).toMatch(/over/)
+  })
+})

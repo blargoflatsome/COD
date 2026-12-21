@@ -91,6 +91,7 @@ export interface DmSeat extends BoardSeat {
   offerIds: string[]
   /** How this seat voted, if it has. */
   vote: boolean | null
+  cheatsThisRound: Record<string, number>
 }
 
 export interface DmView extends BaseView {
@@ -190,6 +191,7 @@ export function dmView(state: DrinkingState): DmView {
       disadvantageNext: s.disadvantageNext,
       offerIds: s.offers,
       vote: state.vote?.votes[s.id] ?? null,
+      cheatsThisRound: s.cheatsThisRound,
     })),
     alerts: state.dmAlerts,
     log: state.log,

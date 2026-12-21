@@ -134,9 +134,9 @@
           :title="c.label"
           icon="i-lucide-eye-off"
           :description="c.description"
-          :note="`${c.skills.map(s => SKILL_LABELS[s]).join(' or ')} against ${c.against === 'passivePerception' ? 'Passive Perception' : 'Passive Insight'}${c.perRound ? ', once a round' : ''}.`"
+          :note="cheatNote(c)"
           label="Try it"
-          :blocked="cheatBlocked(c)"
+          :blocked="cheatBlocked(c, view.phase, out, you.cheatsThisRound[c.id] ?? 0, cheatTargets(c, view.board, you.seat).length)"
           @go="openCheat(c)"
         />
       </ul>
@@ -162,17 +162,14 @@
         <URadioGroup v-model="voteDrink" legend="Switch to" :items="voteDrinks" />
       </template>
       <template v-else-if="dialog?.kind === 'cheat'">
-        <p class="!my-0 text-sm">{{ dialog.cheat.description }}</p>
-        <URadioGroup
-          v-if="dialog.cheat.skills.length > 1"
-          v-model="cheatSkill"
-          legend="Roll with"
-          orientation="horizontal"
-          :items="dialog.cheat.skills.map(s => ({ label: `${SKILL_LABELS[s]} ${sign(you.character[s])}`, value: s }))"
+        <TavernCheatFields
+          v-model:skill="cheatSkill"
+          v-model:target="cheatTarget"
+          v-model:stage="cheatStage"
+          :cheat="dialog.cheat"
+          :character="you.character"
+          :targets="cheatTargets(dialog.cheat, view.board, you.seat)"
         />
-        <URadioGroup v-if="dialog.cheat.target" v-model="cheatTarget" legend="On who?" :items="targetsFor(dialog.cheat)" />
-        <!-- Radios, not a dropdown: a dropdown's list opens behind the modal dialog -->
-        <URadioGroup v-if="dialog.cheat.pickStage" v-model="cheatStage" legend="Look like" :items="fakeStages" />
         <p v-if="dialogError" class="!my-0 text-sm text-error" role="alert">{{ dialogError }}</p>
       </template>
       <template #actions>
@@ -183,10 +180,10 @@
 </template>
 
 <script setup lang="ts">
-import { SKILL_LABELS, type Skill } from '#shared/tavern/character'
-import { CHEATS, type CheatDef } from '#shared/tavern/cheats'
+import type { Skill } from '#shared/tavern/character'
+import { CHEATS, cheatBlocked, cheatNote, cheatTargets, type CheatDef } from '#shared/tavern/cheats'
 import { DRINKS, drinkById, type DrinkId, MAX_FAKE_STAGE, PASSED_OUT, type SaveResult, STAGES, TOAST_DC, VOMITED } from '#shared/tavern/drinking'
-import type { BoardSeat, PlayerView, YouView } from '#shared/tavern/views'
+import type { PlayerView, YouView } from '#shared/tavern/views'
 
 // A player's phone during the drinking contest: their drink, moves, cheats and the table
 const props = defineProps<{ view: PlayerView }>()
@@ -276,17 +273,6 @@ const voteBlocked = computed(() => {
   if (props.view.vote) return 'A vote is going'
   return null
 })
-function cheatBlocked(c: CheatDef) {
-  if (props.view.phase === 'over') return 'The game is over'
-  if (out.value && !c.whileOut) return 'Out: social moves only'
-  if (c.duringRound && !inRound.value) return 'Only during a round'
-  if (c.perRound && (you.value.cheatsThisRound[c.id] ?? 0) >= c.perRound) return 'Used this round'
-  if (c.target && !targetsFor(c).length) return 'Nobody to pick'
-  return null
-}
-const targetsFor = (c: CheatDef) => others.value
-  .filter((s: BoardSeat) => !(c.duringRound && s.drank))
-  .map(s => ({ label: s.name, value: s.id }))
 
 // One dialog for picking who or what
 type Dialog = { kind: 'buy' } | { kind: 'vote' } | { kind: 'cheat', cheat: CheatDef }
@@ -299,7 +285,6 @@ const cheatSkill = ref<Skill>('sleight')
 const cheatTarget = ref('')
 const cheatStage = ref(0)
 const voteDrinks = computed(() => DRINKS.filter(d => d.id !== props.view.drink).map(d => ({ label: `${d.name} (DC ${d.dc}, ${d.points} point${d.points === 1 ? '' : 's'})`, value: d.id })))
-const fakeStages = STAGES.slice(0, MAX_FAKE_STAGE + 1).map((s, i) => ({ label: s.look, value: i }))
 
 const dialogTitle = computed(() => {
   const d = dialog.value
@@ -324,7 +309,7 @@ function openVote() {
 }
 function openCheat(c: CheatDef) {
   cheatSkill.value = c.skills[0]!
-  cheatTarget.value = targetsFor(c)[0]?.value ?? ''
+  cheatTarget.value = cheatTargets(c, props.view.board, you.value.seat)[0]?.value ?? ''
   cheatStage.value = Math.min(you.value.stage, MAX_FAKE_STAGE)
   show({ kind: 'cheat', cheat: c })
 }

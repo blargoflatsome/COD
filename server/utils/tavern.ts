@@ -66,3 +66,10 @@ export async function getGames() {
 }
 // One key per game, so two games started at once can't overwrite each other
 export const addGame = (g: StoredGame) => store().setItem(`game:${g.code}`, g)
+/** Takes games off the DM's list (all of them with no code). The rooms still close on their own. */
+export async function clearGames(code?: string) {
+  const s = store()
+  for (const k of await s.getKeys('game')) {
+    if (!code || k.split(':').pop() === code) await s.removeItem(k)
+  }
+}

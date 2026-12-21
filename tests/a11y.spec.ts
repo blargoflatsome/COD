@@ -86,6 +86,12 @@ test.describe('Tavern Games pages', () => {
     await expect(phone.getByRole('dialog', { name: 'Spike a rival\'s mug' })).toBeVisible()
     await expectNoViolations(phone)
 
+    // The DM cheating for an NPC
+    await page.getByRole('button', { name: 'Cheat as Axe Npc' }).click()
+    await expect(page.getByRole('dialog', { name: 'Axe Npc cheats' })).toBeVisible()
+    await expectNoViolations(page)
+
+    await page.request.delete(`/api/tavern/games/${game.code}`)
     await page.request.delete(`/api/tavern/setups/${id}`)
   })
 })

@@ -19,14 +19,18 @@
 
         <UCard v-if="games.length" class="my-6">
           <template #header>
-            <h2 class="!my-0 text-lg">Running games</h2>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="!my-0 text-lg">Running games</h2>
+              <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2" label="Clear all" @click="clearGames()" />
+            </div>
           </template>
           <ul class="!my-0 divide-y divide-default !pl-0 list-none">
-            <li v-for="g in games" :key="g.code" class="!my-0">
-              <NuxtLink :to="`/tavern/${g.code}`" class="flex min-h-12 flex-wrap items-center justify-between gap-2 py-3 no-underline">
+            <li v-for="g in games" :key="g.code" class="!my-0 flex items-center gap-2">
+              <NuxtLink :to="`/tavern/${g.code}`" class="flex min-h-12 flex-1 flex-wrap items-center justify-between gap-2 py-3 no-underline">
                 <strong class="text-white">{{ g.title }}</strong>
                 <span class="font-mono text-muted">{{ g.code }} · started {{ timeAgo(g.startedAt) }}</span>
               </NuxtLink>
+              <UButton color="neutral" variant="ghost" icon="i-lucide-x" :aria-label="`Clear ${g.title} (${g.code})`" @click="clearGames(g)" />
             </li>
           </ul>
         </UCard>
@@ -136,6 +140,16 @@ async function saveParty() {
   }
   catch (e) { say(errorText(e), 'error') }
   busy.value = false
+}
+
+// Clearing only tidies the list: a room still closes itself an hour after the last action
+async function clearGames(g?: TavernGame) {
+  if (!window.confirm(g ? `Clear ${g.title} (${g.code}) from the list?` : 'Clear every game from the list?')) return
+  try {
+    await $fetch(g ? `/api/tavern/games/${g.code}` : '/api/tavern/games', { method: 'DELETE' })
+    games.value = g ? games.value.filter(x => x.code !== g.code) : []
+  }
+  catch (e) { say(errorText(e), 'error') }
 }
 
 async function newGame() {
