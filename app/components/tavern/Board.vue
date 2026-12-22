@@ -13,9 +13,12 @@
     </div>
 
     <div class="scene-wrap">
-      <div class="scene" :class="size">
+      <div class="scene" :class="[size, { still }]">
         <div class="tabletop" aria-hidden="true" />
         <div class="centre">
+          <div class="candle" aria-hidden="true">
+            <span class="flame" />
+          </div>
           <p class="!my-0 font-bold text-white">{{ drinkName }}</p>
           <p class="!my-0 text-sm text-muted">{{ roundText }}</p>
           <div role="log" aria-label="What just happened at the table">
@@ -29,7 +32,7 @@
             v-for="(s, i) in board"
             :key="s.id"
             class="seat"
-            :class="{ you: s.id === you, out: s.out }"
+            :class="{ you: s.id === you, out: s.out, chair: behind(i) }"
             :style="place(i)"
           >
             <TavernAvatar
@@ -87,6 +90,11 @@ function place(i: number) {
   return { '--x': `${x}%`, '--y': `${y}%`, 'zIndex': Math.round(y) }
 }
 
+// Chair backs show only for seats at the back and sides; at the front they'd cover the table
+function behind(i: number) {
+  return Math.sin(-Math.PI / 2 + (i * 2 * Math.PI) / props.board.length) < 0.5
+}
+
 function status(s: BoardSeat) {
   if (s.passedOut) return 'Passed out'
   if (s.out) return 'Out'
@@ -106,6 +114,21 @@ function status(s: BoardSeat) {
 .scene-wrap {
   container-type: inline-size;
   margin-top: 0.75rem;
+  /* Table wood from the theme browns; the light is the candle's torch amber */
+  --wood: var(--color-slateSecondary-600);
+  --wood-dark: var(--color-slateSecondary-700);
+  --wood-edge: var(--color-slateSecondary-800);
+  --glow: color-mix(in oklab, var(--color-slateWarning-400) 30%, transparent);
+  --planks: repeating-linear-gradient(
+    90deg,
+    var(--wood) 0 11%,
+    var(--wood-dark) 11% 11.6%
+  );
+  --grain: repeating-linear-gradient(
+    2deg,
+    transparent 0 0.45rem,
+    color-mix(in oklab, var(--color-black) 14%, transparent) 0.45rem 0.55rem
+  );
 }
 /* Narrow: a plain grid of seats under the drink and the news */
 .scene {
@@ -118,8 +141,43 @@ function status(s: BoardSeat) {
   text-align: center;
   padding: 0.75rem;
   border-radius: 0.5rem;
-  background: var(--color-slateSecondary-800);
-  border: 1px solid var(--color-slateSecondary-600);
+  background:
+    radial-gradient(ellipse at 50% 0%, var(--glow), transparent 70%),
+    linear-gradient(color-mix(in oklab, var(--color-black) 45%, transparent)),
+    var(--grain),
+    var(--planks);
+  border: 3px solid var(--wood-edge);
+  box-shadow: inset 0 0 0 1px var(--color-slateSecondary-400);
+}
+/* A candle on the table; its flame flickers slowly, well under the three-flashes limit (WCAG 2.3.1) */
+.candle {
+  position: relative;
+  width: 0.7rem;
+  height: 1.3rem;
+  margin: 1.1rem auto 0.4rem;
+  border-radius: 0.15rem 0.15rem 0.1rem 0.1rem;
+  background: linear-gradient(90deg, var(--color-slateSecondary-50), var(--color-slateSecondary-200));
+  box-shadow: 0 0.2rem 0 0.25rem var(--color-slateNeutral-700);
+}
+.flame {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 0.55rem;
+  height: 0.95rem;
+  translate: -50% 0;
+  border-radius: 50% 50% 50% 50% / 65% 65% 35% 35%;
+  background: radial-gradient(ellipse at 50% 75%, var(--color-white), var(--color-slateWarning-300) 45%, var(--color-slateWarning-600));
+  box-shadow: 0 0 0.9rem 0.35rem var(--glow);
+  transform-origin: 50% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene:not(.still) .flame { animation: flicker 2.6s ease-in-out infinite; }
+}
+@keyframes flicker {
+  0%, 100% { scale: 1 1; rotate: 0deg; }
+  30% { scale: 0.92 1.08; rotate: -3deg; }
+  60% { scale: 1.05 0.94; rotate: 2deg; }
 }
 .feed {
   margin: 0.5rem 0 0;
@@ -143,11 +201,17 @@ function status(s: BoardSeat) {
   flex-direction: column;
   align-items: center;
   text-align: center;
+  isolation: isolate;
+  padding-top: 0.25rem;
+  border-radius: 0.5rem;
+  /* Each seat lit from the table below, like the wide view */
+  background: radial-gradient(ellipse at 50% 100%, var(--glow), transparent 70%);
 }
 .avatar {
   width: 100%;
   max-width: 8rem;
   height: auto;
+  filter: drop-shadow(0 0.3rem 0.35rem var(--color-black));
 }
 .plaque {
   width: 100%;
@@ -156,6 +220,7 @@ function status(s: BoardSeat) {
   background: var(--color-black);
   border: 1px solid var(--ui-border);
   line-height: 1.3;
+  box-shadow: 0 0.25rem 0.5rem var(--color-black);
 }
 .you .plaque { border-color: var(--ui-secondary); }
 .out .avatar { opacity: 0.85; }
@@ -166,6 +231,8 @@ function status(s: BoardSeat) {
     display: block;
     position: relative;
     aspect-ratio: 16 / 10;
+    /* Candlelight pooling on the floor round the table */
+    background: radial-gradient(ellipse 60% 55% at 50% 52%, var(--glow), transparent 75%);
   }
   .tabletop {
     display: block;
@@ -175,9 +242,17 @@ function status(s: BoardSeat) {
     width: 70%;
     height: 46%;
     border-radius: 50%;
-    background: radial-gradient(ellipse at 50% 40%, var(--color-slateSecondary-600), var(--color-slateSecondary-700) 70%);
-    border: 0.5rem solid var(--color-slateSecondary-800);
-    box-shadow: 0 1rem 2rem var(--color-black);
+    background:
+      radial-gradient(ellipse at 50% 38%, var(--glow), transparent 55%),
+      radial-gradient(ellipse at 50% 45%, transparent 55%, color-mix(in oklab, var(--color-black) 45%, transparent)),
+      var(--grain),
+      var(--planks);
+    border: 0.6rem solid var(--wood-edge);
+    box-shadow:
+      inset 0 0 0 1px var(--color-slateSecondary-400),
+      0 0 0 1px var(--color-slateSecondary-900),
+      0 1.2rem 0 -0.1rem var(--color-slateSecondary-900),
+      0 2rem 2.5rem var(--color-black);
   }
   .centre {
     position: absolute;
@@ -186,9 +261,13 @@ function status(s: BoardSeat) {
     translate: -50% -50%;
     width: 40%;
     z-index: 50;
-    background: transparent;
+    /* Dark enough behind every line for 4.5:1 text, whatever the candle does to the wood */
+    background: radial-gradient(ellipse closest-side, color-mix(in oklab, var(--color-black) 80%, transparent) 80%, transparent);
     border: 0;
+    box-shadow: none;
+    padding: 0.5rem 1.5rem 1.75rem;
   }
+  .candle { margin-top: 0.5rem; }
   /* Not display: contents, which drops list semantics in some browsers */
   .seats {
     display: block;
@@ -201,6 +280,23 @@ function status(s: BoardSeat) {
     top: var(--y);
     width: 16%;
     translate: -50% -78%;
+    background: none;
+    padding-top: 0;
+  }
+  /* A high-backed tavern chair behind the avatar */
+  .chair::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    left: 18%;
+    right: 18%;
+    top: 4%;
+    height: 52%;
+    border-radius: 45% 45% 0.3rem 0.3rem / 25% 25% 0.3rem 0.3rem;
+    background:
+      linear-gradient(90deg, transparent 30%, var(--wood-dark) 30% 34%, transparent 34% 66%, var(--wood-dark) 66% 70%, transparent 70%),
+      linear-gradient(var(--wood), var(--wood-dark));
+    border: 0.2rem solid var(--wood-edge);
   }
   .some .seat { width: 13.5%; }
   .many .seat { width: 11.5%; }
