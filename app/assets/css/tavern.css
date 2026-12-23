@@ -97,6 +97,8 @@ html.tavern .bg-default:not(.tavern-button) { background: var(--ui-bg); }
   padding: 1.5rem 1rem 3rem;
   overflow-x: clip;
 }
+/* The shared screen uses more of a big monitor */
+.tavern-main:has(.tavern-screen) { max-width: 96rem; }
 html.tavern .tavern-main.bg-default { background: none; }
 .beam {
   display: flex;
@@ -128,7 +130,7 @@ html.tavern .tavern-main.bg-default { background: none; }
 }
 .floor a { padding-block: 0.25rem; }
 
-/* A player's phone mid-game fills the screen exactly, so nothing they need scrolls out of sight.
+/* A phone mid-game (a player's or the DM's) fills the screen exactly, so nothing they need scrolls out of sight.
    Short screens (a phone on its side) scroll as normal. */
 .tavern-room:has(.tavern-phone) :is(.beam, .floor) { display: none; }
 .tavern-room:has(.tavern-phone) .tavern-main {

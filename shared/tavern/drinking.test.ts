@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyDrinking, joinDrinking, startDrinking, stageFor, type Actor, type DrinkingState } from './drinking'
-import { playerView } from './views'
+import { playerView, screenView } from './views'
 import type { Dice } from './dice'
 
 // Fixed dice: returns the given rolls in order, whatever the die
@@ -186,6 +186,24 @@ describe('what phones see', () => {
     const view = playerView(s, 's1')
     expect(JSON.stringify(view.board)).not.toMatch(/"ds"/)
     expect(JSON.stringify(view)).not.toContain('t2')
+  })
+
+  it('the shared screen gets only what the whole table can see', () => {
+    let s = game('liquor', true)
+    s = play(s, DM, { type: 'start-round' })
+    s = play(s, P1, { type: 'drink' }, 2, 12)
+    Object.assign(seat(s, 's1'), { ds: 5, lie: 0, prompt: 'SECRET prompt', mug: { spiked: true, watered: false }, alerts: [{ id: 901, text: 'SECRET alert' }] })
+    s.dmAlerts.push({ id: 902, text: 'SECRET DM alert' })
+    s.log.push({ id: 903, round: 1, text: 'SECRET log' })
+    s.vote = { by: 's1', drink: 'ale', votes: { s1: true } }
+
+    const view = screenView(s)
+    // The exact list of what it holds, so nothing new reaches it by accident
+    expect(Object.keys(view).sort()).toEqual(['board', 'drink', 'feed', 'kind', 'lastVote', 'phase', 'result', 'round', 'title', 'vote'])
+    expect(Object.keys(view.board[0]!).sort()).toEqual(['avatar', 'distracted', 'drank', 'id', 'look', 'name', 'npc', 'offers', 'order', 'out', 'passedOut', 'results', 'sips', 'skipped'])
+    expect(view.board[0]!.look).toBe(0)
+    expect(view.vote).toEqual({ by: 's1', drink: 'ale', voted: ['s1'], voters: ['s1', 's2', 's3'] })
+    expect(JSON.stringify(view)).not.toMatch(/SECRET|"(ds|lie|mug|token|character)"/)
   })
 
   it('an RP prompt comes only on reaching a new stage', () => {

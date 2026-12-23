@@ -8,6 +8,8 @@
   >
     <h1 :id="headingId" class="!m-0">{{ title }}</h1>
     <div class="mt-3 space-y-4">
+      <!-- The window covers the notices, so say so if one is waiting -->
+      <p v-if="waiting" class="!my-0 text-sm text-highlighted" role="status">Something needs your answer. Close this to see it.</p>
       <slot />
     </div>
     <div class="mt-5 flex flex-wrap justify-end gap-2">
@@ -20,7 +22,7 @@
 <script setup lang="ts">
 // A native modal <dialog> (coding rules: windows use <dialog> with showModal()). The browser
 // handles focus, Esc, the back gesture and returning focus to the button that opened it.
-defineProps<{ title: string }>()
+defineProps<{ title: string, waiting?: boolean }>()
 const open = defineModel<boolean>({ default: false })
 const el = useTemplateRef<HTMLDialogElement>('el')
 const headingId = useId()

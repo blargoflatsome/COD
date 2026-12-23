@@ -8,7 +8,7 @@
     <p class="text-center">Play the tavern's games on your phone. Your DM will give you a room code.</p>
 
     <TavernPanel class="my-6">
-      <form class="space-y-4" novalidate @submit.prevent="go">
+      <form class="space-y-4" novalidate @submit.prevent="go()">
         <UFormField label="Room code" :error="error">
           <UInput
             id="room-code"
@@ -23,6 +23,8 @@
           />
         </UFormField>
         <TavernButton type="submit" color="secondary" size="xl" block label="Join" />
+        <TavernButton color="neutral" variant="outline" size="lg" block icon="i-lucide-monitor" label="Shared screen" aria-describedby="screen-note" @click="go('/screen')" />
+        <p id="screen-note" class="!my-0 text-center text-sm text-muted">For the screen everyone watches: the bar and the join code.</p>
       </form>
     </TavernPanel>
 
@@ -64,14 +66,14 @@ const denied = computed(() => ({
   failed: 'GitHub sign-in didn\'t work. Try again.',
 })[String(route.query.login)] ?? '')
 
-function go() {
+function go(page = '') {
   const c = code.value.trim().toUpperCase()
-  if (!/^[A-HJ-NP-Z]{4}$/.test(c)) {
+  if (!isRoomCode(c)) {
     error.value = 'Room codes are 4 letters.'
     document.getElementById('room-code')?.focus()
     return
   }
-  navigateTo(`/tavern/${c}`)
+  navigateTo(`/tavern/${c}${page}`)
 }
 </script>
 
