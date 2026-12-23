@@ -1,7 +1,7 @@
 <template>
   <div>
     <p class="gold">{{ gold ? potText({ gold, text: '' }) : 'No gold yet' }}</p>
-    <p v-if="view.stake" class="!my-0 text-sm text-muted">{{ view.stake.toLocaleString('en') }} gold each to start.</p>
+    <p v-if="note" class="!my-0 text-sm text-muted">{{ note }}</p>
     <ul v-if="view.pot.length" class="!my-2 space-y-1 !pl-0 list-none" aria-label="Added to the pot">
       <li v-for="p in view.pot" :key="p.id" class="!my-0 flex items-center gap-2">
         <span class="min-w-0 flex-1 wrap-anywhere"><strong>{{ potText(p) }}</strong> <span class="text-sm text-muted">from {{ nameOf(p.by) }}</span></span>
@@ -12,12 +12,16 @@
 </template>
 
 <script setup lang="ts">
-import { potText } from '#shared/tavern/bronze'
-import type { BronzeView } from '#shared/tavern/bronzeViews'
-import { potGold } from '~/utils/tavern/bronze'
+import { potGold, potText, type Pot } from '#shared/tavern/pot'
 
 // What the winner takes: everyone's stake and anything added during play
-const props = defineProps<{ view: BronzeView, removable?: boolean }>()
+const props = defineProps<{
+  view: Pot & { board: { id: string, name: string }[] }
+  /** Where the gold came from, under the total. */
+  note?: string
+  /** The DM can take entries out. */
+  removable?: boolean
+}>()
 const emit = defineEmits<{ remove: [entry: number] }>()
 const gold = computed(() => potGold(props.view))
 const nameOf = (id: string) => props.view.board.find(b => b.id === id)?.name ?? 'someone'

@@ -1,8 +1,9 @@
 // A game the DM sets up ahead of game night (Tavern Games spec "Characters", "RP prompts").
-import { cleanBankAt, cleanStake } from './bronze'
+import { cleanBankAt } from './bronze'
 import { cleanCharacter, type Character } from './character'
 import { drinkById, type DrinkId } from './drinking'
 import { gameById, type GameId } from './games'
+import { cleanStake } from './pot'
 import { cleanPrompts, STANDARD_PROMPTS } from './prompts'
 import { asRecord } from './table'
 

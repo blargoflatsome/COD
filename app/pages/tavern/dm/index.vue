@@ -142,7 +142,7 @@ onMounted(load)
 function summary(s: TavernSetup) {
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
   return [
-    s.game === 'bronze' ? `Stake ${s.stake} gold` : drinkById(s.drink).name,
+    ...(s.game === 'bronze' ? [`Stake ${s.stake} gold`] : s.game === 'drinking' ? [drinkById(s.drink).name] : []),
     count(s.characterIds.length, 'player'),
     ...(s.npcs.length ? [count(s.npcs.length, 'NPC')] : []),
   ].join(', ')

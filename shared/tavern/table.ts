@@ -1,5 +1,6 @@
 // What every tavern game shares: seats, joining, alerts and the log. Each game adds its own rules.
 import { cleanCharacter, type Character, type Passive } from './character'
+import type { Dice } from './dice'
 
 export interface Alert { id: number, text: string }
 export interface LogEntry { id: number, round: number, text: string }
@@ -91,6 +92,21 @@ export function tellCaught(state: TableState, caught: TableSeat[], what: string)
     if (w.npc) pushAlert(state, state.dmAlerts, `${w.character.name} caught ${what}.`)
     else pushAlert(state, w.alerts, `You caught ${what}.`)
   }
+}
+
+/**
+ * A dice cheat: Sleight of Hand against everyone else's Passive Perception. It works whether or not
+ * anyone notices, so this only tells the cheat how it went and whoever caught them.
+ */
+export function sleightCheck(state: TableState, seat: TableSeat, def: { label: string, caught: string }, dice: Dice) {
+  const { character } = seat
+  const total = dice(20) + character.sleight
+  const caught = noticedBy(state.seats.filter(s => s !== seat && inGame(s)), total, 'passivePerception')
+  // An NPC's result goes to the DM, who played the cheat for them
+  if (seat.npc) pushAlert(state, state.dmAlerts, `${character.name}, ${def.label}: done. (Sleight of Hand: ${total})`)
+  else pushAlert(state, seat.alerts, `${def.label}: done. (Sleight of Hand: ${total})`)
+  tellCaught(state, caught, `${character.name} ${def.caught}`)
+  addLog(state, `${character.name} cheated: “${def.label}” (Sleight of Hand ${total}). ${caught.length ? `Caught by ${listNames(caught)}.` : 'Nobody noticed.'}`)
 }
 
 export function pushAlert(state: TableState, list: Alert[], text: string) {

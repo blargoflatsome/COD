@@ -27,3 +27,11 @@ export function rollD20(dice: Dice, advantage: boolean, disadvantage: boolean): 
   const rolls = [dice(20), dice(20)]
   return { rolls, natural: edge === 'advantage' ? Math.max(...rolls) : Math.min(...rolls), edge }
 }
+
+/** Several dice of the same size, thrown together. */
+export const rollMany = (n: number, sides: number, dice: Dice) => Array.from({ length: n }, () => dice(sides))
+export const sum = (dice: number[]) => dice.reduce((a, b) => a + b, 0)
+
+/** Whether a cheat may turn a d6 from one face to another: by up to the Proficiency Bonus, staying 1 to 6. */
+export const canTurnDie = (from: number | undefined, to: number, prof: number) =>
+  from !== undefined && Number.isInteger(to) && to >= 1 && to <= 6 && to !== from && Math.abs(to - from) <= prof

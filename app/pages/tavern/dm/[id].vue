@@ -14,6 +14,7 @@
             <UFormField v-if="setup.game === 'bronze'" label="Stake" :error="stakeError || undefined" help="Gold each person puts in the pot. 0 for none. Players can add more during the game.">
               <UInput id="stake" v-model.number="setup.stake" type="number" inputmode="numeric" min="0" :max="STAKE_MAX" class="w-full" />
             </UFormField>
+            <p v-else-if="setup.game === 'threes'" class="!my-0 text-sm text-muted">You type the stake before each round.</p>
             <UFormField v-else label="The drink" help="Sets the Con save DC and the points a failed save adds.">
               <USelect v-model="setup.drink" :items="drinks" class="w-full" />
             </UFormField>
@@ -41,7 +42,7 @@
           <template #header>
             <h2 class="!my-0 text-lg">NPCs</h2>
           </template>
-          <p class="!mt-0 text-sm text-muted">{{ setup.game === 'bronze' ? 'They throw on their own as the players do, and you can cheat for them.' : 'They drink and roll on their own.' }} When one catches a cheat, only you are told.</p>
+          <p class="!mt-0 text-sm text-muted">{{ setup.game === 'drinking' ? 'They drink and roll on their own.' : 'They throw on their own as the players do, and you can cheat for them.' }} When one catches a cheat, only you are told.</p>
           <div class="space-y-4">
             <TavernCharacterForm
               v-for="(n, i) in setup.npcs"
@@ -90,10 +91,11 @@
 </template>
 
 <script setup lang="ts">
-import { BANK_AT, STAKE_MAX } from '#shared/tavern/bronze'
-import { blankCharacter, BRONZE_NUMBERS, DRINKING_NUMBERS, type Character } from '#shared/tavern/character'
+import { BANK_AT } from '#shared/tavern/bronze'
+import { blankCharacter, type Character } from '#shared/tavern/character'
 import { DRINKS } from '#shared/tavern/drinking'
 import { gameById } from '#shared/tavern/games'
+import { STAKE_MAX } from '#shared/tavern/pot'
 import { PROMPT_MAX, STANDARD_PROMPTS } from '#shared/tavern/prompts'
 import { TITLE_MAX, type TavernGame, type TavernSetup } from '#shared/tavern/setup'
 
@@ -114,7 +116,7 @@ const formError = ref('')
 const badName = ref('')
 const stakeError = ref('')
 const busy = ref(false)
-const numbers = computed(() => setup.value?.game === 'bronze' ? BRONZE_NUMBERS : DRINKING_NUMBERS)
+const numbers = computed(() => gameById(setup.value?.game).numbers)
 const drinks = DRINKS.map(d => ({ label: drinkLabel(d), value: d.id }))
 
 onMounted(async () => {

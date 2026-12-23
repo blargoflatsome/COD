@@ -1,8 +1,9 @@
 // Bronze Horde rules (Mini-Games page and Tavern Games spec "Bronze Horde details").
 // Pure functions: the game room on Cloudflare runs them, and Vitest checks them with fixed dice.
-import { BRONZE_NUMBERS, clampInt, cleanCharacter, type Character } from './character'
-import type { Dice } from './dice'
-import { addLog, asRecord, inGame, joinTable, listNames, noticedBy, pushAlert, seatEveryone, tellCaught, type Actor, type Alert, type LogEntry, type Phase, type TableSeat } from './table'
+import { clampInt, DICE_NUMBERS, editNumbers, type Character } from './character'
+import { canTurnDie, rollMany, sum, type Dice } from './dice'
+import { addToPot, cleanStake, removeFromPot, type PotEntry } from './pot'
+import { addLog, asRecord, inGame, joinTable, listNames, seatEveryone, sleightCheck, type Actor, type Alert, type LogEntry, type Phase, type TableSeat } from './table'
 
 /** Villages on the coast: the most an outing can raid. */
 export const VILLAGES = 18
@@ -11,9 +12,6 @@ export const TRIPLE_SIX_BONUS = 10
 export const MAX_DICE = 3
 /** The total an NPC banks at, unless the DM changes it. */
 export const BANK_AT = { min: 3, max: VILLAGES, start: 14 }
-export const STAKE_MAX = 100_000
-export const POT_TEXT_MAX = 60
-const MAX_POT = 50
 
 export const BRONZE_CHEATS = [
   { id: 'advantage', label: 'Throw twice', when: 'before', description: 'Advantage: make your next throw twice and keep the one you want.', caught: 'palming a second set of dice' },
@@ -54,8 +52,6 @@ export interface BronzeSeat extends TableSeat {
   bankAt: number
 }
 
-/** Something a player added to the pot: gold, or an item in words. */
-export interface PotEntry { id: number, by: string, gold: number, text: string }
 export interface BronzeResult { winners: string[], ended: boolean }
 
 export interface BronzeState {
@@ -80,10 +76,8 @@ export type BronzeOutcome = { state: BronzeState, error?: undefined } | { error:
 
 /** The most this outing can score: 18, or whatever reaches exactly 100. */
 export const raidLimit = (score: number) => Math.min(VILLAGES, TARGET - score)
-const sum = (dice: number[]) => dice.reduce((a, b) => a + b, 0)
 const newRaid = (): Raid => ({ total: 0, throws: 0, bonus: false, bust: false, done: false, skipped: false, cheated: false, next: null, choice: null })
 export const cleanBankAt = (v: unknown) => clampInt(v ?? undefined, BANK_AT.min, BANK_AT.max, BANK_AT.start)
-export const cleanStake = (v: unknown) => clampInt(v, 0, STAKE_MAX, 0)
 
 const newSeat = (id: string, character: Character, npc: boolean, partyId: string | null, raw: Record<string, unknown>): BronzeSeat => ({
   id, token: null, partyId, character, npc, claimed: false, alerts: [],
@@ -137,13 +131,8 @@ function dmAction(state: BronzeState, a: Record<string, unknown>, dice: Dice) {
     case 'dismiss':
       state.dmAlerts = state.dmAlerts.filter(x => x.id !== a.alert)
       return
-    case 'remove-pot': {
-      const entry = state.pot.find(p => p.id === a.entry)
-      if (!entry) return 'That isn\'t in the pot.'
-      state.pot = state.pot.filter(p => p !== entry)
-      addLog(state, `${potText(entry)} is taken out of the pot.`, true)
-      return
-    }
+    case 'remove-pot':
+      return removeFromPot(state, a.entry)
   }
   if (state.phase === 'over') return 'The game is over.'
   switch (a.type) {
@@ -216,26 +205,24 @@ function playerAction(state: BronzeState, seatId: string, a: Record<string, unkn
   return 'Unknown action.'
 }
 
-const rollMany = (n: number, dice: Dice) => Array.from({ length: n }, () => dice(6))
-
 function throwDice(state: BronzeState, seat: BronzeSeat, count: number, dice: Dice) {
   const raid = seat.raid
   const cheat = raid.next
   raid.next = null
   raid.throws++
   if (cheat === 'advantage') {
-    raid.choice = [rollMany(count, dice), rollMany(count, dice)]
+    raid.choice = [rollMany(count, 6, dice), rollMany(count, 6, dice)]
     addLog(state, `${seat.character.name} threw twice: ${raid.choice.map(c => c.join(', ')).join(' or ')}.`)
     return
   }
   if (cheat === 'extra') {
-    const thrown = rollMany(count + 1, dice)
+    const thrown = rollMany(count + 1, 6, dice)
     // Dropping either of two matching dice leaves the same throw, so offer it once
     raid.choice = thrown.flatMap((d, i) => thrown.indexOf(d) === i ? [thrown.filter((_, j) => j !== i)] : [])
     addLog(state, `${seat.character.name} threw ${thrown.join(', ')} and drops one.`)
     return
   }
-  land(state, seat, rollMany(count, dice))
+  land(state, seat, rollMany(count, 6, dice))
 }
 
 /** Adds a throw to the outing, which may end it: a bust, or the most it can score. */
@@ -341,19 +328,6 @@ function finish(state: BronzeState, winners: string[], ended: boolean) {
   addLog(state, ended ? 'The DM ended the game.' : winners.length > 1 ? `${names} reach ${TARGET} together and split the pot!` : `${names} wins the pot!`, true)
 }
 
-/** An entry in words: "50 gold" or "My magic axe". */
-export const potText = (p: Pick<PotEntry, 'gold' | 'text'>) => p.gold ? `${p.gold.toLocaleString('en')} gold` : p.text
-
-function addToPot(state: BronzeState, seat: BronzeSeat, a: Record<string, unknown>) {
-  if (state.pot.length >= MAX_POT) return 'The pot is full.'
-  const gold = cleanStake(a.gold)
-  const text = gold ? '' : String(a.text ?? '').trim().replace(/\s+/g, ' ').slice(0, POT_TEXT_MAX)
-  if (!gold && !text) return 'Type some gold or an item.'
-  const entry = { id: state.nextId++, by: seat.id, gold, text }
-  state.pot.push(entry)
-  addLog(state, `${seat.character.name} adds to the pot: ${potText(entry)}.`, true)
-}
-
 /** Why a phone greys out a cheat now, or null. The room checks the same. */
 export function bronzeCheatBlocked(c: BronzeCheat, raid: Raid, dice: number[], prof: number, playing: boolean) {
   if (!playing || raid.done) return 'Only during an outing'
@@ -368,8 +342,8 @@ export function bronzeCheatBlocked(c: BronzeCheat, raid: Raid, dice: number[], p
 /** What turning a die makes the outing's total, or null if it can't be turned to that. */
 export function nudgeTotal(raid: Raid, dice: number[], die: number, to: number, prof: number, limit: number) {
   const from = dice[die]
-  if (from === undefined || !Number.isInteger(to) || to < 1 || to > 6 || to === from || Math.abs(to - from) > prof) return null
-  const total = raid.total - from + to
+  if (!canTurnDie(from, to, prof)) return null
+  const total = raid.total - from! + to
   return total <= limit ? total : null
 }
 
@@ -385,19 +359,13 @@ function cheat(state: BronzeState, seat: BronzeSeat, a: Record<string, unknown>,
   const turned = def.id === 'nudge' ? nudgeTotal(raid, seat.dice, die, to, character.prof, raidLimit(seat.score)) : null
   if (def.id === 'nudge' && turned === null) return 'You can\'t turn that die that far.'
 
-  const total = dice(20) + character.sleight
   raid.cheated = true
-  const caught = noticedBy(state.seats.filter(s => s !== seat && inGame(s)), total, 'passivePerception')
-  // An NPC's result goes to the DM, who played the cheat for them
-  if (seat.npc) pushAlert(state, state.dmAlerts, `${character.name}, ${def.label}: done. (Sleight of Hand: ${total})`)
-  else pushAlert(state, seat.alerts, `${def.label}: done. (Sleight of Hand: ${total})`)
-  tellCaught(state, caught, `${character.name} ${def.caught}`)
-  addLog(state, `${character.name} cheated: “${def.label}” (Sleight of Hand ${total}). ${caught.length ? `Caught by ${listNames(caught)}.` : 'Nobody noticed.'}`)
+  sleightCheck(state, seat, def, dice)
 
   if (def.when === 'before') raid.next = def.id
   else if (def.id === 'reroll') {
     raid.total -= sum(seat.dice)
-    land(state, seat, rollMany(seat.dice.length, dice))
+    land(state, seat, rollMany(seat.dice.length, 6, dice))
   }
   else {
     seat.dice[die] = to
@@ -411,9 +379,7 @@ function cheat(state: BronzeState, seat: BronzeSeat, a: Record<string, unknown>,
 
 /** The DM corrects a character mid-game: score, numbers and when an NPC banks. */
 function editSeat(state: BronzeState, seat: BronzeSeat, a: Record<string, unknown>) {
-  const numbers = asRecord(a.numbers)
-  const picked = Object.fromEntries(BRONZE_NUMBERS.map(k => [k, numbers[k] ?? seat.character[k]]))
-  seat.character = cleanCharacter({ ...seat.character, ...picked }, seat.id) ?? seat.character
+  seat.character = editNumbers(seat.character, a.numbers, DICE_NUMBERS)
   const before = seat.score
   // Reaching 100 is what wins, so the DM can't type it in
   seat.score = clampInt(a.score ?? undefined, 0, TARGET - 1, seat.score)

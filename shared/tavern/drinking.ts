@@ -1,6 +1,6 @@
 // Drinking contest rules (Mini-Games page and Tavern Games spec "Drinking contest details").
 // Pure functions: the game room on Cloudflare runs them, and Vitest checks them with fixed dice.
-import { CHARACTER_FIELDS, cleanCharacter, SKILL_LABELS, type Character, type Skill } from './character'
+import { CHARACTER_FIELDS, editNumbers, SKILL_LABELS, type Character, type Skill } from './character'
 import { CHEATS } from './cheats'
 import { cleanPrompts } from './prompts'
 import { rollD20, type Dice, type Edge } from './dice'
@@ -530,9 +530,7 @@ function editSeat(state: DrinkingState, a: Record<string, unknown>) {
   const seat = state.seats.find(s => s.id === a.seat)
   if (!seat) return 'That character isn\'t in this game.'
   if (state.phase === 'over') return 'The game is over.'
-  const numbers = (a.numbers && typeof a.numbers === 'object' ? a.numbers : {}) as Record<string, unknown>
-  const picked = Object.fromEntries(CHARACTER_FIELDS.map(f => [f.key, numbers[f.key] ?? seat.character[f.key]]))
-  seat.character = cleanCharacter({ ...seat.character, ...picked }, seat.id) ?? seat.character
+  seat.character = editNumbers(seat.character, a.numbers, CHARACTER_FIELDS.map(f => f.key))
   const wasOut = isOut(seat)
   const before = seat.ds
   const ds = Math.round(Number(a.ds))

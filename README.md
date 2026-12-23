@@ -48,9 +48,9 @@ Where it lives: pages in `app/pages/schedule/`, the calendar in `app/components/
 
 ## Tavern Games (`/tavern`)
 
-The pub games from the Mini-Games page, played live on everyone's phones. The drinking contest and Bronze Horde so far. The full design is the "Tavern games for the COD site" doc.
+The pub games from the Mini-Games page, played live on everyone's phones. The drinking contest, Bronze Horde and Threes Away so far. The full design is the "Tavern games for the COD site" doc.
 
-**Game night** (the drinking contest; Bronze Horde's differences are below)
+**Game night** (the drinking contest; the other games' differences are below)
 
 1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Sleight of Hand, Deception, Performance, Passive Perception, Passive Insight and Proficiency Bonus, whether they have advantage on saves against poison or are immune to poison, and their look (species, class, colours).
 2. Pick a game to see its setups, and make one ahead of time: the drink, who's playing, NPCs (they roll on their own once every player has drunk, before anyone whose toast went well) and the RP prompts for that scene.
@@ -66,9 +66,17 @@ The pub games from the Mini-Games page, played live on everyone's phones. The dr
 - Players throw 1, 2 or 3d6, bank, cheat once an outing, and add gold or items to the pot. Your phone shows every outing's real total; the shared screen only shows banked scores, so cheats stay hidden.
 - On your phone, **Pot** takes entries out, and **Edit** changes a score, numbers or when an NPC banks.
 
+**Threes Away**
+
+- Make a setup with **New Threes Away setup**: who's playing, and any NPCs. You type the stake before each round.
+- Players throw 5d6, keep at least one die and rethrow the rest until all five are kept. 3s are worth 0 and the lowest total takes the pot. You start each round and end the game. Anything still in the pot then is yours to settle at the table.
+- A tie goes to a vote on the tied players' phones: a roll-off, or the pot carries over. A split vote is a roll-off. You vote for tied NPCs, and **Close the vote now** settles it without someone.
+- NPCs keep 3s and 1s, or their lowest die, as the players throw. The one cheat is **Turn a die**, once a round. To cheat for an NPC, use **Cheat** in Scores before the last player finishes, since NPCs then finish by themselves. **Skip** puts someone out of the round and leaves their stake in.
+- Your phone shows everyone's dice. The shared screen only shows how many each player has kept, and their score once they finish.
+
 **How it fits together**
 
-- Rules and what each phone sees: plain TS in `shared/tavern/` (`drinking.ts`, `bronze.ts`, what they share in `table.ts`, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a drinking cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`. To add a game, add it to `shared/tavern/games.ts` (its name, icon and one-line description there fill the DM's game picker).
+- Rules and what each phone sees: plain TS in `shared/tavern/` (`drinking.ts`, `bronze.ts`, `threes.ts`, what they share in `table.ts` and `pot.ts`, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a drinking cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`. To add a game, add it to `shared/tavern/games.ts` (its name, icon and one-line description there fill the DM's game picker).
 - Live rooms: a Cloudflare Worker with one Durable Object per room, in `workers/tavern/`. Every die is rolled there.
 - The site: pages in `app/pages/tavern/`, components in `app/components/tavern/`, the connection in `app/composables/useTavern.ts`, the DM's API in `server/api/tavern/` and `server/utils/tavern.ts`. The party, setups and running games are kept in Netlify Blobs (`.data/tavern` in dev).
 

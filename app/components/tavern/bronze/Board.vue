@@ -29,7 +29,7 @@
 
       <div class="pot">
         <h3 class="!my-0 text-lg">The pot</h3>
-        <TavernBronzePot :view="view" />
+        <TavernPot :view="view" :note="stakeNote(view)" />
       </div>
 
       <div v-if="recent.length" class="news" role="log" aria-label="What just happened">
@@ -45,7 +45,7 @@
 import { useElementSize, useWindowSize } from '@vueuse/core'
 import { TARGET, VILLAGES } from '#shared/tavern/bronze'
 import type { BronzeBoardSeat, BronzeView } from '#shared/tavern/bronzeViews'
-import { raidText } from '~/utils/tavern/bronze'
+import { raidText, stakeNote } from '~/utils/tavern/bronze'
 import { COAST, drawCoast, drawWater, LANE, Longship } from '~/utils/tavern/sea'
 
 // The race to 100 (Tavern Games spec "Bronze Horde details"): a longship each, and the villages the

@@ -66,6 +66,8 @@ Premise: raid up to 18 coastal villages; your outing score is how many you raid.
 - One everyone holds: Closest to 21 without going over wins the pot.
 
 ## Threes Away Dice Game
-- Players take turns rolling 5d6. 
+- Everyone puts the same stake in the pot, then plays at the same time.
+- Roll 5d6. Keep at least one die, then reroll the rest. Go on until you have kept all five. Kept dice can't be rerolled.
 - All numbers on the die are face value except for 3's which are worth 0. 
 - Lowest score wins the pot.
+- Tie: the tied players vote for a roll-off between them, or to leave the pot in for the next round. A split vote is a roll-off.
