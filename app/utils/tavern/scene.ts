@@ -13,6 +13,9 @@ export const TICK_MS = 90
 const INK = '#1d0f0e'
 const FOAM = '#fff6dc'
 
+/** Longship sails, one colour a ship. */
+export const SAILS = ['#8c2d2c', '#466ac9', '#2f8136', '#b78c41', '#621e78', '#2b8a8a', '#b5562b', '#7a7f86']
+
 /** Paints one block of whole pixels. */
 export function px(g: Ctx, colour: string, x: number, y: number, w = 1, h = 1) {
   g.fillStyle = colour
@@ -170,7 +173,7 @@ export class Patron {
   }
 
   /** Draws them with the sprite's top-left corner at (x, y). `still` holds one pose per state. */
-  draw(g: Ctx, x: number, y: number, time: number, still: boolean) {
+  draw(g: Ctx, x: number, y: number, time: number, still: boolean, mug = true) {
     if (!this.strip || !this.state) return
     const { stage, avatar, lastResult } = this.state
     const t = still ? 0 : time + this.offset
@@ -202,7 +205,7 @@ export class Patron {
       tankard(g, -8, 0)
       g.restore()
     }
-    else tankard(g, x + 41, y + BAR_EDGE - 5)
+    else if (mug) tankard(g, x + 41, y + BAR_EDGE - 5)
 
     if (this.reacting) bubble(g, x + 36, y + Math.max(0, dy) + 2, lastResult ? WORDS.ahh : WORDS.urk)
     else if (stage === 5) {

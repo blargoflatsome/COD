@@ -36,25 +36,39 @@
         </TavernPanel>
 
         <TavernPanel class="my-6">
-          <template #header>
-            <h2 class="!my-0 text-lg">Game setups</h2>
-          </template>
-          <p v-if="!setups.length" class="!mt-0 text-muted">No setups yet. Add your party below first, then make one.</p>
-          <ul v-else class="!mt-0 divide-y divide-default !pl-0 list-none">
-            <li v-for="s in setups" :key="s.id" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-3">
-              <span>
-                <strong class="block text-highlighted">{{ s.title }}</strong>
-                <span class="text-sm text-muted">{{ s.game === 'bronze' ? `Bronze Horde, stake ${s.stake} gold` : `Drinking contest, ${drinkById(s.drink).name}` }} · {{ s.characterIds.length }} player{{ s.characterIds.length === 1 ? '' : 's' }}<template v-if="s.npcs.length">, {{ s.npcs.length }} NPC{{ s.npcs.length === 1 ? '' : 's' }}</template></span>
-              </span>
-              <span class="flex gap-2">
-                <TavernButton :to="`/tavern/dm/${s.id}`" color="neutral" variant="outline" label="Edit" :aria-label="`Edit ${s.title}`" />
-                <TavernButton color="secondary" label="Start game" :aria-label="`Start ${s.title}`" :loading="starting === s.id" @click="startGame(s.id)" />
-              </span>
-            </li>
-          </ul>
-          <div class="flex flex-wrap gap-2">
-            <TavernButton v-for="g in GAMES" :key="g.id" color="neutral" variant="outline" icon="i-lucide-plus" :label="`New ${g.name}`" @click="newGame(g.id)" />
-          </div>
+          <fieldset>
+            <legend class="mb-3 text-lg">Pick a game</legend>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <label v-for="g in GAMES" :key="g.id" class="game">
+                <input v-model="picked" type="radio" name="game" :value="g.id" class="sr-only">
+                <TavernPixelIcon :name="g.icon" />
+                <span class="min-w-0 flex-1">
+                  <strong class="block text-lg leading-tight">{{ g.name }}</strong>
+                  <span class="block text-sm text-muted">{{ g.about }}</span>
+                </span>
+                <UIcon name="i-lucide-check" class="tick" aria-hidden="true" />
+              </label>
+            </div>
+          </fieldset>
+
+          <section class="mt-6" aria-labelledby="setups-heading">
+            <h2 id="setups-heading" class="!mt-0 !mb-1 text-lg">{{ game.name }} setups</h2>
+            <p v-if="!shown.length" class="!my-0 text-muted">None yet. A setup is saved, so you can get it ready before game night.</p>
+            <ul v-else class="!my-0 divide-y divide-default !pl-0 list-none">
+              <li v-for="s in shown" :key="s.id" class="!my-0 flex items-center gap-3 py-3">
+                <span class="min-w-0 flex-1">
+                  <strong class="block text-highlighted">{{ s.title }}</strong>
+                  <span class="block text-sm text-muted">{{ summary(s) }}</span>
+                  <span class="block text-sm text-muted">Changed {{ timeAgo(s.updatedAt) }}</span>
+                </span>
+                <span class="flex gap-2">
+                  <TavernButton :to="`/tavern/dm/${s.id}`" color="neutral" variant="outline" label="Edit" :aria-label="`Edit ${s.title}`" />
+                  <TavernButton color="secondary" label="Start" :aria-label="`Start ${s.title}`" :loading="starting === s.id" @click="startGame(s.id)" />
+                </span>
+              </li>
+            </ul>
+            <TavernButton class="mt-3" :color="shown.length ? 'neutral' : 'secondary'" :variant="shown.length ? 'outline' : 'solid'" icon="i-lucide-plus" :label="`New ${game.name} setup`" @click="newGame(picked)" />
+          </section>
         </TavernPanel>
 
         <TavernPanel class="my-6">
@@ -87,7 +101,7 @@
 <script setup lang="ts">
 import { blankCharacter, type Character } from '#shared/tavern/character'
 import { drinkById } from '#shared/tavern/drinking'
-import { GAMES, type GameId } from '#shared/tavern/games'
+import { gameById, GAMES, type GameId } from '#shared/tavern/games'
 import type { TavernGame, TavernSetup } from '#shared/tavern/setup'
 
 // The DM's home for Tavern Games: running games, saved setups and the party
@@ -102,6 +116,10 @@ const crypto = globalThis.crypto
 const party = ref<Character[]>([])
 const setups = ref<TavernSetup[]>([])
 const games = ref<TavernGame[]>([])
+// Starts on the game the DM set up last
+const picked = ref<GameId>(GAMES[0].id)
+const game = computed(() => gameById(picked.value))
+const shown = computed(() => setups.value.filter(s => s.game === picked.value))
 const busy = ref(false)
 const starting = ref('')
 const badName = ref('')
@@ -116,8 +134,19 @@ async function load() {
     ])
   }
   catch (e) { say(errorText(e), 'error') }
+  if (setups.value[0]) picked.value = setups.value[0].game // newest first
 }
 onMounted(load)
+
+/** What's different about a setup: "Ale, 4 players, 2 NPCs" */
+function summary(s: TavernSetup) {
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+  return [
+    s.game === 'bronze' ? `Stake ${s.stake} gold` : drinkById(s.drink).name,
+    count(s.characterIds.length, 'player'),
+    ...(s.npcs.length ? [count(s.npcs.length, 'NPC')] : []),
+  ].join(', ')
+}
 
 async function signOut() {
   await clear()
@@ -175,3 +204,33 @@ async function startGame(setupId: string) {
   }
 }
 </script>
+
+<style scoped>
+.game {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4.5rem;
+  padding: 0.75rem;
+  background: var(--ui-bg);
+  border: 2px solid var(--ui-border-accented);
+  cursor: pointer;
+}
+.game:hover { background: var(--ui-bg-elevated); }
+.game:has(:checked) {
+  background: var(--ui-bg-elevated);
+  border-color: var(--ui-secondary);
+}
+.game:has(:focus-visible) {
+  outline: 2px solid var(--ui-text-highlighted);
+  outline-offset: 3px;
+}
+.tick {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--ui-secondary);
+  visibility: hidden;
+}
+.game:has(:checked) .tick { visibility: visible; }
+</style>
