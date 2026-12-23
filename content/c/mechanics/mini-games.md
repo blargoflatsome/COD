@@ -44,9 +44,9 @@ Objective: Last one who has not vomited or passed out.
 Premise: raid up to 18 coastal villages; your outing score is how many you raid.
 
 **Rules:**
-- Roll 3d6 as many times as you like to approach 18 without exceeding it.
-- The roll closest to 18 (without going over) is your score for that outing.
-- Score target: first player to reach exactly 100 points wins.
+- Roll up to 3d6 (1, 2 or 3 dice) as many times as you like. Each roll adds to your outing. Try to reach 18 without going over.
+- Stop when you like and add your total to your score. Go over 18 and that outing scores 0.
+- Score target: first player to reach exactly 100 points wins. An outing that would take you past 100 scores 0.
 - Special: rolling three sixes in a single throw grants an additional +10 points (representing captured slaves).
 
 ## Darts

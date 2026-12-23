@@ -3,7 +3,8 @@
 // and what it does. The phones and the game room pick it up from this list.
 import { SKILL_LABELS, type Passive, type Skill } from './character'
 import type { Dice } from './dice'
-import { DRINKS, MAX_FAKE_STAGE, STAGES, type DrinkingState, type Phase, type Seat } from './drinking'
+import { DRINKS, MAX_FAKE_STAGE, STAGES, type DrinkingState, type Seat } from './drinking'
+import type { Phase } from './table'
 import type { BoardSeat } from './views'
 
 export interface CheatInput { skill: Skill, stage?: number }

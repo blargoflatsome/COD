@@ -70,44 +70,17 @@
     </template>
 
     <template #log>
-      <h2 class="sr-only">What happened</h2>
-      <ol class="!my-0 space-y-1 !pl-0 text-sm list-none" aria-label="Game log, newest first">
-        <li v-for="l in [...view.log].reverse()" :key="l.id" class="!my-0">
-          <span class="text-muted">{{ l.round ? `R${l.round}` : 'Start' }}</span> {{ l.text }}
-        </li>
-      </ol>
+      <TavernLog :log="view.log" />
     </template>
 
     <template #game>
-      <div class="grid justify-items-start gap-3">
-        <h2 class="!my-0 text-lg">The shared screen</h2>
-        <p class="!my-0 text-sm">On the screen everyone watches, go to {{ host }}/tavern, type <strong>{{ code }}</strong> and choose Shared screen. It shows the bar and the code players join with, and none of your secrets.</p>
-        <TavernButton v-if="view.phase !== 'over'" color="neutral" variant="outline" label="End the game" @click="end" />
-      </div>
+      <TavernGameTab :code="code" shows="the bar" :over="view.phase === 'over'" @end="act({ type: 'end' })" />
     </template>
 
-    <TavernDialog v-model="editOpen" :title="`Edit ${editing?.name ?? ''}`" :waiting="notices.length > 0">
-      <form :id="formId" novalidate class="space-y-4" @submit.prevent="saveEdit">
-        <div class="grid grid-cols-2 gap-3">
-          <UFormField v-for="f in editFields" :key="f.key" :label="f.label" :error="editErrors[f.key]">
-            <UInput
-              :id="`${formId}-${f.key}`"
-              v-model.number="editValues[f.key]"
-              type="number"
-              inputmode="numeric"
-              :min="f.min"
-              :max="f.max"
-              class="w-full"
-            />
-          </UFormField>
-        </div>
-        <URadioGroup v-model="editNext" legend="Next Con save" orientation="horizontal" :ui="{ fieldset: 'flex-wrap' }" :items="NEXT_SAVES" />
-        <p class="!my-0 text-sm text-muted">A new Drunk Score just takes effect: no roleplay prompt, and fakes hold. 10 or more puts them out.</p>
-      </form>
-      <template #actions>
-        <TavernButton type="submit" :form="formId" color="secondary" label="Save" />
-      </template>
-    </TavernDialog>
+    <TavernEditDialog v-model="editOpen" :title="`Edit ${editing?.name ?? ''}`" :fields="EDIT_FIELDS" :start="editStart" :waiting="notices.length > 0" @save="saveEdit">
+      <URadioGroup v-model="editNext" legend="Next Con save" orientation="horizontal" :ui="{ fieldset: 'flex-wrap' }" :items="NEXT_SAVES" />
+      <p class="!my-0 text-sm text-muted">A new Drunk Score just takes effect: no roleplay prompt, and fakes hold. 10 or more puts them out.</p>
+    </TavernEditDialog>
 
     <TavernDialog v-model="cheatOpen" :title="`${cheater?.name ?? ''} cheats`" :waiting="notices.length > 0">
       <template v-if="cheater">
@@ -131,10 +104,10 @@
 </template>
 
 <script setup lang="ts">
-import { sameAvatar, type Avatar } from '#shared/tavern/avatar'
-import { CHARACTER_FIELDS, type Character, type Skill } from '#shared/tavern/character'
+import { CHARACTER_FIELDS, DRINKING_NUMBERS, type Skill } from '#shared/tavern/character'
 import { CHEATS, cheatBlocked, cheatNote, cheatTargets, type CheatDef } from '#shared/tavern/cheats'
-import { drinkById, DS_MAX, MAX_FAKE_STAGE, type Alert, type NextSave, STAGES } from '#shared/tavern/drinking'
+import { drinkById, DS_MAX, MAX_FAKE_STAGE, type NextSave, STAGES } from '#shared/tavern/drinking'
+import type { Alert } from '#shared/tavern/table'
 import type { DmSeat, DmView, VoteView } from '#shared/tavern/views'
 
 // The DM's phone: round controls and status at the top, NPC choices and secret alerts as notices,
@@ -143,7 +116,6 @@ import type { DmSeat, DmView, VoteView } from '#shared/tavern/views'
 const props = defineProps<{ view: DmView, code: string }>()
 const emit = defineEmits<{ act: [action: object] }>()
 const act = (a: object) => emit('act', a)
-const { say } = useScheduleActions()
 
 const tab = ref<'scores' | 'log' | 'game'>('scores')
 const TABS = [
@@ -151,7 +123,6 @@ const TABS = [
   { label: 'Log', value: 'log' as const, art: 'vote' as const },
   { label: 'Game', value: 'game' as const, art: 'chug' as const },
 ]
-const { host } = useRequestURL()
 
 const drink = computed(() => drinkById(props.view.drink))
 const name = (id: string) => props.view.seats.find(s => s.id === id)?.name ?? ''
@@ -196,37 +167,20 @@ const NEXT_SAVES: { label: string, value: NextSave }[] = [
   { label: 'Advantage', value: 'advantage' },
   { label: 'Disadvantage', value: 'disadvantage' },
 ]
-const editFields = [{ key: 'ds', label: 'Drunk Score', min: 0, max: DS_MAX }, ...CHARACTER_FIELDS]
-const formId = useId()
+const EDIT_FIELDS = [{ key: 'ds', label: 'Drunk Score', min: 0, max: DS_MAX }, ...CHARACTER_FIELDS.filter(f => DRINKING_NUMBERS.includes(f.key))]
 const editOpen = ref(false)
 const editing = ref<DmSeat | null>(null)
-const editValues = ref<Record<string, number | string>>({})
-const editErrors = ref<Record<string, string>>({})
+const editStart = computed<Record<string, number>>(() => editing.value ? { ...editing.value.character, ds: editing.value.ds } as never : {})
 const editNext = ref<NextSave>('normal')
 
 function openEdit(s: DmSeat) {
   editing.value = s
-  editValues.value = { ds: s.ds, ...Object.fromEntries(CHARACTER_FIELDS.map(f => [f.key, s.character[f.key]])) }
-  editErrors.value = {}
   editNext.value = s.advantageNext === s.disadvantageNext ? 'normal' : s.advantageNext ? 'advantage' : 'disadvantage'
   editOpen.value = true
 }
 
-function saveEdit() {
-  const errors: Record<string, string> = {}
-  for (const f of editFields) {
-    const v = editValues.value[f.key]
-    if (typeof v !== 'number' || !Number.isInteger(v) || v < f.min || v > f.max) errors[f.key] = `A whole number from ${f.min} to ${f.max}.`
-  }
-  editErrors.value = errors
-  const bad = editFields.find(f => errors[f.key])
-  if (bad) {
-    document.getElementById(`${formId}-${bad.key}`)?.focus()
-    return
-  }
-  const { ds, ...numbers } = editValues.value
+function saveEdit({ ds, ...numbers }: Record<string, number>) {
   act({ type: 'edit-seat', seat: editing.value!.id, ds, numbers, next: editNext.value })
-  editOpen.value = false
 }
 
 // The DM cheats for NPCs, with the same cheats and checks as a player (Jordan, 2026-12-21)
@@ -294,32 +248,5 @@ const statusText = computed(() => {
   return `Waiting on ${waiting.join(', ')}.`
 })
 
-function end() {
-  if (window.confirm('End the game with no winner?')) act({ type: 'end' })
-}
-
-// Looks players pick when they join are saved back onto the party, so they keep them every game
-// (spec "Avatars"). Only the DM's screen can do it: it's the one signed in.
-const saved = new Map<string, Avatar>()
-onMounted(async () => {
-  try {
-    for (const c of await $fetch<Character[]>('/api/tavern/party')) saved.set(c.id, c.avatar)
-  }
-  catch {
-    // Not reachable right now: looks just aren't saved back this game
-  }
-})
-watch(() => props.view.seats, async (seats) => {
-  const changed: Record<string, Avatar> = {}
-  for (const s of seats) {
-    if (s.partyId && s.claimed && saved.has(s.partyId) && !sameAvatar(saved.get(s.partyId), s.character.avatar))
-      changed[s.partyId] = s.character.avatar
-  }
-  if (!Object.keys(changed).length) return
-  for (const [id, a] of Object.entries(changed)) saved.set(id, a)
-  try {
-    await $fetch('/api/tavern/party/avatars', { method: 'PUT', body: changed })
-  }
-  catch (e) { say(errorText(e), 'error') }
-})
+useSaveLooks(() => props.view.seats)
 </script>

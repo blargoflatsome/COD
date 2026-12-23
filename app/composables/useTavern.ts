@@ -1,7 +1,8 @@
 // Tavern Games: the live connection from a phone to its game room on the Cloudflare Worker.
 import type { Character } from '#shared/tavern/character'
-import type { Phase } from '#shared/tavern/drinking'
-import type { TavernView } from '#shared/tavern/views'
+import { sameAvatar, type Avatar } from '#shared/tavern/avatar'
+import type { TavernView } from '#shared/tavern/games'
+import type { Phase } from '#shared/tavern/table'
 
 export type RoomStatus = 'connecting' | 'open' | 'reconnecting' | 'gone'
 
@@ -160,4 +161,67 @@ export function useTavernStill() {
     local.set('tavern_still', still.value)
   }
   return { still, toggleStill }
+}
+
+/**
+ * Saves looks players pick when they join back onto the party, so they keep them every game
+ * (spec "Avatars"). Only the DM's phone can do it: it's the one signed in.
+ */
+export function useSaveLooks(seats: () => { partyId: string | null, claimed: boolean, character: Character }[]) {
+  const { say } = useScheduleActions()
+  const saved = new Map<string, Avatar>()
+  onMounted(async () => {
+    try {
+      for (const c of await $fetch<Character[]>('/api/tavern/party')) saved.set(c.id, c.avatar)
+    }
+    catch {
+      // Not reachable right now: looks just aren't saved back this game
+    }
+  })
+  watch(seats, async (now) => {
+    const changed: Record<string, Avatar> = {}
+    for (const s of now) {
+      if (s.partyId && s.claimed && saved.has(s.partyId) && !sameAvatar(saved.get(s.partyId), s.character.avatar))
+        changed[s.partyId] = s.character.avatar
+    }
+    if (!Object.keys(changed).length) return
+    for (const [id, a] of Object.entries(changed)) saved.set(id, a)
+    try {
+      await $fetch('/api/tavern/party/avatars', { method: 'PUT', body: changed })
+    }
+    catch (e) { say(errorText(e), 'error') }
+  })
+}
+
+/**
+ * Tumbles dice for a moment whenever `rolls` goes up, then lands on the throw the game room already
+ * made. The faces flicked past are for show only. Still under reduced motion or Pause.
+ */
+export function useTumble(rolls: () => number, count: () => number, sides: number, still: () => boolean) {
+  const TUMBLE_MS = 1000
+  const STEP_MS = 80
+  const rolling = ref(false)
+  const faces = ref<number[]>([])
+  let timer: ReturnType<typeof setInterval> | undefined
+
+  watch(rolls, (now, before) => {
+    clearInterval(timer)
+    rolling.value = false
+    if (now <= before || still() || !count() || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const flick = () => {
+      faces.value = Array.from({ length: count() }, () => 1 + Math.floor(Math.random() * sides))
+    }
+    flick()
+    rolling.value = true
+    const started = Date.now()
+    timer = setInterval(() => {
+      flick()
+      if (Date.now() - started >= TUMBLE_MS) {
+        clearInterval(timer)
+        rolling.value = false
+      }
+    }, STEP_MS)
+  })
+  onBeforeUnmount(() => clearInterval(timer))
+  return { rolling, faces }
 }

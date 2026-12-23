@@ -5,7 +5,8 @@
     <TavernRoom :code="code" :view="view" :status="status" :error="error">
       <!-- Side by side on a monitor, so the bar and the code both show without scrolling -->
       <div v-if="view" class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_15rem]">
-        <TavernBoard :board="view.board" :phase="view.phase" :round="view.round" :drink="view.drink" :feed="view.feed" />
+        <TavernBronzeBoard v-if="view.game === 'bronze'" :view="view" />
+        <TavernBoard v-else :board="view.board" :phase="view.phase" :round="view.round" :drink="view.drink" :feed="view.feed" />
 
         <TavernPanel>
           <div class="flex flex-wrap items-center gap-4">
@@ -24,8 +25,8 @@
 </template>
 
 <script setup lang="ts">
-// The shared screen everyone watches: the bar and how to join. No sign-in, and the room only sends
-// it what the whole table can see (screenView), so nothing secret can end up on it.
+// The shared screen everyone watches: the bar (or the sea) and how to join. No sign-in, and the room only sends
+// it what the whole table can see (viewFor), so nothing secret can end up on it.
 definePageMeta({ navigation: false, layout: 'tavern' })
 useSeoMeta({ title: 'Tavern Games: shared screen', robots: 'noindex, nofollow' })
 

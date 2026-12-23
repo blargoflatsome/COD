@@ -144,7 +144,8 @@
 <script setup lang="ts">
 import type { Skill } from '#shared/tavern/character'
 import { CHEATS, cheatBlocked, cheatNote, cheatShort, cheatTargets, type CheatDef } from '#shared/tavern/cheats'
-import { DRINKS, drinkById, type DrinkId, MAX_FAKE_STAGE, PASSED_OUT, type SaveResult, STAGES, TOAST_DC, VOMITED, type Alert } from '#shared/tavern/drinking'
+import { DRINKS, drinkById, type DrinkId, MAX_FAKE_STAGE, PASSED_OUT, type SaveResult, STAGES, TOAST_DC, VOMITED } from '#shared/tavern/drinking'
+import type { Alert } from '#shared/tavern/table'
 import type { PlayerView, VoteView, YouView } from '#shared/tavern/views'
 
 // A player's phone during the drinking contest: who they are and whose turn it is stay at the top.

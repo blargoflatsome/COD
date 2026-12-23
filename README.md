@@ -48,20 +48,27 @@ Where it lives: pages in `app/pages/schedule/`, the calendar in `app/components/
 
 ## Tavern Games (`/tavern`)
 
-The pub games from the Mini-Games page, played live on everyone's phones. Only the drinking contest so far. The full design is the "Tavern games for the COD site" doc.
+The pub games from the Mini-Games page, played live on everyone's phones. The drinking contest and Bronze Horde so far. The full design is the "Tavern games for the COD site" doc.
 
-**Game night**
+**Game night** (the drinking contest; Bronze Horde's differences are below)
 
-1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Sleight of Hand, Deception, Performance, Passive Perception and Passive Insight, whether they have advantage on saves against poison or are immune to poison, and their look (species, class, colours).
+1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Sleight of Hand, Deception, Performance, Passive Perception, Passive Insight and Proficiency Bonus, whether they have advantage on saves against poison or are immune to poison, and their look (species, class, colours).
 2. Make a setup ahead of time: the drink, who's playing, NPCs (they roll on their own once every player has drunk, before anyone whose toast went well) and the RP prompts for that scene.
 3. **Start game** opens a room with a 4-letter code and turns the device you're signed in on into your DM phone. (To move to another device, sign in there and pick the game under Running games.) On the screen everyone watches, go to `/tavern`, type the code and choose **Shared screen** (`/tavern/<code>/screen`). It shows the bar, the code and a QR code, nothing else, and needs no sign-in. The room never sends it anything secret, so it doesn't matter who opens it. Players scan the QR code (or type the code at `/tavern`), pick their character, check their numbers and pick their look. A party member's look is saved back to the party while your DM phone is open, so it stays the same every game. No accounts.
 4. You start each round. Players drink (or chug once a game), toast, buy rounds, vote to change the drink between rounds, and cheat. A player's phone doesn't show the bar; that's on the shared screen, where everyone drinks when they roll. It fits one screen: name, Drunk Score and whose turn it is at the top, anything needing an answer (alerts, bought rounds, votes, prompts) right under that, one at a time, and Drink, Moves and Cheats tabs at the bottom.
 5. Your DM phone is laid out the same way, and is only for you. At the top: the round, who you're waiting on, and the button to start the next round or close a vote. Under that: NPC choices (bought rounds, votes) and secret alerts, one at a time. The tabs are **Scores** (real Drunk Scores, mugs that were spiked or watered, fakes), **Log** (every roll) and **Game** (how to open the shared screen, and End the game). In Scores, **Cheat** on an NPC plays any cheat for them, with the same checks; the result shows in your alerts. **Edit** on any character changes their numbers, Drunk Score and whether their next save has advantage or disadvantage. **Skip** moves the round on without someone.
 6. A room shuts an hour after the last action and nothing is kept. **Clear all** (or ✕ on one game) takes old games off your Running games list.
 
+**Bronze Horde**
+
+- Make a setup with **New Bronze Horde**: the stake everyone puts in, who's playing, and the total each NPC banks at.
+- You start the first round. After that a new round starts by itself once everyone has banked or bust. NPCs throw as the players do. **Cheat** on an NPC in Scores plays any cheat for them, and one that goes over 18 waits for you to cheat or take the 0. **Skip** banks what someone has so far.
+- Players throw 1, 2 or 3d6, bank, cheat once an outing, and add gold or items to the pot. Your phone shows every outing's real total; the shared screen only shows banked scores, so cheats stay hidden.
+- On your phone, **Pot** takes entries out, and **Edit** changes a score, numbers or when an NPC banks.
+
 **How it fits together**
 
-- Rules and what each phone sees: plain TS in `shared/tavern/` (drinking contest, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`.
+- Rules and what each phone sees: plain TS in `shared/tavern/` (`drinking.ts`, `bronze.ts`, what they share in `table.ts`, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a drinking cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`. To add a game, add it to `shared/tavern/games.ts`.
 - Live rooms: a Cloudflare Worker with one Durable Object per room, in `workers/tavern/`. Every die is rolled there.
 - The site: pages in `app/pages/tavern/`, components in `app/components/tavern/`, the connection in `app/composables/useTavern.ts`, the DM's API in `server/api/tavern/` and `server/utils/tavern.ts`. The party, setups and running games are kept in Netlify Blobs (`.data/tavern` in dev).
 

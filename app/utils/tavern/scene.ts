@@ -13,7 +13,8 @@ export const TICK_MS = 90
 const INK = '#1d0f0e'
 const FOAM = '#fff6dc'
 
-function px(g: Ctx, colour: string, x: number, y: number, w = 1, h = 1) {
+/** Paints one block of whole pixels. */
+export function px(g: Ctx, colour: string, x: number, y: number, w = 1, h = 1) {
   g.fillStyle = colour
   g.fillRect(Math.round(x), Math.round(y), w, h)
 }

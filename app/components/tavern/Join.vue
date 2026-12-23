@@ -10,6 +10,7 @@
           :legend="picked.id ? `${picked.name}: check your numbers` : 'Your character'"
           :name-editable="!picked.id"
           :name-error="nameError"
+          :numbers="numbers"
           id-base="join"
         />
         <p class="!my-0 text-sm text-muted">Fix any number that's out of date and pick your look, then join.<template v-if="picked.id"> Your look is kept for next time.</template></p>
@@ -34,10 +35,10 @@
 
 <script setup lang="ts">
 import { defaultAvatar } from '#shared/tavern/avatar'
-import { blankCharacter, type Character } from '#shared/tavern/character'
+import { blankCharacter, type Character, type CharacterNumber } from '#shared/tavern/character'
 
 // The join screen: pick a character from the DM's setup (or type a new one) and check the numbers
-defineProps<{ open: Character[] }>()
+defineProps<{ open: Character[], numbers: CharacterNumber[] }>()
 const emit = defineEmits<{ join: [seat: string | undefined, character: Character] }>()
 
 const picked = ref<Character | null>(null)

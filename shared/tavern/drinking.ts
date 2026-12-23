@@ -4,6 +4,7 @@ import { CHARACTER_FIELDS, cleanCharacter, SKILL_LABELS, type Character, type Sk
 import { CHEATS } from './cheats'
 import { cleanPrompts } from './prompts'
 import { rollD20, type Dice, type Edge } from './dice'
+import { addFeed, addLog, inGame, joinTable, listNames, noticedBy, pushAlert, seatEveryone, tellCaught, type Actor, type Alert, type LogEntry, type Phase, type TableSeat } from './table'
 
 export const DRINKS = [
   { id: 'ale', name: 'Ale', dc: 10, points: 1 },
@@ -61,22 +62,12 @@ export interface SaveResult {
 }
 /** Chug it's two saves together, so the phone can say what came of it (spec "Chug it"). */
 export interface ChugResult { round: number, saves: SaveResult[], keptBoth: boolean, buyer: string | null }
-export interface Alert { id: number, text: string }
-export interface LogEntry { id: number, round: number, text: string }
 /** Anything done to a mug goes with it when mugs are swapped (spec "Swap mugs"). */
 export interface Mug { spiked: boolean, watered: boolean }
 /** Drink first after a failed toast, last after a good one (spec "Call a toast"). */
 export type Order = 'first' | 'last' | null
 
-export interface Seat {
-  id: string
-  /** The phone holding this seat. Never sent to any phone except in the `joined` message. */
-  token: string | null
-  /** The DM's saved party member this seat plays, so a new look can be saved back. */
-  partyId: string | null
-  character: Character
-  npc: boolean
-  claimed: boolean
+export interface Seat extends TableSeat {
   ds: number
   drank: boolean
   skipped: boolean
@@ -105,13 +96,11 @@ export interface Seat {
   lie: number | null
   lieSlipped: boolean
   prompt: string | null
-  alerts: Alert[]
 }
 
 export interface Vote { by: string, drink: DrinkId, votes: Record<string, boolean> }
 export interface VoteResult { drink: DrinkId, yes: number, no: number, passed: boolean }
 
-export type Phase = 'lobby' | 'round' | 'between' | 'over'
 export interface GameResult { winners: string[], allLost: boolean, ended: boolean }
 
 export interface DrinkingState {
@@ -133,15 +122,8 @@ export interface DrinkingState {
   nextId: number
 }
 
-export type Actor = { role: 'dm' } | { role: 'player', seat: string }
 export type Outcome = { state: DrinkingState, error?: undefined } | { error: string, state?: undefined }
 
-const MAX_SEATS = 20
-const MAX_ALERTS = 20
-const MAX_LOG = 300
-const MAX_FEED = 40
-
-export const inGame = (s: Seat) => s.npc || s.claimed
 export const isOut = (s: Seat) => stageFor(s.ds) >= VOMITED
 export const passedOut = (s: Seat) => stageFor(s.ds) >= PASSED_OUT
 /** Still drinking: in the game and not out. */
@@ -166,16 +148,7 @@ export function startDrinking(input: unknown): DrinkingState | null {
     result: null,
     nextId: 1,
   }
-  const add = (list: unknown, npc: boolean) => {
-    for (const c of Array.isArray(list) ? list : []) {
-      const id = `s${state.nextId++}`
-      const character = cleanCharacter(c, id)
-      const partyId = !npc && typeof c?.id === 'string' ? c.id.slice(0, 40) : null
-      if (character && state.seats.length < MAX_SEATS) state.seats.push(newSeat(id, character, npc, partyId))
-    }
-  }
-  add(raw.characters, false)
-  add(raw.npcs, true)
+  seatEveryone(state, raw, newSeat)
   return state.seats.length ? state : null
 }
 
@@ -191,26 +164,8 @@ function newSeat(id: string, character: Character, npc: boolean, partyId: string
 /** A phone joins as a character from the setup (`seat`) or as someone new. Numbers and look can be corrected. */
 export function joinDrinking(prev: DrinkingState, input: unknown, token: string): Outcome & { seat?: string } {
   const state = structuredClone(prev)
-  const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
-  if (state.phase === 'over') return { error: 'This game is over.' }
-  let seat = state.seats.find(s => s.id === raw.seat)
-  if (raw.seat !== undefined && (!seat || seat.npc || seat.claimed))
-    return { error: 'Someone has already taken that character.' }
-  if (!seat) {
-    if (state.seats.length >= MAX_SEATS) return { error: 'This table is full.' }
-    const id = `s${state.nextId++}`
-    const character = cleanCharacter(raw.character, id)
-    if (!character) return { error: 'Type your character\'s name.' }
-    seat = newSeat(id, character, false)
-    state.seats.push(seat)
-  }
-  else {
-    // Players may fix an out-of-date number or their look, but the DM's name for the character stays
-    const fixed = cleanCharacter({ ...(raw.character as object), name: seat.character.name }, seat.id)
-    if (fixed) seat.character = fixed
-  }
-  seat.claimed = true
-  seat.token = token
+  const { seat, error } = joinTable(state, input, token, newSeat)
+  if (error !== undefined) return { error }
   // Someone joining mid-round sits this round out
   seat.drank = state.phase === 'round'
   addLog(state, `${seat.character.name} joined.`, true)
@@ -548,7 +503,7 @@ function cheat(state: DrinkingState, seat: Seat, a: Record<string, unknown>, dic
 
   // Everyone else at the table checks with their passive score, unless they've passed out
   const watchers = state.seats.filter(s => s !== seat && inGame(s) && !passedOut(s))
-  const caught = watchers.filter(w => total < w.character[def.against])
+  const caught = noticedBy(watchers, total, def.against)
   const works = !def.unseen || !caught.length
   const told = works ? def.effect(seat, input, dice, target) : def.failed!
   const name = seat.character.name
@@ -556,11 +511,7 @@ function cheat(state: DrinkingState, seat: Seat, a: Record<string, unknown>, dic
   if (seat.npc) pushAlert(state, state.dmAlerts, `${name}: ${told} (${SKILL_LABELS[skill]}: ${total})`)
   else pushAlert(state, seat.alerts, `${told} (${SKILL_LABELS[skill]}: ${total})`)
 
-  const what = def.caught(target)
-  for (const w of caught) {
-    if (w.npc) pushAlert(state, state.dmAlerts, `${w.character.name} caught ${name} ${what}.`)
-    else pushAlert(state, w.alerts, `You caught ${name} ${what}.`)
-  }
+  tellCaught(state, caught, `${name} ${def.caught(target)}`)
   addLog(state, `${name} tried “${def.label}”${target ? ` on ${target.character.name}` : ''} (${SKILL_LABELS[skill]} ${total}). ${caught.length ? `Caught by ${listNames(caught)}.` : 'Nobody noticed.'}`)
   if (works && def.id === 'distract') {
     addLog(state, `A commotion! ${target!.character.name} doesn't have to drink this round.`, true)
@@ -598,24 +549,4 @@ function editSeat(state: DrinkingState, a: Record<string, unknown>) {
   // Brought back mid-round: they sit the rest of this round out
   else if (wasOut && !isOut(seat) && state.phase === 'round') seat.drank = true
   addLog(state, `You changed ${name}${before !== seat.ds ? `: Drunk Score ${before} to ${seat.ds}` : ''}.`)
-}
-
-const listNames = (seats: Seat[]) => seats.map(s => s.character.name).join(', ')
-
-function pushAlert(state: DrinkingState, list: Alert[], text: string) {
-  list.push({ id: state.nextId++, text })
-  if (list.length > MAX_ALERTS) list.shift()
-}
-
-/** Adds to the DM's log; `table` also shows it to everyone. */
-function addLog(state: DrinkingState, text: string, table = false) {
-  const entry = { id: state.nextId++, round: state.round, text }
-  state.log.push(entry)
-  if (state.log.length > MAX_LOG) state.log.shift()
-  if (table) addFeed(state, text, entry.id)
-}
-
-function addFeed(state: DrinkingState, text: string, id = state.nextId++) {
-  state.feed.push({ id, round: state.round, text })
-  if (state.feed.length > MAX_FEED) state.feed.shift()
 }

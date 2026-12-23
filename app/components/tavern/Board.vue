@@ -37,7 +37,8 @@
 
 <script setup lang="ts">
 import { lookOf } from '#shared/tavern/avatar'
-import { drinkById, STAGES, type DrinkId, type LogEntry, type Phase } from '#shared/tavern/drinking'
+import { drinkById, STAGES, type DrinkId } from '#shared/tavern/drinking'
+import type { LogEntry, Phase } from '#shared/tavern/table'
 import type { BoardSeat } from '#shared/tavern/views'
 
 // Everyone along the tavern's bar (Tavern Games spec "The bar"): they drink when they roll, and the
