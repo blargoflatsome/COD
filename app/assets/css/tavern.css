@@ -128,6 +128,26 @@ html.tavern .tavern-main.bg-default { background: none; }
 }
 .floor a { padding-block: 0.25rem; }
 
+/* A player's phone mid-game fills the screen exactly, so nothing they need scrolls out of sight.
+   Short screens (a phone on its side) scroll as normal. */
+.tavern-room:has(.tavern-phone) :is(.beam, .floor) { display: none; }
+.tavern-room:has(.tavern-phone) .tavern-main {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.tavern-phone {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  padding-top: 4px;
+}
+@media (min-height: 30.01rem) {
+  .tavern-room:has(.tavern-phone) { height: 100dvh; }
+}
+
 /* A page's title: a wooden sign hanging from the beam on two ropes */
 .tavern-sign {
   position: relative;

@@ -1,6 +1,6 @@
 <template>
-  <div class="mx-auto" :class="view?.kind === 'dm' ? 'max-w-6xl' : 'max-w-3xl'">
-    <h1 class="tavern-sign">{{ view?.title ?? 'Tavern Games' }}</h1>
+  <div class="mx-auto" :class="[view?.kind === 'dm' ? 'max-w-6xl' : 'max-w-3xl', { 'tavern-phone': playing }]">
+    <h1 :class="playing ? 'sr-only' : 'tavern-sign'">{{ view?.title ?? 'Tavern Games' }}</h1>
 
     <p v-if="!valid" class="text-muted">
       That isn't a room code. <NuxtLink to="/tavern">Try again</NuxtLink>.
@@ -14,17 +14,14 @@
       <template v-else>
         <p v-if="status === 'reconnecting'" class="text-muted" role="status">Reconnecting…</p>
         <UAlert v-if="error" class="mb-4" color="error" variant="subtle" :title="error" role="alert" />
-        <TavernPanel v-if="view.kind === 'player' && view.result" kind="parchment" class="mb-6">
+        <TavernPanel v-if="view.kind === 'player' && view.result" kind="parchment" class="mb-3 shrink-0">
           <p class="!my-0 text-xl font-bold text-highlighted">{{ resultText }}</p>
         </TavernPanel>
-        <p v-if="view.kind === 'player'" class="text-muted">The drink: {{ drinkLabel(drinkById(view.drink)) }}</p>
+        <p v-if="view.kind === 'player' && !view.you" class="text-muted">The drink: {{ drinkLabel(drinkById(view.drink)) }}</p>
 
         <TavernDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
         <TavernPlayer v-else-if="view.you" :view="view" @act="act" />
-        <template v-else>
-          <TavernJoin :open="view.open" @join="join" />
-          <TavernBoard v-if="view.board.length" class="mt-6" :board="view.board" :phase="view.phase" :round="view.round" :drink="view.drink" :feed="view.feed" />
-        </template>
+        <TavernJoin v-else :open="view.open" @join="join" />
       </template>
     </ClientOnly>
   </div>
@@ -42,6 +39,9 @@ const code = String(route.params.code ?? '').toUpperCase()
 const valid = /^[A-HJ-NP-Z]{4}$/.test(code)
 const { loggedIn } = useUserSession()
 const { view, status, error, start, act, join } = useTavernRoom(code)
+
+// Once they've joined, a player's phone is one fixed screen (tavern.css)
+const playing = computed(() => view.value?.kind === 'player' && !!view.value.you)
 
 onMounted(async () => {
   if (!valid) return

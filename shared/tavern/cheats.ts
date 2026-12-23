@@ -149,6 +149,9 @@ export const cheatTargets = (c: CheatDef, board: BoardSeat[], cheater: string) =
   .filter(s => s.id !== cheater && !s.out && !(c.duringRound && s.drank))
   .map(s => ({ label: s.name, value: s.id }))
 
+/** A cheat's skills and limit, to fit one line on a phone. */
+export const cheatShort = (c: CheatDef) => `${c.skills.map(s => SKILL_LABELS[s]).join(' or ')}${c.perRound ? ', once a round' : ''}`
+
 /** Skill check against which passive score, for a cheat's small print. */
 export const cheatNote = (c: CheatDef) =>
   `${c.skills.map(s => SKILL_LABELS[s]).join(' or ')} against ${c.against === 'passivePerception' ? 'Passive Perception' : 'Passive Insight'}${c.perRound ? ', once a round' : ''}.`
