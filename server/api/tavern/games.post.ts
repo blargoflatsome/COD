@@ -14,10 +14,12 @@ export default defineEventHandler(async (event) => {
       method: 'POST',
       headers: { 'x-tavern-secret': config.tavernCreateSecret },
       body: {
+        game: setup.game,
         title: setup.title,
         drink: setup.drink,
         characters: party.filter(c => setup.characterIds.includes(c.id)),
-        npcs: setup.npcs,
+        npcs: setup.npcs.map(n => ({ ...n, bankAt: setup.bankAt[n.id] })),
+        stake: setup.stake,
         prompts: setup.prompts,
       },
     })

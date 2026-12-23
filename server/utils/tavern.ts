@@ -2,7 +2,7 @@
 // Only the DM reaches these, through requireAdmin. Live games themselves run on the Cloudflare Worker.
 import type { H3Event } from 'h3'
 import { cleanCharacter, type Character } from '#shared/tavern/character'
-import type { TavernGame, TavernSetup } from '#shared/tavern/setup'
+import { fillSetup, type TavernGame, type TavernSetup } from '#shared/tavern/setup'
 
 const store = () => useStorage('tavern')
 
@@ -35,7 +35,7 @@ export async function getSetups() {
   const list: TavernSetup[] = []
   for (const k of await s.getKeys('setup')) {
     const v = await s.getItem<TavernSetup>(k)
-    if (v) list.push(v)
+    if (v) list.push(fillSetup(v))
   }
   return list.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
@@ -44,7 +44,7 @@ export async function getSetups() {
 export async function requireSetup(id: string | undefined) {
   const setup = id && /^[\w-]{6,40}$/.test(id) ? await store().getItem<TavernSetup>(`setup:${id}`) : null
   if (!setup) throw createError({ statusCode: 404, statusMessage: 'Game setup not found.' })
-  return setup
+  return fillSetup(setup)
 }
 export const saveSetup = (s: TavernSetup) => store().setItem(`setup:${s.id}`, s)
 export const deleteSetup = (id: string) => store().removeItem(`setup:${id}`)

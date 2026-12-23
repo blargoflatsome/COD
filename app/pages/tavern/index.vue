@@ -24,7 +24,7 @@
         </UFormField>
         <TavernButton type="submit" color="secondary" size="xl" block label="Join" />
         <TavernButton color="neutral" variant="outline" size="lg" block icon="i-lucide-monitor" label="Shared screen" aria-describedby="screen-note" @click="go('/screen')" />
-        <p id="screen-note" class="!my-0 text-center text-sm text-muted">For the screen everyone watches: the bar and the join code.</p>
+        <p id="screen-note" class="!my-0 text-center text-sm text-muted">For the screen everyone watches: the game and the join code.</p>
       </form>
     </TavernPanel>
 

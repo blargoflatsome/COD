@@ -13,6 +13,8 @@ const ART = {
   toast: ['...b....b...', '....b..b....', '............', '.bbbb..bbbb.', '.brrb..brrb.', '.brrb..brrb.', '..bb....bb..', '..bb....bb..', '..bb....bb..', '..bb....bb..', '.bbbb..bbbb.', '............'],
   coins: ['............', '.....bbbb...', '....bffbbb..', '....bbbbbb..', '.....dddd...', '.bbbb.bbbb..', 'bffbbbffbbb.', 'bbbbbbbbbbb.', '.dddd.dddd..', '.bbbb.bbbb..', '.dddd.dddd..', '............'],
   vote: ['............', '.ffffffffff.', '.fddddddddf.', '.ffffffffff.', '.fddddffrrf.', '.ffffffrrff.', '.frrffrrfff.', '.ffrrrrffff.', '.fffrrfffff.', '.ffffffffff.', '..f.ff.ff.f.', '............'],
+  dice: ['............', '.ffffffff...', '.fddffddf...', '.fddffddf...', '.ffffffff...', '.fddffddfrrr', '.fddffddfrfr', '.ffffffffrrr', '....rrrrrrrr', '....rfrrrrfr', '....rrrrrrrr', '............'],
+  ship: ['.....w......', '..rrrwfff...', '..rrrwfff...', '..rrrwfff...', '..rrrwfff..w', '..rrrwfff.ww', '.....w.....w', 'w....w....ww', 'wwwwwwwwwwww', '.wbwwbwwbww.', '..wwwwwwww..', '............'],
   cheat: ['..........ff', '.........fff', '........fff.', '.......fff..', '......fff...', '.b...fff....', '..b.fff.....', '...bff......', '...bb.......', '..ww.b......', '.ww...b.....', 'rr..........'],
 }
 const props = defineProps<{ name: keyof typeof ART }>()

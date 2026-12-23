@@ -127,4 +127,71 @@ test.describe('Tavern Games pages', () => {
     await page.request.delete(`/api/tavern/games/${game.code}`)
     await page.request.delete(`/api/tavern/setups/${id}`)
   })
+
+  test('Bronze Horde setup, DM, shared screen and player pages meet WCAG 2.2 AA', async ({ page, browser }) => {
+    await page.goto('/auth/dev')
+    const { id } = await (await page.request.post('/api/tavern/setups', { data: { game: 'bronze' } })).json()
+    await page.request.put(`/api/tavern/setups/${id}`, { data: { game: 'bronze', title: 'Axe raid', stake: 10, characterIds: [], npcs: [{ id: 'npc-axe', name: 'Axe Npc' }], bankAt: { 'npc-axe': 12 } } })
+    await page.goto(`/tavern/dm/${id}`)
+    await expect(page.getByLabel('Banks at')).toHaveValue('12')
+    await expectNoViolations(page)
+    const game = await (await page.request.post('/api/tavern/games', { data: { setupId: id } })).json()
+    await page.goto(`/tavern/${game.code}`)
+
+    const phone = await (await browser.newContext()).newPage()
+    await phone.goto(`/tavern/${game.code}`)
+    await phone.getByRole('button', { name: 'Someone else' }).click()
+    await phone.getByLabel('Name').fill('Axe Ava')
+    await expectNoViolations(phone)
+    await phone.getByRole('button', { name: 'Join', exact: true }).click()
+    await page.getByRole('button', { name: 'Start the raid' }).click()
+    const screen = await (await browser.newContext()).newPage()
+    await screen.goto(`/tavern/${game.code}/screen`)
+    await expect(screen.getByText('Round 1', { exact: true })).toBeVisible()
+
+    // A throw, a cheat window, and an item in the pot that everyone sees. One die can't bust.
+    await phone.getByRole('button', { name: '1d6' }).click()
+    await expect(phone.getByRole('button', { name: /^Bank/ })).toBeVisible()
+    // The NPC throws along with her
+    await expect(screen.getByText('Raiding: 1 throw').first()).toBeVisible()
+    for (const p of [page, phone, screen]) await expectNoViolations(p)
+    for (const p of [page, phone])
+      expect(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+    await phone.getByRole('tab', { name: 'Cheats' }).press('Enter')
+    await phone.getByRole('button', { name: /^Turn a die/ }).click()
+    await expect(phone.getByRole('dialog', { name: 'Turn a die' })).toBeVisible()
+    await expectNoViolations(phone)
+    await phone.getByRole('button', { name: 'Cancel' }).click()
+    await phone.getByRole('tab', { name: 'Pot' }).press('Enter')
+    await phone.getByLabel('Raise the pot').fill('My magic axe')
+    await phone.getByRole('button', { name: 'Add to the pot' }).click()
+    await expect(screen.getByText('My magic axe', { exact: true })).toBeVisible()
+    await expectNoViolations(phone)
+    // At 320 px nothing pushes the page sideways
+    for (const p of [page, phone, screen]) {
+      await p.setViewportSize({ width: 320, height: 640 })
+      expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    }
+
+    await page.getByRole('button', { name: 'Cheat as Axe Npc' }).click()
+    await expect(page.getByRole('dialog', { name: 'Axe Npc cheats' })).toBeVisible()
+    await expectNoViolations(page)
+    await page.getByRole('button', { name: 'Cancel' }).click()
+
+    // Banking lets the NPC finish, then the next round starts by itself
+    await phone.getByRole('tab', { name: 'Raid' }).press('Enter')
+    await phone.getByRole('button', { name: /^Bank/ }).click()
+    await expect(screen.getByText('Round 2', { exact: true })).toBeVisible()
+    await page.getByRole('tab', { name: 'Pot' }).press('Enter')
+    await expectNoViolations(page)
+    await page.getByRole('button', { name: 'Take My magic axe out of the pot' }).click()
+    await expect(screen.getByText('My magic axe', { exact: true })).toHaveCount(0)
+    await page.getByRole('tab', { name: 'Scores' }).press('Enter')
+    await page.getByRole('button', { name: 'Edit Axe Npc' }).click()
+    await expect(page.getByRole('dialog', { name: 'Edit Axe Npc' }).getByLabel('Banks at')).toHaveValue('12')
+    await expectNoViolations(page)
+
+    await page.request.delete(`/api/tavern/games/${game.code}`)
+    await page.request.delete(`/api/tavern/setups/${id}`)
+  })
 })

@@ -22,32 +22,9 @@ import type { SaveResult } from '#shared/tavern/drinking'
 // decoration: hidden from screen readers, and still under reduced motion or Pause.
 const props = defineProps<{ save: SaveResult, sips: number, still: boolean }>()
 
-const TUMBLE_MS = 1000
-const STEP_MS = 80
-const rolling = ref(false)
-const faces = ref<number[]>([])
+const { rolling, faces } = useTumble(() => props.sips, () => props.save.rolls.length, 20, () => props.still)
 // With advantage or disadvantage, the die that counted (the first one if both match)
 const keptIndex = computed(() => props.save.rolls.indexOf(props.save.natural))
-let timer: ReturnType<typeof setInterval> | undefined
-
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
-watch(() => props.sips, (now, before) => {
-  if (before === undefined || now <= before || props.still || reduced() || !props.save.rolls.length) return
-  clearInterval(timer)
-  rolling.value = true
-  const started = Date.now()
-  // Faces flicked past while it tumbles are for show only; the landing face is the real roll
-  timer = setInterval(() => {
-    faces.value = props.save.rolls.map(() => 1 + Math.floor(Math.random() * 20))
-    if (Date.now() - started >= TUMBLE_MS) {
-      clearInterval(timer)
-      rolling.value = false
-    }
-  }, STEP_MS)
-})
-
-onBeforeUnmount(() => clearInterval(timer))
 </script>
 
 <style scoped>

@@ -3,8 +3,7 @@
 // and keeps a WebSocket open to every phone in it.
 import { DurableObject } from 'cloudflare:workers'
 import { cryptoDice } from '../../../shared/tavern/dice'
-import { applyDrinking, joinDrinking, startDrinking, type DrinkingState } from '../../../shared/tavern/drinking'
-import { dmView, playerView, screenView } from '../../../shared/tavern/views'
+import { applyGame, joinGame, startGame, viewFor, type GameState } from '../../../shared/tavern/games'
 
 interface Env {
   ROOMS: DurableObjectNamespace<GameRoom>
@@ -74,7 +73,7 @@ export class GameRoom extends DurableObject<Env> {
   /** Opens this room with the DM's setup. No token back if the code is already in use. */
   async create(setup: unknown): Promise<{ dmToken?: string } | { error: string }> {
     if (await this.ctx.storage.get('state')) return {}
-    const state = startDrinking(setup)
+    const state = startGame(setup)
     if (!state) return { error: 'Add at least one character to the game.' }
     const dmToken = newToken()
     await this.ctx.storage.put({ state, dmToken })
@@ -106,7 +105,7 @@ export class GameRoom extends DurableObject<Env> {
     catch {
       return
     }
-    const state = await this.ctx.storage.get<DrinkingState>('state')
+    const state = await this.ctx.storage.get<GameState>('state')
     if (!state) {
       ws.send(JSON.stringify({ type: 'gone' }))
       return
@@ -134,7 +133,7 @@ export class GameRoom extends DurableObject<Env> {
     if (msg.type === 'join') {
       if (attachment.token) return error('You\'ve already joined.')
       const token = newToken()
-      const r = joinDrinking(state, msg, token)
+      const r = joinGame(state, msg, token)
       if (r.error) return error(r.error)
       ws.serializeAttachment({ token } satisfies Attachment)
       ws.send(JSON.stringify({ type: 'joined', token }))
@@ -145,23 +144,23 @@ export class GameRoom extends DurableObject<Env> {
     const seat = state.seats.find(s => s.token === attachment.token)
     const actor = attachment.token === dmToken ? { role: 'dm' as const } : seat ? { role: 'player' as const, seat: seat.id } : null
     if (!actor) return error('You\'re not in this game.')
-    const r = applyDrinking(state, actor, msg.action, cryptoDice)
+    const r = applyGame(state, actor, msg.action, cryptoDice)
     if (r.error) return error(r.error)
     await this.save(r.state!, dmToken)
   }
 
   // Saves, then sends every phone its own view. A board is a few kilobytes, so the whole
   // view each time is simpler than changes, and a missed message is fixed by the next one.
-  private async save(state: DrinkingState, dmToken: string | undefined) {
+  private async save(state: GameState, dmToken: string | undefined) {
     await this.ctx.storage.put('state', state)
     await this.ctx.storage.setAlarm(Date.now() + IDLE_MS)
     for (const ws of this.ctx.getWebSockets()) this.sendView(ws, state, dmToken)
   }
 
-  private sendView(ws: WebSocket, state: DrinkingState, dmToken: string | undefined) {
+  private sendView(ws: WebSocket, state: GameState, dmToken: string | undefined) {
     const { token, screen } = ws.deserializeAttachment() as Attachment
     const seat = token ? state.seats.find(s => s.token === token) : undefined
-    const view = screen ? screenView(state) : token && token === dmToken ? dmView(state) : playerView(state, seat?.id ?? null)
+    const view = viewFor(state, screen ? 'screen' : token && token === dmToken ? 'dm' : { seat: seat?.id ?? null })
     try {
       ws.send(JSON.stringify({ type: 'state', view }))
     }

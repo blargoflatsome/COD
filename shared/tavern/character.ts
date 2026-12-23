@@ -11,6 +11,8 @@ export interface Character {
   performance: number
   passivePerception: number
   passiveInsight: number
+  /** Proficiency Bonus, for changing a die in Bronze Horde. */
+  prof: number
   /** Always rolls the drink save with advantage. */
   poisonAdvantage: boolean
   /** Never rolls the drink save: always keeps it down. */
@@ -38,7 +40,12 @@ export const CHARACTER_FIELDS: { key: CharacterNumber, label: string, min: numbe
   { key: 'performance', label: 'Performance', min: -5, max: 20, start: 0 },
   { key: 'passivePerception', label: 'Passive Perception', min: 1, max: 40, start: 10 },
   { key: 'passiveInsight', label: 'Passive Insight', min: 1, max: 40, start: 10 },
+  { key: 'prof', label: 'Proficiency Bonus', min: 0, max: 9, start: 2 },
 ]
+
+/** The numbers a game uses, so its forms don't ask for the rest. */
+export const DRINKING_NUMBERS: CharacterNumber[] = ['con', 'sleight', 'deception', 'performance', 'passivePerception', 'passiveInsight']
+export const BRONZE_NUMBERS: CharacterNumber[] = ['sleight', 'passivePerception', 'prof']
 
 export const SKILL_LABELS: Record<Skill, string> = {
   sleight: 'Sleight of Hand',
@@ -53,7 +60,8 @@ export function blankCharacter(id: string, name = ''): Character {
   return c
 }
 
-const clampInt = (v: unknown, min: number, max: number, fallback: number) => {
+/** A whole number from `min` to `max`, or `fallback` if it isn't a number. */
+export const clampInt = (v: unknown, min: number, max: number, fallback: number) => {
   const n = Math.round(Number(v))
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback
 }

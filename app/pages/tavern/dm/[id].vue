@@ -1,6 +1,6 @@
 <template>
   <div class="mx-auto max-w-3xl">
-    <h1 class="tavern-sign">Set up a drinking contest</h1>
+    <h1 class="tavern-sign">{{ heading }}</h1>
     <p><NuxtLink to="/tavern/dm">Back to DM tools</NuxtLink></p>
 
     <ClientOnly>
@@ -11,7 +11,10 @@
             <UFormField label="Name">
               <UInput v-model="setup.title" :maxlength="TITLE_MAX" class="w-full" />
             </UFormField>
-            <UFormField label="The drink" help="Sets the Con save DC and the points a failed save adds.">
+            <UFormField v-if="setup.game === 'bronze'" label="Stake" :error="stakeError" help="Gold each person puts in the pot. 0 for none. Players can add more during the game.">
+              <UInput id="stake" v-model.number="setup.stake" type="number" inputmode="numeric" min="0" :max="STAKE_MAX" class="w-full" />
+            </UFormField>
+            <UFormField v-else label="The drink" help="Sets the Con save DC and the points a failed save adds.">
               <USelect v-model="setup.drink" :items="drinks" class="w-full" />
             </UFormField>
           </div>
@@ -38,7 +41,7 @@
           <template #header>
             <h2 class="!my-0 text-lg">NPCs</h2>
           </template>
-          <p class="!mt-0 text-sm text-muted">They drink and roll on their own. When one catches a cheat, only you are told.</p>
+          <p class="!mt-0 text-sm text-muted">{{ setup.game === 'bronze' ? 'They throw on their own as the players do, and you can cheat for them.' : 'They drink and roll on their own.' }} When one catches a cheat, only you are told.</p>
           <div class="space-y-4">
             <TavernCharacterForm
               v-for="(n, i) in setup.npcs"
@@ -47,14 +50,18 @@
               :legend="n.name || 'New NPC'"
               :name-error="badName === n.id ? 'Give this NPC a name.' : undefined"
               :id-base="`npc-${n.id}`"
+              :numbers="numbers"
             >
+              <UFormField v-if="setup.game === 'bronze'" label="Banks at" :help="`Stops at this many villages or more (${BANK_AT.min} to ${BANK_AT.max}).`">
+                <UInput v-model.number="setup.bankAt[n.id]" type="number" inputmode="numeric" :min="BANK_AT.min" :max="BANK_AT.max" class="w-full" />
+              </UFormField>
               <TavernButton color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2" :label="`Remove ${n.name || 'this NPC'}`" @click="setup.npcs.splice(i, 1)" />
             </TavernCharacterForm>
-            <TavernButton color="neutral" variant="outline" icon="i-lucide-plus" label="Add an NPC" @click="setup.npcs.push(blankCharacter(crypto.randomUUID()))" />
+            <TavernButton color="neutral" variant="outline" icon="i-lucide-plus" label="Add an NPC" @click="addNpc" />
           </div>
         </TavernPanel>
 
-        <TavernPanel>
+        <TavernPanel v-if="setup.game === 'drinking'">
           <template #header>
             <h2 class="!my-0 text-lg">RP prompts</h2>
           </template>
@@ -74,7 +81,7 @@
         <UAlert v-if="formError" color="error" variant="subtle" :title="formError" role="alert" />
         <div class="flex flex-wrap gap-2">
           <TavernButton type="submit" color="secondary" size="lg" label="Save" :loading="busy" />
-          <TavernButton color="secondary" variant="outline" size="lg" icon="i-lucide-beer" label="Save and start the game" :loading="busy" @click="save(true)" />
+          <TavernButton color="secondary" variant="outline" size="lg" icon="i-lucide-play" label="Save and start the game" :loading="busy" @click="save(true)" />
           <TavernButton color="error" variant="ghost" size="lg" label="Delete setup" @click="remove" />
         </div>
       </form>
@@ -83,26 +90,31 @@
 </template>
 
 <script setup lang="ts">
-import { blankCharacter, type Character } from '#shared/tavern/character'
+import { BANK_AT, STAKE_MAX } from '#shared/tavern/bronze'
+import { blankCharacter, BRONZE_NUMBERS, DRINKING_NUMBERS, type Character } from '#shared/tavern/character'
 import { DRINKS } from '#shared/tavern/drinking'
+import { gameById } from '#shared/tavern/games'
 import { PROMPT_MAX, STANDARD_PROMPTS } from '#shared/tavern/prompts'
 import { TITLE_MAX, type TavernGame, type TavernSetup } from '#shared/tavern/setup'
 
-// Edit one game setup ahead of game night: the drink, who plays, NPCs and RP prompts
+// Edit one game setup ahead of game night: the drink or the stake, who plays, NPCs and RP prompts
 definePageMeta({ navigation: false, layout: 'tavern' })
-useSeoMeta({ title: 'Set up a drinking contest', robots: 'noindex, nofollow' })
+const setup = ref<TavernSetup | null>(null)
+const heading = computed(() => setup.value ? `Set up: ${gameById(setup.value.game).name}` : 'Set up a game')
+useSeoMeta({ title: () => heading.value, robots: 'noindex, nofollow' })
 
 const route = useRoute()
 const { say } = useScheduleActions()
 const crypto = globalThis.crypto
 const api = `/api/tavern/setups/${route.params.id}`
 
-const setup = ref<TavernSetup | null>(null)
 const party = ref<Character[]>([])
 const loadError = ref('')
 const formError = ref('')
 const badName = ref('')
+const stakeError = ref('')
 const busy = ref(false)
+const numbers = computed(() => setup.value?.game === 'bronze' ? BRONZE_NUMBERS : DRINKING_NUMBERS)
 const drinks = DRINKS.map(d => ({ label: drinkLabel(d), value: d.id }))
 
 onMounted(async () => {
@@ -111,6 +123,12 @@ onMounted(async () => {
   }
   catch (e) { loadError.value = errorText(e) }
 })
+
+function addNpc() {
+  const npc = blankCharacter(crypto.randomUUID())
+  setup.value!.bankAt[npc.id] = BANK_AT.start
+  setup.value!.npcs.push(npc)
+}
 
 function togglePlayer(id: string) {
   const ids = setup.value!.characterIds
@@ -130,8 +148,14 @@ async function save(andStart = false) {
     document.getElementById(`npc-${nameless.id}-name`)?.focus()
     return
   }
+  const stakeOk = s.game !== 'bronze' || (Number.isInteger(s.stake) && s.stake >= 0 && s.stake <= STAKE_MAX)
+  stakeError.value = stakeOk ? '' : `A whole number from 0 to ${STAKE_MAX.toLocaleString('en')}.`
+  if (!stakeOk) {
+    document.getElementById('stake')?.focus()
+    return
+  }
   if (andStart && s.characterIds.length + s.npcs.length < 2) {
-    formError.value = 'A contest needs at least two drinkers.'
+    formError.value = 'A game needs at least two people.'
     return
   }
   busy.value = true

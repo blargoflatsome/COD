@@ -5,7 +5,7 @@
       <UInput :id="`${idBase}-name`" v-model="model.name" :maxlength="NAME_MAX" class="w-full" />
     </UFormField>
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      <UFormField v-for="f in CHARACTER_FIELDS" :key="f.key" :label="f.label">
+      <UFormField v-for="f in fields" :key="f.key" :label="f.label">
         <UInput
           v-model.number="model[f.key]"
           type="number"
@@ -16,7 +16,7 @@
         />
       </UFormField>
     </div>
-    <div class="flex flex-col gap-2">
+    <div v-if="numbers.includes('con')" class="flex flex-col gap-2">
       <UCheckbox v-for="f in CHARACTER_FLAGS" :key="f.key" v-model="model[f.key]" :label="f.label" />
     </div>
     <TavernAvatarPicker v-model="model.avatar" :id-base="idBase" />
@@ -26,10 +26,11 @@
 
 <script setup lang="ts">
 import { defaultAvatar } from '#shared/tavern/avatar'
-import { CHARACTER_FIELDS, CHARACTER_FLAGS, NAME_MAX, type Character } from '#shared/tavern/character'
+import { CHARACTER_FIELDS, CHARACTER_FLAGS, NAME_MAX, type Character, type CharacterNumber } from '#shared/tavern/character'
 
 // One character's numbers and look: used for the DM's party, NPCs, and a player fixing their own on joining
-withDefaults(defineProps<{ legend: string, nameEditable?: boolean, nameError?: string, idBase?: string }>(), { nameEditable: true, nameError: undefined, idBase: 'character' })
+const props = withDefaults(defineProps<{ legend: string, /** The numbers this game uses; all of them for the saved party. */ numbers?: CharacterNumber[], nameEditable?: boolean, nameError?: string, idBase?: string }>(), { nameEditable: true, nameError: undefined, idBase: 'character', numbers: () => CHARACTER_FIELDS.map(f => f.key) })
+const fields = computed(() => CHARACTER_FIELDS.filter(f => props.numbers.includes(f.key)))
 const model = defineModel<Character>({ required: true })
 // Characters saved before looks existed start with one picked from their name
 if (!model.value.avatar) model.value.avatar = defaultAvatar(model.value.name)

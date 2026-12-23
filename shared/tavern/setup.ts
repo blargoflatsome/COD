@@ -1,12 +1,21 @@
-// A drinking contest the DM sets up ahead of game night (Tavern Games spec "Characters", "RP prompts").
+// A game the DM sets up ahead of game night (Tavern Games spec "Characters", "RP prompts").
+import { cleanBankAt, cleanStake } from './bronze'
 import { cleanCharacter, type Character } from './character'
 import { drinkById, type DrinkId } from './drinking'
+import { gameById, type GameId } from './games'
 import { cleanPrompts, STANDARD_PROMPTS } from './prompts'
+import { asRecord } from './table'
 
 export interface TavernSetup {
   id: string
+  game: GameId
   title: string
+  /** Drinking contest: what's poured. */
   drink: DrinkId
+  /** Bronze Horde: gold everyone puts in the pot. */
+  stake: number
+  /** Bronze Horde: the total each NPC banks at, by NPC id. */
+  bankAt: Record<string, number>
   /** Party members (from the saved party) playing in this game. */
   characterIds: string[]
   npcs: Character[]
@@ -21,14 +30,17 @@ export const TITLE_MAX = 80
 export const MAX_PARTY = 30
 export const MAX_NPCS = 15
 
-/** A new setup: everyone in the party, Ale, and the standard prompts. */
-export function newSetup(id: string, party: Character[]): TavernSetup {
-  return { id, title: 'Drinking contest', drink: 'ale', characterIds: party.map(c => c.id), npcs: [], prompts: [...STANDARD_PROMPTS], updatedAt: new Date().toISOString() }
+/** A new setup: everyone in the party, Ale or no stake, and the standard prompts. */
+export function newSetup(id: string, party: Character[], game: unknown): TavernSetup {
+  const { id: gameId, name } = gameById(game)
+  return { id, game: gameId, title: name, drink: 'ale', stake: 0, bankAt: {}, characterIds: party.map(c => c.id), npcs: [], prompts: [...STANDARD_PROMPTS], updatedAt: new Date().toISOString() }
 }
 
 /** Cleans a setup sent from the DM's screen. Character ids must be in the saved party. */
 export function cleanSetup(input: unknown, id: string, party: Character[], newId: () => string): TavernSetup {
-  const raw = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  const raw = asRecord(input)
+  const game = gameById(raw.game)
+  const bankAt = asRecord(raw.bankAt)
   const ids = new Set(Array.isArray(raw.characterIds) ? raw.characterIds : [])
   const npcs = (Array.isArray(raw.npcs) ? raw.npcs : [])
     .map(n => cleanCharacter(n, typeof n?.id === 'string' && /^[\w-]{4,40}$/.test(n.id) ? n.id : newId()))
@@ -36,11 +48,23 @@ export function cleanSetup(input: unknown, id: string, party: Character[], newId
     .slice(0, MAX_NPCS)
   return {
     id,
-    title: String(raw.title ?? '').trim().slice(0, TITLE_MAX) || 'Drinking contest',
+    title: String(raw.title ?? '').trim().slice(0, TITLE_MAX) || game.name,
+    game: game.id,
     drink: drinkById(raw.drink).id,
+    stake: cleanStake(raw.stake),
+    bankAt: Object.fromEntries(npcs.map(n => [n.id, cleanBankAt(bankAt[n.id])])),
     characterIds: party.filter(c => ids.has(c.id)).map(c => c.id),
     npcs,
     prompts: cleanPrompts(raw.prompts),
     updatedAt: new Date().toISOString(),
   }
 }
+
+/** A setup as it was saved, with anything added since filled in. */
+export const fillSetup = (saved: TavernSetup): TavernSetup => ({
+  ...saved,
+  game: gameById(saved.game).id,
+  stake: saved.stake ?? 0,
+  bankAt: saved.bankAt ?? {},
+  npcs: saved.npcs.map(n => cleanCharacter(n, n.id) ?? n),
+})

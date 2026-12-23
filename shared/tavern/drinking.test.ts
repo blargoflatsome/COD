@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyDrinking, joinDrinking, startDrinking, stageFor, type Actor, type DrinkingState } from './drinking'
+import { applyDrinking, joinDrinking, startDrinking, stageFor, type DrinkingState } from './drinking'
+import type { Actor } from './table'
 import { playerView, screenView } from './views'
 import type { Dice } from './dice'
 
@@ -199,7 +200,7 @@ describe('what phones see', () => {
 
     const view = screenView(s)
     // The exact list of what it holds, so nothing new reaches it by accident
-    expect(Object.keys(view).sort()).toEqual(['board', 'drink', 'feed', 'kind', 'lastVote', 'phase', 'result', 'round', 'title', 'vote'])
+    expect(Object.keys(view).sort()).toEqual(['board', 'drink', 'feed', 'game', 'kind', 'lastVote', 'phase', 'result', 'round', 'title', 'vote'])
     expect(Object.keys(view.board[0]!).sort()).toEqual(['avatar', 'distracted', 'drank', 'id', 'look', 'name', 'npc', 'offers', 'order', 'out', 'passedOut', 'results', 'sips', 'skipped'])
     expect(view.board[0]!.look).toBe(0)
     expect(view.vote).toEqual({ by: 's1', drink: 'ale', voted: ['s1'], voters: ['s1', 's2', 's3'] })

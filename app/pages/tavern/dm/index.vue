@@ -44,7 +44,7 @@
             <li v-for="s in setups" :key="s.id" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-3">
               <span>
                 <strong class="block text-highlighted">{{ s.title }}</strong>
-                <span class="text-sm text-muted">{{ drinkById(s.drink).name }} · {{ s.characterIds.length }} player{{ s.characterIds.length === 1 ? '' : 's' }}<template v-if="s.npcs.length">, {{ s.npcs.length }} NPC{{ s.npcs.length === 1 ? '' : 's' }}</template></span>
+                <span class="text-sm text-muted">{{ s.game === 'bronze' ? `Bronze Horde, stake ${s.stake} gold` : `Drinking contest, ${drinkById(s.drink).name}` }} · {{ s.characterIds.length }} player{{ s.characterIds.length === 1 ? '' : 's' }}<template v-if="s.npcs.length">, {{ s.npcs.length }} NPC{{ s.npcs.length === 1 ? '' : 's' }}</template></span>
               </span>
               <span class="flex gap-2">
                 <TavernButton :to="`/tavern/dm/${s.id}`" color="neutral" variant="outline" label="Edit" :aria-label="`Edit ${s.title}`" />
@@ -52,7 +52,9 @@
               </span>
             </li>
           </ul>
-          <TavernButton color="neutral" variant="outline" icon="i-lucide-plus" label="New drinking contest" @click="newGame" />
+          <div class="flex flex-wrap gap-2">
+            <TavernButton v-for="g in GAMES" :key="g.id" color="neutral" variant="outline" icon="i-lucide-plus" :label="`New ${g.name}`" @click="newGame(g.id)" />
+          </div>
         </TavernPanel>
 
         <TavernPanel class="my-6">
@@ -85,6 +87,7 @@
 <script setup lang="ts">
 import { blankCharacter, type Character } from '#shared/tavern/character'
 import { drinkById } from '#shared/tavern/drinking'
+import { GAMES, type GameId } from '#shared/tavern/games'
 import type { TavernGame, TavernSetup } from '#shared/tavern/setup'
 
 // The DM's home for Tavern Games: running games, saved setups and the party
@@ -152,9 +155,9 @@ async function clearGames(g?: TavernGame) {
   catch (e) { say(errorText(e), 'error') }
 }
 
-async function newGame() {
+async function newGame(game: GameId) {
   try {
-    const s = await $fetch<TavernSetup>('/api/tavern/setups', { method: 'POST' })
+    const s = await $fetch<TavernSetup>('/api/tavern/setups', { method: 'POST', body: { game } })
     await navigateTo(`/tavern/dm/${s.id}`)
   }
   catch (e) { say(errorText(e), 'error') }

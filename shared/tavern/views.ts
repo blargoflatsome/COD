@@ -2,7 +2,8 @@
 // the DM sees everything; the shared screen gets only what the whole table can see.
 import type { Avatar } from './avatar'
 import type { Character } from './character'
-import { inGame, isOut, passedOut, stageFor, voters, type Alert, type ChugResult, type DrinkId, type DrinkingState, type GameResult, type LogEntry, type Mug, type Order, type Phase, type SaveResult, type Seat, type VoteResult } from './drinking'
+import { isOut, passedOut, stageFor, voters, type ChugResult, type DrinkId, type DrinkingState, type GameResult, type Mug, type Order, type SaveResult, type Seat, type VoteResult } from './drinking'
+import { inGame, type Alert, type LogEntry, type Phase } from './table'
 
 export interface BoardSeat {
   id: string
@@ -58,6 +59,7 @@ export interface YouView {
 }
 
 interface BaseView {
+  game: 'drinking'
   title: string
   drink: DrinkId
   phase: Phase
@@ -106,7 +108,7 @@ export interface ScreenView extends BaseView {
   kind: 'screen'
 }
 
-export type TavernView = PlayerView | DmView | ScreenView
+export type DrinkingView = PlayerView | DmView | ScreenView
 
 function boardSeat(s: Seat): BoardSeat {
   const out = isOut(s)
@@ -132,6 +134,7 @@ function boardSeat(s: Seat): BoardSeat {
 function base(state: DrinkingState): BaseView {
   const v = state.vote
   return {
+    game: 'drinking',
     title: state.title,
     drink: state.drink,
     phase: state.phase,

@@ -17,7 +17,7 @@
 </template>
 
 <script setup lang="ts">
-import type { TavernView } from '#shared/tavern/views'
+import type { TavernView } from '#shared/tavern/games'
 
 // The connection to a live room, in words, around whatever that screen shows
 defineProps<{ code: string, view: TavernView | null, status: RoomStatus, error: string }>()

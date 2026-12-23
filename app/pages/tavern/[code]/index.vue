@@ -7,18 +7,26 @@
         <TavernPanel v-if="view.kind === 'player' && view.result" kind="parchment" class="mb-3 shrink-0">
           <p class="!my-0 text-xl font-bold text-highlighted">{{ resultText }}</p>
         </TavernPanel>
-        <p v-if="view.kind === 'player' && !view.you" class="text-muted">The drink: {{ drinkLabel(drinkById(view.drink)) }}</p>
+        <p v-if="view.game === 'drinking' && view.kind === 'player' && !view.you" class="text-muted">The drink: {{ drinkLabel(drinkById(view.drink)) }}</p>
 
-        <TavernDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
-        <TavernPlayer v-else-if="view.kind === 'player' && view.you" :view="view" @act="act" />
-        <TavernJoin v-else-if="view.kind === 'player'" :open="view.open" @join="join" />
+        <TavernJoin v-if="view.kind === 'player' && !view.you" :open="view.open" :numbers="view.game === 'bronze' ? BRONZE_NUMBERS : DRINKING_NUMBERS" @join="join" />
+        <template v-else-if="view.game === 'bronze'">
+          <TavernBronzeDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
+          <TavernBronzePlayer v-else-if="view.kind === 'player'" :view="view" @act="act" />
+        </template>
+        <template v-else>
+          <TavernDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
+          <TavernPlayer v-else-if="view.kind === 'player'" :view="view" @act="act" />
+        </template>
       </template>
     </TavernRoom>
   </div>
 </template>
 
 <script setup lang="ts">
+import { BRONZE_NUMBERS, DRINKING_NUMBERS } from '#shared/tavern/character'
 import { drinkById } from '#shared/tavern/drinking'
+import { bronzeWinText } from '~/utils/tavern/bronze'
 
 // One live game: the DM's phone, a player's phone, or the join screen
 definePageMeta({ navigation: false, layout: 'tavern' })
@@ -52,7 +60,8 @@ const resultText = computed(() => {
   const r = v?.result
   if (!v || !r) return ''
   if (r.ended) return 'The DM ended the game.'
-  if (r.allLost) return 'Everyone left went down together. They all lose!'
+  if (v.game === 'bronze') return bronzeWinText(v)
+  if ('allLost' in r && r.allLost) return 'Everyone left went down together. They all lose!'
   const names = r.winners.map(id => v.board.find(b => b.id === id)?.name).join(', ')
   return v.kind === 'player' && v.you && r.winners.includes(v.you.seat) ? 'You win! Last one standing.' : `${names} wins!`
 })
