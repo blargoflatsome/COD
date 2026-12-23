@@ -194,4 +194,73 @@ test.describe('Tavern Games pages', () => {
     await page.request.delete(`/api/tavern/games/${game.code}`)
     await page.request.delete(`/api/tavern/setups/${id}`)
   })
+
+  test('Threes Away setup, DM, shared screen and player pages meet WCAG 2.2 AA', async ({ page, browser }) => {
+    await page.goto('/auth/dev')
+    const { id } = await (await page.request.post('/api/tavern/setups', { data: { game: 'threes' } })).json()
+    await page.request.put(`/api/tavern/setups/${id}`, { data: { game: 'threes', title: 'Axe dice', characterIds: [], npcs: [{ name: 'Axe Npc' }] } })
+    await page.goto(`/tavern/dm/${id}`)
+    await expect(page.getByText('Axe Npc', { exact: true })).toBeVisible()
+    await expectNoViolations(page)
+    const game = await (await page.request.post('/api/tavern/games', { data: { setupId: id } })).json()
+    await page.goto(`/tavern/${game.code}`)
+
+    const phone = await (await browser.newContext()).newPage()
+    await phone.goto(`/tavern/${game.code}`)
+    await phone.getByRole('button', { name: 'Someone else' }).click()
+    await phone.getByLabel('Name').fill('Axe Ava')
+    await phone.getByRole('button', { name: 'Join', exact: true }).click()
+    const screen = await (await browser.newContext()).newPage()
+    await screen.goto(`/tavern/${game.code}/screen`)
+
+    // The DM types the stake. A bad one says so and takes the focus back
+    await expect(page.getByText('1 player joined')).toBeVisible()
+    await page.getByLabel('Stake').fill('-1')
+    await page.getByRole('button', { name: 'Start the first round' }).click()
+    await expect(page.getByLabel('Stake')).toBeFocused()
+    await expectNoViolations(page)
+    await page.getByLabel('Stake').fill('10')
+    await page.getByRole('button', { name: 'Start the first round' }).click()
+    await expect(screen.getByText('Round 1', { exact: true })).toBeVisible()
+    await expect(screen.getByText('20 gold', { exact: true })).toBeVisible()
+
+    // A throw, picking a die, and the cheat window. The NPC throws along
+    await phone.getByRole('button', { name: 'Throw 5 dice' }).click()
+    await phone.getByRole('button', { name: 'Keep', exact: true }).click()
+    await expect(phone.getByRole('alert').getByText('Pick at least one die to keep.')).toBeVisible()
+    await phone.getByRole('checkbox').first().check()
+    for (const p of [page, phone, screen]) await expectNoViolations(p)
+    for (const p of [page, phone])
+      expect(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+    await phone.getByRole('tab', { name: 'Cheats' }).press('Enter')
+    await phone.getByRole('button', { name: /^Turn a die/ }).click()
+    await expect(phone.getByRole('dialog', { name: 'Turn a die' })).toBeVisible()
+    await expectNoViolations(phone)
+    await phone.getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('button', { name: 'Cheat as Axe Npc' }).click()
+    await expect(page.getByRole('dialog', { name: 'Axe Npc cheats' })).toBeVisible()
+    await expectNoViolations(page)
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    // At 320 px nothing pushes the page sideways, even with a long item in the pot
+    await phone.getByRole('tab', { name: 'Pot' }).press('Enter')
+    await phone.getByLabel('Raise the pot').fill('https://example.com/a-very-long-link-without-any-spaces-at-a')
+    await phone.getByRole('button', { name: 'Add to the pot' }).click()
+    await expect(screen.getByRole('list', { name: 'Added to the pot' })).toBeVisible()
+    await phone.getByRole('tab', { name: 'Dice' }).press('Enter')
+    for (const p of [page, phone, screen]) {
+      await p.setViewportSize({ width: 320, height: 640 })
+      expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    }
+
+    // Keeping all five lets the NPC finish: someone wins, or it's a tie that goes to a vote
+    for (const box of await phone.getByRole('checkbox').all()) await box.check()
+    await phone.getByRole('button', { name: /^Keep and finish/ }).click()
+    const next = page.getByRole('button', { name: 'Start the next round' })
+    const closeVote = page.getByRole('button', { name: 'Close the vote now' })
+    await expect(next.or(closeVote)).toBeVisible()
+    for (const p of [page, phone, screen]) await expectNoViolations(p)
+
+    await page.request.delete(`/api/tavern/games/${game.code}`)
+    await page.request.delete(`/api/tavern/setups/${id}`)
+  })
 })

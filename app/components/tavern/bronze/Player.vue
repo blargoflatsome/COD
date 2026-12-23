@@ -31,13 +31,13 @@
           <h2 class="!my-0 text-lg">Which dice do you keep?</h2>
           <div class="grid gap-4 sm:grid-cols-2">
             <div v-for="(c, i) in raid.choice" :key="i" class="space-y-2">
-              <TavernBronzeDice :dice="c" :still="still" />
+              <TavernSixDice :dice="c" :still="still" />
               <TavernButton color="secondary" size="lg" block :label="`Keep ${c.join(', ')} (${raid.total + sum(c)}${raid.total + sum(c) > limit ? ', too many' : ''})`" @click="act({ type: 'pick', index: i })" />
             </div>
           </div>
         </template>
         <template v-else>
-          <TavernBronzeDice v-if="you.dice.length" :dice="you.dice" :rolls="you.rolls" :still="still" />
+          <TavernSixDice v-if="you.dice.length" :dice="you.dice" :rolls="you.rolls" :still="still" />
           <p v-if="you.dice.length" class="!my-0 text-sm" role="status">Your last throw: {{ you.dice.join(', ') }}.</p>
 
           <template v-if="raiding && raid.bust">
@@ -76,13 +76,8 @@
 
     <template #pot>
       <div class="space-y-4">
-        <TavernBronzePot :view="view" />
-        <form v-if="view.phase !== 'over'" class="space-y-3" novalidate @submit.prevent="raise">
-          <UFormField label="Raise the pot" :error="potError" help="A number adds gold. Anything else goes in as an item, like My magic axe.">
-            <UInput :id="potId" v-model="potInput" :maxlength="POT_TEXT_MAX" autocomplete="off" class="w-full" />
-          </UFormField>
-          <TavernButton type="submit" color="secondary" label="Add to the pot" />
-        </form>
+        <TavernPot :view="view" :note="stakeNote(view)" />
+        <TavernPotForm v-if="view.phase !== 'over'" @act="act" />
       </div>
     </template>
 
@@ -96,9 +91,10 @@
 </template>
 
 <script setup lang="ts">
-import { BRONZE_CHEATS, MAX_DICE, POT_TEXT_MAX, raidLimit, STAKE_MAX, TARGET, VILLAGES, type BronzeCheat } from '#shared/tavern/bronze'
+import { BRONZE_CHEATS, MAX_DICE, raidLimit, TARGET, VILLAGES, type BronzeCheat } from '#shared/tavern/bronze'
+import { sum } from '#shared/tavern/dice'
 import type { BronzePlayerView, BronzeYou } from '#shared/tavern/bronzeViews'
-import { raidText } from '~/utils/tavern/bronze'
+import { raidText, stakeNote } from '~/utils/tavern/bronze'
 
 // A player's phone during Bronze Horde: their score stays at the top, and the tabs hold their
 // outing, their cheats and the pot. The race itself is on the shared screen.
@@ -111,7 +107,6 @@ const you = computed(() => props.view.you as BronzeYou)
 const raid = computed(() => you.value.raid)
 const limit = computed(() => raidLimit(you.value.score))
 const raiding = computed(() => props.view.phase === 'round' && !raid.value.done)
-const sum = (dice: number[]) => dice.reduce((a, b) => a + b, 0)
 const notices = computed(() => you.value.alerts.map(a => ({ key: `alert-${a.id}`, ...a })))
 
 const turnText = computed(() => {
@@ -143,25 +138,6 @@ function tryCheat() {
   dialogOpen.value = false
   // Where the dice show
   tab.value = 'raid'
-}
-
-const potId = useId()
-const potInput = ref('')
-const potError = ref('')
-function raise() {
-  const text = potInput.value.trim()
-  // "1,500" is gold too
-  const number = Number(text.replaceAll(',', ''))
-  const isGold = text !== '' && !Number.isNaN(number)
-  potError.value = !text
-    ? 'Type some gold or an item.'
-    : isGold && !(Number.isInteger(number) && number > 0 && number <= STAKE_MAX) ? `Gold is a whole number from 1 to ${STAKE_MAX.toLocaleString('en')}.` : ''
-  if (potError.value) {
-    document.getElementById(potId)?.focus()
-    return
-  }
-  act(isGold ? { type: 'pot', gold: number } : { type: 'pot', text })
-  potInput.value = ''
 }
 </script>
 

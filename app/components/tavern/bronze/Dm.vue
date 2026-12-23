@@ -59,7 +59,7 @@
 
     <template #pot>
       <h2 class="sr-only">The pot</h2>
-      <TavernBronzePot :view="view" removable @remove="entry => act({ type: 'remove-pot', entry })" />
+      <TavernPot :view="view" :note="stakeNote(view)" removable @remove="entry => act({ type: 'remove-pot', entry })" />
     </template>
 
     <template #log>
@@ -89,8 +89,8 @@
 <script setup lang="ts">
 import { BANK_AT, BRONZE_CHEATS, raidLimit, TARGET } from '#shared/tavern/bronze'
 import type { BronzeDmSeat, BronzeDmView } from '#shared/tavern/bronzeViews'
-import { BRONZE_NUMBERS, CHARACTER_FIELDS } from '#shared/tavern/character'
-import { bronzeWinText, raidText } from '~/utils/tavern/bronze'
+import { DICE_NUMBERS, CHARACTER_FIELDS } from '#shared/tavern/character'
+import { bronzeWinText, raidText, stakeNote } from '~/utils/tavern/bronze'
 
 // The DM's phone during Bronze Horde: who's still raiding, secret alerts, every outing's real total,
 // the pot and the full log.
@@ -149,11 +149,11 @@ const editing = ref<BronzeDmSeat | null>(null)
 const editFields = computed(() => [
   { key: 'score', label: 'Score', min: 0, max: TARGET - 1 },
   ...(editing.value?.npc ? [{ key: 'bankAt', label: 'Banks at', min: BANK_AT.min, max: BANK_AT.max }] : []),
-  ...CHARACTER_FIELDS.filter(f => BRONZE_NUMBERS.includes(f.key)),
+  ...CHARACTER_FIELDS.filter(f => DICE_NUMBERS.includes(f.key)),
 ])
 const editStart = computed<Record<string, number>>(() => {
   const s = editing.value
-  return s ? { score: s.score, bankAt: s.bankAt, ...Object.fromEntries(BRONZE_NUMBERS.map(k => [k, s.character[k]])) } : {}
+  return s ? { score: s.score, bankAt: s.bankAt, ...Object.fromEntries(DICE_NUMBERS.map(k => [k, s.character[k]])) } : {}
 })
 function openEdit(s: BronzeDmSeat) {
   editing.value = s

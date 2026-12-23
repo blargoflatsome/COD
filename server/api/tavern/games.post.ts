@@ -8,9 +8,11 @@ export default defineEventHandler(async (event) => {
   const party = await getParty()
   const config = useRuntimeConfig(event)
   if (!config.tavernCreateSecret) throw createError({ statusCode: 500, statusMessage: 'NUXT_TAVERN_CREATE_SECRET isn\'t set.' })
+  // Typed as a plain address, or TypeScript checks it against every route on this site and gives up
+  const rooms: string = `${config.public.tavernUrl}/rooms`
   let room: { code: string, dmToken: string }
   try {
-    room = await $fetch(`${config.public.tavernUrl}/rooms`, {
+    room = await $fetch<{ code: string, dmToken: string }>(rooms, {
       method: 'POST',
       headers: { 'x-tavern-secret': config.tavernCreateSecret },
       body: {

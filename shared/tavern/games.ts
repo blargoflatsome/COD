@@ -2,38 +2,60 @@
 // To add a game: its rules and views in their own files, then a line in each function here.
 import { applyBronze, joinBronze, startBronze, type BronzeState } from './bronze'
 import { bronzeDmView, bronzePlayerView, bronzeScreenView, type BronzeView } from './bronzeViews'
+import { DICE_NUMBERS, DRINKING_NUMBERS } from './character'
 import type { Dice } from './dice'
 import { applyDrinking, joinDrinking, startDrinking, type DrinkingState } from './drinking'
 import { asRecord, type Actor } from './table'
+import { applyThrees, joinThrees, startThrees, type ThreesState } from './threes'
+import { threesDmView, threesPlayerView, threesScreenView, type ThreesView } from './threesViews'
 import { dmView, playerView, screenView, type DrinkingView } from './views'
 
+/** `numbers`: the character numbers each game uses, so its forms don't ask for the rest. */
 export const GAMES = [
-  { id: 'drinking', name: 'Drinking contest' },
-  { id: 'bronze', name: 'Bronze Horde' },
+  { id: 'drinking', name: 'Drinking contest', numbers: DRINKING_NUMBERS },
+  { id: 'bronze', name: 'Bronze Horde', numbers: DICE_NUMBERS },
+  { id: 'threes', name: 'Threes Away', numbers: DICE_NUMBERS },
 ] as const
 export type GameId = typeof GAMES[number]['id']
 /** The game with this id, or the drinking contest (setups saved before there were others). */
 export const gameById = (id: unknown) => GAMES.find(g => g.id === id) ?? GAMES[0]
 
-export type GameState = DrinkingState | BronzeState
-export type TavernView = DrinkingView | BronzeView
+export type GameState = DrinkingState | BronzeState | ThreesState
+export type TavernView = DrinkingView | BronzeView | ThreesView
 export type GameOutcome = { state: GameState, error?: undefined } | { error: string, state?: undefined }
 
 /** A new game from the DM's setup. Null if it can't be played. */
-export const startGame = (setup: unknown): GameState | null =>
-  gameById(asRecord(setup).game).id === 'bronze' ? startBronze(setup) : startDrinking(setup)
+export function startGame(setup: unknown): GameState | null {
+  switch (gameById(asRecord(setup).game).id) {
+    case 'bronze': return startBronze(setup)
+    case 'threes': return startThrees(setup)
+    case 'drinking': return startDrinking(setup)
+  }
+}
 
-export const joinGame = (state: GameState, input: unknown, token: string): GameOutcome =>
-  state.game === 'bronze' ? joinBronze(state, input, token) : joinDrinking(state, input, token)
+export function joinGame(state: GameState, input: unknown, token: string): GameOutcome {
+  switch (state.game) {
+    case 'bronze': return joinBronze(state, input, token)
+    case 'threes': return joinThrees(state, input, token)
+    default: return joinDrinking(state, input, token)
+  }
+}
 
-export const applyGame = (state: GameState, actor: Actor, action: unknown, dice: Dice): GameOutcome =>
-  state.game === 'bronze' ? applyBronze(state, actor, action, dice) : applyDrinking(state, actor, action, dice)
+export function applyGame(state: GameState, actor: Actor, action: unknown, dice: Dice): GameOutcome {
+  switch (state.game) {
+    case 'bronze': return applyBronze(state, actor, action, dice)
+    case 'threes': return applyThrees(state, actor, action, dice)
+    default: return applyDrinking(state, actor, action, dice)
+  }
+}
 
 /** Who's looking: the shared screen, the DM's phone, or a player's (null before they join). */
 export type Viewer = 'screen' | 'dm' | { seat: string | null }
 
 export function viewFor(state: GameState, viewer: Viewer): TavernView {
-  if (state.game === 'bronze')
-    return viewer === 'screen' ? bronzeScreenView(state) : viewer === 'dm' ? bronzeDmView(state) : bronzePlayerView(state, viewer.seat)
-  return viewer === 'screen' ? screenView(state) : viewer === 'dm' ? dmView(state) : playerView(state, viewer.seat)
+  switch (state.game) {
+    case 'bronze': return viewer === 'screen' ? bronzeScreenView(state) : viewer === 'dm' ? bronzeDmView(state) : bronzePlayerView(state, viewer.seat)
+    case 'threes': return viewer === 'screen' ? threesScreenView(state) : viewer === 'dm' ? threesDmView(state) : threesPlayerView(state, viewer.seat)
+    default: return viewer === 'screen' ? screenView(state) : viewer === 'dm' ? dmView(state) : playerView(state, viewer.seat)
+  }
 }

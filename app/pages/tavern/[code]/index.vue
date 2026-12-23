@@ -9,10 +9,14 @@
         </TavernPanel>
         <p v-if="view.game === 'drinking' && view.kind === 'player' && !view.you" class="text-muted">The drink: {{ drinkLabel(drinkById(view.drink)) }}</p>
 
-        <TavernJoin v-if="view.kind === 'player' && !view.you" :open="view.open" :numbers="view.game === 'bronze' ? BRONZE_NUMBERS : DRINKING_NUMBERS" @join="join" />
+        <TavernJoin v-if="view.kind === 'player' && !view.you" :open="view.open" :numbers="gameById(view.game).numbers" @join="join" />
         <template v-else-if="view.game === 'bronze'">
           <TavernBronzeDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
           <TavernBronzePlayer v-else-if="view.kind === 'player'" :view="view" @act="act" />
+        </template>
+        <template v-else-if="view.game === 'threes'">
+          <TavernThreesDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
+          <TavernThreesPlayer v-else-if="view.kind === 'player'" :view="view" @act="act" />
         </template>
         <template v-else>
           <TavernDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
@@ -24,8 +28,9 @@
 </template>
 
 <script setup lang="ts">
-import { BRONZE_NUMBERS, DRINKING_NUMBERS } from '#shared/tavern/character'
 import { drinkById } from '#shared/tavern/drinking'
+import { gameById } from '#shared/tavern/games'
+import { potLine } from '#shared/tavern/pot'
 import { bronzeWinText } from '~/utils/tavern/bronze'
 
 // One live game: the DM's phone, a player's phone, or the join screen
@@ -59,6 +64,7 @@ const resultText = computed(() => {
   const v = view.value
   const r = v?.result
   if (!v || !r) return ''
+  if (v.game === 'threes') return `The DM ended the game.${potLine(v) ? ` Still in the pot: ${potLine(v)}.` : ''}`
   if (r.ended) return 'The DM ended the game.'
   if (v.game === 'bronze') return bronzeWinText(v)
   if ('allLost' in r && r.allLost) return 'Everyone left went down together. They all lose!'

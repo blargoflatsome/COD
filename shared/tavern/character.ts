@@ -11,7 +11,7 @@ export interface Character {
   performance: number
   passivePerception: number
   passiveInsight: number
-  /** Proficiency Bonus, for changing a die in Bronze Horde. */
+  /** Proficiency Bonus, for turning a die in the dice games. */
   prof: number
   /** Always rolls the drink save with advantage. */
   poisonAdvantage: boolean
@@ -45,7 +45,8 @@ export const CHARACTER_FIELDS: { key: CharacterNumber, label: string, min: numbe
 
 /** The numbers a game uses, so its forms don't ask for the rest. */
 export const DRINKING_NUMBERS: CharacterNumber[] = ['con', 'sleight', 'deception', 'performance', 'passivePerception', 'passiveInsight']
-export const BRONZE_NUMBERS: CharacterNumber[] = ['sleight', 'passivePerception', 'prof']
+/** Bronze Horde and Threes Away. */
+export const DICE_NUMBERS: CharacterNumber[] = ['sleight', 'passivePerception', 'prof']
 
 export const SKILL_LABELS: Record<Skill, string> = {
   sleight: 'Sleight of Hand',
@@ -76,4 +77,11 @@ export function cleanCharacter(input: unknown, id: string): Character | null {
   c.avatar = cleanAvatar(raw.avatar, name)
   for (const f of CHARACTER_FLAGS) c[f.key] = raw[f.key] === true
   return c
+}
+
+/** A character with some of their numbers corrected mid-game. */
+export function editNumbers(character: Character, input: unknown, keys: CharacterNumber[]): Character {
+  const numbers = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  const picked = Object.fromEntries(keys.map(k => [k, numbers[k] ?? character[k]]))
+  return cleanCharacter({ ...character, ...picked }, character.id) ?? character
 }

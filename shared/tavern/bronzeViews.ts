@@ -1,8 +1,9 @@
 // What each phone is sent in Bronze Horde. An outing's total stays off everyone else's screen until
 // it's banked: seeing it change would give a cheat away (Tavern Games spec "Bronze Horde details").
 import type { Avatar } from './avatar'
-import type { BronzeResult, BronzeSeat, BronzeState, PotEntry, Raid, RaidResult } from './bronze'
+import type { BronzeResult, BronzeSeat, BronzeState, Raid, RaidResult } from './bronze'
 import type { Character } from './character'
+import type { Pot } from './pot'
 import { inGame, type Alert, type LogEntry, type Phase } from './table'
 
 export interface BronzeBoardSeat {
@@ -16,14 +17,13 @@ export interface BronzeBoardSeat {
   last: RaidResult | null
 }
 
-interface BaseView {
+interface BaseView extends Pot {
   game: 'bronze'
   title: string
   phase: Phase
   round: number
   board: BronzeBoardSeat[]
   stake: number
-  pot: PotEntry[]
   best: BronzeState['best']
   feed: LogEntry[]
   result: BronzeResult | null
@@ -88,6 +88,7 @@ const base = (state: BronzeState): BaseView => ({
   round: state.round,
   board: state.seats.filter(inGame).map(boardSeat),
   stake: state.stake,
+  staked: state.stake * state.seats.filter(inGame).length,
   pot: state.pot,
   best: state.best,
   feed: state.feed,
