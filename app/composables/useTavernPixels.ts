@@ -1,5 +1,11 @@
 import { TICK_MS, type Patron } from '~/utils/tavern/scene'
 
+/** The largest size up to `most` that gives whole screen pixels per sprite pixel, or the art goes blurry and uneven. */
+export function wholePixels(most: number) {
+  const dpr = import.meta.client ? window.devicePixelRatio || 1 : 1
+  return Math.max(1, Math.floor(most * dpr) / dpr)
+}
+
 /**
  * Runs a pixel scene's clock: moves everyone on a step, then calls `paint` with the time. While
  * `still`, nothing sways or flickers; a drink just holds its raised pose for a moment.

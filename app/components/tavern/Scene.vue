@@ -48,12 +48,7 @@ const rows = computed(() => {
   const all = props.seats.map((_, i) => i)
   return Array.from({ length: Math.ceil(all.length / perRow.value) }, (_, r) => all.slice(r * perRow.value, (r + 1) * perRow.value))
 })
-// Whole screen pixels per sprite pixel, or the art goes blurry and uneven
-const scale = computed(() => {
-  const dpr = import.meta.client ? window.devicePixelRatio || 1 : 1
-  const most = Math.min(4, width.value / (perRow.value * ELBOW_ROOM))
-  return Math.max(1, Math.floor(most * dpr) / dpr)
-})
+const scale = computed(() => wholePixels(Math.min(4, width.value / (perRow.value * ELBOW_ROOM))))
 const logicalWidth = computed(() => Math.max(ELBOW_ROOM, Math.floor(width.value / scale.value)))
 
 const people = new Map<string, Patron>()

@@ -1,15 +1,24 @@
 <template>
   <div class="mx-auto max-w-2xl">
     <h1 class="tavern-sign">Tavern Games</h1>
-    <TavernScene :seats="regulars" :still="still" class="scene-frame" />
-    <div class="mt-3 text-center">
-      <TavernButton color="neutral" variant="ghost" size="sm" :icon="still ? 'i-lucide-play' : 'i-lucide-pause'" :label="still ? 'Play animations' : 'Pause animations'" @click="toggleStill" />
+    <div class="scene-frame">
+      <TavernHomeScene :still="still" />
+      <TavernButton
+        color="neutral"
+        variant="outline"
+        size="xs"
+        square
+        class="still"
+        :icon="still ? 'i-lucide-play' : 'i-lucide-pause'"
+        :aria-label="still ? 'Play animations' : 'Pause animations'"
+        @click="toggleStill"
+      />
     </div>
-    <p class="text-center">Play the tavern's games on your phone. Your DM will give you a room code.</p>
+    <p class="mt-6 text-center">Play the tavern's games on your phone. Your DM will give you a room code.</p>
 
     <TavernPanel class="my-6">
       <form class="space-y-4" novalidate @submit.prevent="go()">
-        <UFormField label="Room code" :error="error">
+        <UFormField label="Room code" :error="error || undefined">
           <UInput
             id="room-code"
             v-model="code"
@@ -41,20 +50,10 @@
 </template>
 
 <script setup lang="ts">
-import type { Avatar } from '#shared/tavern/avatar'
-
 // Players type the room code here (or scan the DM's QR code, which skips this page)
 definePageMeta({ navigation: false, layout: 'tavern' })
 useSeoMeta({ title: 'Tavern Games', robots: 'noindex, nofollow' })
 
-// A few made-up drinkers so the bar isn't empty
-const regulars = ['dwarf', 'elf', 'orc', 'tiefling', 'halfling', 'human'].map((species, i) => ({
-  id: species,
-  avatar: { species, cls: (['fighter', 'druid', 'barbarian', 'warlock', 'bard', 'wizard'] as const)[i]!, skin: 0, hair: [4, 3, 0, 0, 2, 1][i]! } as Avatar,
-  stage: 0,
-  sips: 0,
-  lastResult: null,
-}))
 const { still, toggleStill } = useTavernStill()
 
 const route = useRoute()
@@ -79,7 +78,20 @@ function go(page = '') {
 
 <style scoped>
 .scene-frame {
+  position: relative;
   padding: 4px;
   box-shadow: var(--tavern-frame);
+}
+/* Out of the way until wanted. Touch screens can't hover, so there it always shows (WCAG 2.2.2). */
+.still {
+  position: absolute;
+  top: 3rem;
+  right: 0.75rem;
+  opacity: 0;
+  transition: opacity 150ms ease-out;
+}
+.scene-frame:hover .still, .still:focus-visible { opacity: 1; }
+@media (hover: none) {
+  .still { opacity: 1; }
 }
 </style>

@@ -11,7 +11,7 @@
             <UFormField label="Name">
               <UInput v-model="setup.title" :maxlength="TITLE_MAX" class="w-full" />
             </UFormField>
-            <UFormField v-if="setup.game === 'bronze'" label="Stake" :error="stakeError" help="Gold each person puts in the pot. 0 for none. Players can add more during the game.">
+            <UFormField v-if="setup.game === 'bronze'" label="Stake" :error="stakeError || undefined" help="Gold each person puts in the pot. 0 for none. Players can add more during the game.">
               <UInput id="stake" v-model.number="setup.stake" type="number" inputmode="numeric" min="0" :max="STAKE_MAX" class="w-full" />
             </UFormField>
             <p v-else-if="setup.game === 'threes'" class="!my-0 text-sm text-muted">You type the stake before each round.</p>

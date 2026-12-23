@@ -12,9 +12,9 @@ import { dmView, playerView, screenView, type DrinkingView } from './views'
 
 /** `numbers`: the character numbers each game uses, so its forms don't ask for the rest. */
 export const GAMES = [
-  { id: 'drinking', name: 'Drinking contest', numbers: DRINKING_NUMBERS },
-  { id: 'bronze', name: 'Bronze Horde', numbers: DICE_NUMBERS },
-  { id: 'threes', name: 'Threes Away', numbers: DICE_NUMBERS },
+  { id: 'drinking', name: 'Drinking contest', numbers: DRINKING_NUMBERS, icon: 'mug', about: 'Last one who hasn\'t vomited or passed out wins.' },
+  { id: 'bronze', name: 'Bronze Horde', numbers: DICE_NUMBERS, icon: 'ship', about: 'Raid with 3d6. First to exactly 100 wins the pot.' },
+  { id: 'threes', name: 'Threes Away', numbers: DICE_NUMBERS, icon: 'dice', about: 'Throw 5d6 and keep the low ones. 3s are worth 0, and the lowest score wins the pot.' },
 ] as const
 export type GameId = typeof GAMES[number]['id']
 /** The game with this id, or the drinking contest (setups saved before there were others). */

@@ -3,7 +3,7 @@
 import { VILLAGES } from '#shared/tavern/bronze'
 import type { Avatar } from '#shared/tavern/avatar'
 import { sitsAt } from '#shared/tavern/looks'
-import { BAR_EDGE, px } from './scene'
+import { BAR_EDGE, px, SAILS } from './scene'
 import { SPRITE, spriteStrip } from './sprites'
 
 type Ctx = CanvasRenderingContext2D
@@ -12,7 +12,6 @@ export const COAST = 44
 export const LANE = 46
 const SHIP = 64
 const INK = '#1d0f0e'
-const SAILS = ['#8c2d2c', '#466ac9', '#2f8136', '#b78c41', '#621e78', '#2b8a8a', '#b5562b', '#7a7f86']
 
 /** The coast, with the first `raided` villages on fire. */
 export function drawCoast(g: Ctx, w: number, raided: number, time: number) {
