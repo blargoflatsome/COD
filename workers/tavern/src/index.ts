@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { cryptoDice } from '../../../shared/tavern/dice'
 import { applyDrinking, joinDrinking, startDrinking, type DrinkingState } from '../../../shared/tavern/drinking'
-import { dmView, playerView } from '../../../shared/tavern/views'
+import { dmView, playerView, screenView } from '../../../shared/tavern/views'
 
 interface Env {
   ROOMS: DurableObjectNamespace<GameRoom>
@@ -58,7 +58,11 @@ export default {
   },
 } satisfies ExportedHandler<Env>
 
-interface Attachment { token: string | null }
+interface Attachment {
+  token: string | null
+  /** The shared screen: it only watches, and is only ever sent the public view. */
+  screen?: boolean
+}
 
 export class GameRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -79,7 +83,8 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   // A phone connects. acceptWebSocket (not ws.accept) lets the room sleep while nobody acts.
-  // The phone then sends { type: 'hello', token } so tokens never sit in a URL.
+  // The phone then sends { type: 'hello', token } so tokens never sit in a URL. The shared screen
+  // sends { type: 'hello', screen: true } instead.
   async fetch(): Promise<Response> {
     const pair = new WebSocketPair()
     const ws = pair[1]
@@ -109,6 +114,13 @@ export class GameRoom extends DurableObject<Env> {
     const dmToken = await this.ctx.storage.get<string>('dmToken')
     const attachment = ws.deserializeAttachment() as Attachment
     const error = (message: string) => ws.send(JSON.stringify({ type: 'error', message }))
+
+    if (msg.type === 'hello' && msg.screen === true) {
+      ws.serializeAttachment({ token: null, screen: true } satisfies Attachment)
+      this.sendView(ws, state, dmToken)
+      return
+    }
+    if (attachment.screen) return error('The shared screen only watches.')
 
     if (msg.type === 'hello') {
       const token = typeof msg.token === 'string' ? msg.token : ''
@@ -147,9 +159,9 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   private sendView(ws: WebSocket, state: DrinkingState, dmToken: string | undefined) {
-    const { token } = ws.deserializeAttachment() as Attachment
+    const { token, screen } = ws.deserializeAttachment() as Attachment
     const seat = token ? state.seats.find(s => s.token === token) : undefined
-    const view = token && token === dmToken ? dmView(state) : playerView(state, seat?.id ?? null)
+    const view = screen ? screenView(state) : token && token === dmToken ? dmView(state) : playerView(state, seat?.id ?? null)
     try {
       ws.send(JSON.stringify({ type: 'state', view }))
     }

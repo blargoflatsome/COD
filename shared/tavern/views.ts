@@ -1,5 +1,5 @@
 // What each phone is sent. Players see avatars, never anyone else's Drunk Score (Tavern Games spec);
-// the DM sees everything.
+// the DM sees everything; the shared screen gets only what the whole table can see.
 import type { Avatar } from './avatar'
 import type { Character } from './character'
 import { inGame, isOut, passedOut, stageFor, voters, type Alert, type ChugResult, type DrinkId, type DrinkingState, type GameResult, type LogEntry, type Mug, type Order, type Phase, type SaveResult, type Seat, type VoteResult } from './drinking'
@@ -101,7 +101,12 @@ export interface DmView extends BaseView {
   log: LogEntry[]
 }
 
-export type TavernView = PlayerView | DmView
+/** The shared screen everyone watches. Add nothing secret here: anyone with the room code can open it. */
+export interface ScreenView extends BaseView {
+  kind: 'screen'
+}
+
+export type TavernView = PlayerView | DmView | ScreenView
 
 function boardSeat(s: Seat): BoardSeat {
   const out = isOut(s)
@@ -139,6 +144,11 @@ function base(state: DrinkingState): BaseView {
   }
 }
 
+/** The view for the shared screen: the bar, with nothing secret. */
+export function screenView(state: DrinkingState): ScreenView {
+  return { kind: 'screen', ...base(state) }
+}
+
 /** The view for a player's phone (`seatId` null before they join). */
 export function playerView(state: DrinkingState, seatId: string | null): PlayerView {
   const s = state.seats.find(x => x.id === seatId && x.claimed)
@@ -172,7 +182,7 @@ export function playerView(state: DrinkingState, seatId: string | null): PlayerV
   }
 }
 
-/** The view for the DM's phone or laptop: real scores, lies, mugs, secret alerts and the full log. */
+/** The view for the DM's phone: real scores, lies, mugs, secret alerts and the full log. */
 export function dmView(state: DrinkingState): DmView {
   return {
     kind: 'dm',

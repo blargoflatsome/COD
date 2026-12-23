@@ -1,145 +1,92 @@
 <template>
-  <div class="space-y-6">
-    <TavernBoard :board="view.board" :phase="view.phase" :round="view.round" :drink="view.drink" :feed="view.feed" />
-
-    <div class="grid gap-6 lg:grid-cols-2">
-      <TavernPanel>
-        <div class="flex flex-wrap items-center gap-4">
-          <img v-if="qr" :src="qr" alt="QR code to join this game" width="140" height="140" >
-          <div class="min-w-0 flex-1 basis-48 space-y-1">
-            <p class="!my-0 text-muted">Room code</p>
-            <p class="!my-0 font-mono text-5xl font-bold tracking-widest text-highlighted">{{ code }}</p>
-            <p class="!my-0 text-sm text-muted">Scan the code, or go to {{ host }}/tavern and type it in.</p>
-            <TavernButton color="neutral" variant="outline" size="sm" icon="i-lucide-share" label="Share join link" @click="share(joinUrl, `Join ${view.title}`)" />
-          </div>
-        </div>
-      </TavernPanel>
-
-      <TavernPanel>
-        <template #header>
-          <h2 class="!my-0 text-lg">Rounds</h2>
-        </template>
-        <p class="!mt-0 text-muted">The drink: {{ drinkLabel(drink) }}</p>
-        <p role="status">{{ statusText }}</p>
-        <div class="flex flex-wrap gap-2">
-          <TavernButton
-            v-if="view.phase === 'lobby' || view.phase === 'between'"
-            color="secondary"
-            size="lg"
-            icon="i-lucide-beer"
-            :disabled="!!view.vote"
-            :label="view.phase === 'lobby' ? 'Start the first round' : 'Start the next round'"
-            @click="act({ type: 'start-round' })"
-          />
-          <TavernButton v-if="view.vote" color="neutral" variant="outline" size="lg" label="Close the vote now" @click="act({ type: 'close-vote' })" />
-          <TavernButton v-if="view.phase !== 'over'" color="neutral" variant="ghost" size="lg" label="End the game" @click="end" />
-        </div>
-      </TavernPanel>
-    </div>
-
-    <TavernPanel v-if="npcOffers.length || npcVoters.length">
-      <template #header>
-        <h2 class="!my-0 text-lg">Your NPCs</h2>
-      </template>
-      <ul class="!my-0 space-y-3 !pl-0 list-none">
-        <li v-for="o in npcOffers" :key="`${o.npc.id}-${o.from}`" class="!my-0 flex flex-wrap items-center justify-between gap-2">
-          <span>{{ name(o.from) }} bought <strong class="text-highlighted">{{ o.npc.name }}</strong> a round.</span>
-          <span class="flex gap-2">
-            <TavernButton color="secondary" size="sm" :label="`${o.npc.name} chugs it`" @click="act({ type: 'npc-answer', seat: o.npc.id, from: o.from, accept: true })" />
-            <TavernButton color="neutral" variant="outline" size="sm" :label="`${o.npc.name} refuses`" @click="act({ type: 'npc-answer', seat: o.npc.id, from: o.from, accept: false })" />
-          </span>
-        </li>
-        <li v-for="n in npcVoters" :key="n.id" class="!my-0 flex flex-wrap items-center justify-between gap-2">
-          <span><strong class="text-highlighted">{{ n.name }}</strong>: switch to {{ drinkById(view.vote!.drink).name }}?</span>
-          <span class="flex gap-2">
-            <TavernButton color="secondary" size="sm" :label="`${n.name} votes yes`" @click="act({ type: 'npc-vote', seat: n.id, yes: true })" />
-            <TavernButton color="neutral" variant="outline" size="sm" :label="`${n.name} votes no`" @click="act({ type: 'npc-vote', seat: n.id, yes: false })" />
-          </span>
-        </li>
-      </ul>
-    </TavernPanel>
-
-    <div v-if="view.alerts.length" class="space-y-2" role="alert">
-      <UAlert
-        v-for="a in view.alerts"
-        :key="a.id"
-        color="warning"
-        variant="subtle"
-        icon="i-lucide-eye"
-        :title="a.text"
-        close
-        @update:open="act({ type: 'dismiss', alert: a.id })"
+  <TavernPhone v-model="tab" label="The game" :notices="notices" :tabs="TABS">
+    <template #top>
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+        <p class="name">{{ roundText }}</p>
+        <p class="score">Room {{ code }}</p>
+      </div>
+      <p class="!my-0 text-sm text-muted">The drink: {{ drinkLabel(drink) }}</p>
+      <p class="!my-0 text-highlighted" role="status">{{ statusText }}</p>
+      <TavernButton
+        v-if="view.vote"
+        color="neutral"
+        variant="outline"
+        block
+        label="Close the vote now"
+        @click="act({ type: 'close-vote' })"
       />
-    </div>
+      <TavernButton
+        v-else-if="view.phase === 'lobby' || view.phase === 'between'"
+        color="secondary"
+        size="lg"
+        block
+        icon="i-lucide-beer"
+        :label="view.phase === 'lobby' ? 'Start the first round' : 'Start the next round'"
+        @click="act({ type: 'start-round' })"
+      />
+    </template>
 
-    <TavernPanel>
-      <template #header>
-        <h2 class="!my-0 text-lg">Real scores</h2>
+    <template #notice="{ notice }">
+      <p v-if="notice.kind === 'alert'" class="!my-0 font-bold">{{ notice.alert.text }}</p>
+      <h2 v-else-if="notice.kind === 'offer'" class="!my-0 text-lg">{{ name(notice.from) }} bought {{ notice.npc.name }} a round</h2>
+      <h2 v-else class="!my-0 text-lg">{{ notice.npc.name }}: switch to {{ drinkById(notice.vote.drink).name }}?</h2>
+    </template>
+
+    <template #answer="{ notice }">
+      <TavernButton v-if="notice.kind === 'alert'" color="neutral" variant="outline" label="Got it" @click="act({ type: 'dismiss', alert: notice.alert.id })" />
+      <template v-else-if="notice.kind === 'offer'">
+        <TavernButton color="secondary" label="Chug it" @click="act({ type: 'npc-answer', seat: notice.npc.id, from: notice.from, accept: true })" />
+        <TavernButton color="neutral" variant="outline" label="Refuse" @click="act({ type: 'npc-answer', seat: notice.npc.id, from: notice.from, accept: false })" />
       </template>
+      <template v-else>
+        <TavernButton color="secondary" label="Vote yes" @click="act({ type: 'npc-vote', seat: notice.npc.id, yes: true })" />
+        <TavernButton color="neutral" variant="outline" label="Vote no" @click="act({ type: 'npc-vote', seat: notice.npc.id, yes: false })" />
+      </template>
+    </template>
+
+    <template #scores>
+      <h2 class="sr-only">Real scores</h2>
       <ul class="!my-0 divide-y divide-default !pl-0 list-none">
-        <li v-for="s in view.seats" :key="s.id" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-3">
-          <span>
-            <strong class="text-highlighted">{{ s.name }}</strong>
-            <UBadge v-if="s.npc" class="ml-2" color="neutral" variant="outline" label="NPC" />
-            <UBadge v-else-if="!s.claimed" class="ml-2" color="neutral" variant="outline" label="Not joined" />
-            <span class="block text-sm">Drunk Score {{ s.ds }}: {{ STAGES[s.stage]!.look }}</span>
+        <li v-for="s in view.seats" :key="s.id" class="!my-0 space-y-2 py-3 first:pt-0">
+          <div>
+            <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span>
+                <strong class="text-highlighted">{{ s.name }}</strong>
+                <UBadge v-if="s.npc" class="ml-2" color="neutral" variant="outline" label="NPC" />
+                <UBadge v-else-if="!s.claimed" class="ml-2" color="neutral" variant="outline" label="Not joined" />
+              </span>
+              <span class="text-sm">Drunk Score {{ s.ds }}: {{ STAGES[s.stage]!.look }}</span>
+            </div>
             <span v-if="s.lie !== null" class="block text-sm text-muted">Faking: others see “{{ STAGES[s.lie]!.look }}”</span>
             <span v-if="mugText(s)" class="block text-sm text-muted">Mug: {{ mugText(s) }}</span>
             <span v-if="s.lastSave" class="block text-sm text-muted">Last save: {{ s.lastSave.total }} vs {{ s.lastSave.dc }}, {{ s.lastSave.passed ? 'kept it down' : `+${s.lastSave.points}` }}</span>
             <span v-if="nextText(s)" class="block text-sm text-muted">Next save: {{ nextText(s) }}</span>
-          </span>
-          <span class="flex flex-wrap gap-2">
-            <TavernButton
-              v-if="view.phase !== 'over'"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              icon="i-lucide-pencil"
-              :label="`Edit ${s.name}`"
-              @click="openEdit(s)"
-            />
-            <TavernButton
-              v-if="s.npc && view.phase !== 'over' && !s.passedOut"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              icon="i-lucide-eye-off"
-              :label="`Cheat as ${s.name}`"
-              @click="openCheat(s)"
-            />
-            <TavernButton
-              v-if="s.npc && s.lie !== null"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              :label="`${s.name} drops the lie`"
-              @click="act({ type: 'npc-drop-lie', seat: s.id })"
-            />
-            <TavernButton
-              v-if="view.phase === 'round' && (s.npc || s.claimed) && !s.out && (!s.drank || s.offerIds.length)"
-              color="neutral"
-              variant="outline"
-              size="sm"
-              :label="`Skip ${s.name}`"
-              @click="act({ type: 'skip', seat: s.id })"
-            />
-          </span>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <TavernButton v-for="b in seatButtons(s)" :key="b.label" color="neutral" variant="outline" size="sm" :icon="b.icon" :label="b.label" :aria-label="b.name" @click="b.go" />
+          </div>
         </li>
       </ul>
-    </TavernPanel>
+    </template>
 
-    <TavernPanel>
-      <template #header>
-        <h2 class="!my-0 text-lg">What happened</h2>
-      </template>
-      <ol class="!my-0 max-h-80 space-y-1 overflow-y-auto !pl-0 text-sm list-none" tabindex="0" aria-label="Game log, newest first">
+    <template #log>
+      <h2 class="sr-only">What happened</h2>
+      <ol class="!my-0 space-y-1 !pl-0 text-sm list-none" aria-label="Game log, newest first">
         <li v-for="l in [...view.log].reverse()" :key="l.id" class="!my-0">
           <span class="text-muted">{{ l.round ? `R${l.round}` : 'Start' }}</span> {{ l.text }}
         </li>
       </ol>
-    </TavernPanel>
+    </template>
 
-    <TavernDialog v-model="editOpen" :title="`Edit ${editing?.name ?? ''}`">
+    <template #game>
+      <div class="grid justify-items-start gap-3">
+        <h2 class="!my-0 text-lg">The shared screen</h2>
+        <p class="!my-0 text-sm">On the screen everyone watches, go to {{ host }}/tavern, type <strong>{{ code }}</strong> and choose Shared screen. It shows the bar and the code players join with, and none of your secrets.</p>
+        <TavernButton v-if="view.phase !== 'over'" color="neutral" variant="outline" label="End the game" @click="end" />
+      </div>
+    </template>
+
+    <TavernDialog v-model="editOpen" :title="`Edit ${editing?.name ?? ''}`" :waiting="notices.length > 0">
       <form :id="formId" novalidate class="space-y-4" @submit.prevent="saveEdit">
         <div class="grid grid-cols-2 gap-3">
           <UFormField v-for="f in editFields" :key="f.key" :label="f.label" :error="editErrors[f.key]">
@@ -162,7 +109,7 @@
       </template>
     </TavernDialog>
 
-    <TavernDialog v-model="cheatOpen" :title="`${cheater?.name ?? ''} cheats`">
+    <TavernDialog v-model="cheatOpen" :title="`${cheater?.name ?? ''} cheats`" :waiting="notices.length > 0">
       <template v-if="cheater">
         <URadioGroup v-model="cheatId" legend="Which cheat?" :items="cheatItems" />
         <TavernCheatFields
@@ -180,43 +127,64 @@
         <TavernButton color="secondary" label="Try it" :disabled="!cheat" @click="tryCheat" />
       </template>
     </TavernDialog>
-  </div>
+  </TavernPhone>
 </template>
 
 <script setup lang="ts">
 import { sameAvatar, type Avatar } from '#shared/tavern/avatar'
 import { CHARACTER_FIELDS, type Character, type Skill } from '#shared/tavern/character'
 import { CHEATS, cheatBlocked, cheatNote, cheatTargets, type CheatDef } from '#shared/tavern/cheats'
-import { drinkById, DS_MAX, MAX_FAKE_STAGE, type NextSave, STAGES } from '#shared/tavern/drinking'
-import type { DmSeat, DmView } from '#shared/tavern/views'
+import { drinkById, DS_MAX, MAX_FAKE_STAGE, type Alert, type NextSave, STAGES } from '#shared/tavern/drinking'
+import type { DmSeat, DmView, VoteView } from '#shared/tavern/views'
 
-// The DM's screen: room code, round controls, NPC choices, real scores and secret alerts.
-// For now this is also the shared screen everyone watches, which is handy for testing. The last
-// build step moves everything but the table onto the DM's own phone (README "Tavern Games").
+// The DM's phone: round controls and status at the top, NPC choices and secret alerts as notices,
+// then the real scores and the full log. It's full of secrets, so the bar and the room's QR code
+// are on their own page for the shared screen (pages/tavern/[code]/screen.vue).
 const props = defineProps<{ view: DmView, code: string }>()
 const emit = defineEmits<{ act: [action: object] }>()
 const act = (a: object) => emit('act', a)
-const { share, say } = useScheduleActions()
+const { say } = useScheduleActions()
 
-const qr = ref('')
-const host = ref('')
-const joinUrl = computed(() => `${host.value ? location.origin : ''}/tavern/${props.code}`)
-onMounted(async () => {
-  host.value = location.host
-  // Loaded only on the DM's screen
-  const QRCode = await import('qrcode')
-  qr.value = await QRCode.toDataURL(joinUrl.value, { width: 320, margin: 2 })
-})
+const tab = ref<'scores' | 'log' | 'game'>('scores')
+const TABS = [
+  { label: 'Scores', value: 'scores' as const, art: 'mug' as const },
+  { label: 'Log', value: 'log' as const, art: 'vote' as const },
+  { label: 'Game', value: 'game' as const, art: 'chug' as const },
+]
+const { host } = useRequestURL()
 
 const drink = computed(() => drinkById(props.view.drink))
 const name = (id: string) => props.view.seats.find(s => s.id === id)?.name ?? ''
 
-const npcOffers = computed(() => props.view.seats
-  .filter(s => s.npc && !s.out)
-  .flatMap(npc => npc.offerIds.map(from => ({ npc, from }))))
-const npcVoters = computed(() => props.view.vote
-  ? props.view.seats.filter(s => s.npc && !s.passedOut && s.vote === null)
-  : [])
+// Everything waiting for the DM: answers for the NPCs, then secret alerts
+type Notice = { key: string } & (
+  | { kind: 'alert', alert: Alert }
+  | { kind: 'offer', npc: DmSeat, from: string }
+  | { kind: 'vote', npc: DmSeat, vote: VoteView }
+)
+const notices = computed<Notice[]>(() => {
+  const { seats, vote, alerts } = props.view
+  const npcs = seats.filter(s => s.npc)
+  return [
+    ...npcs.filter(s => !s.out).flatMap(npc => npc.offerIds.map(from => ({ key: `offer-${npc.id}-${from}`, kind: 'offer' as const, npc, from }))),
+    ...(vote ? npcs.filter(s => !s.passedOut && s.vote === null).map(npc => ({ key: `vote-${npc.id}-${vote.by}-${vote.drink}`, kind: 'vote' as const, npc, vote })) : []),
+    ...alerts.map(alert => ({ key: `alert-${alert.id}`, kind: 'alert' as const, alert })),
+  ]
+})
+
+// Still to drink or answer a bought round this round, so the DM may need to skip them
+const holdingUp = (s: DmSeat) => props.view.phase === 'round' && (s.npc || s.claimed) && !s.out && (!s.drank || s.offerIds.length > 0)
+
+// Short labels to fit a phone; `name` says who for screen readers
+function seatButtons(s: DmSeat) {
+  const list: { label: string, name: string, icon?: string, go: () => void }[] = []
+  const playing = props.view.phase !== 'over'
+  if (playing) list.push({ label: 'Edit', name: `Edit ${s.name}`, icon: 'i-lucide-pencil', go: () => openEdit(s) })
+  if (s.npc && playing && !s.passedOut) list.push({ label: 'Cheat', name: `Cheat as ${s.name}`, icon: 'i-lucide-eye-off', go: () => openCheat(s) })
+  if (s.npc && s.lie !== null) list.push({ label: 'Drop the lie', name: `Drop the lie for ${s.name}`, go: () => act({ type: 'npc-drop-lie', seat: s.id }) })
+  if (holdingUp(s)) list.push({ label: 'Skip', name: `Skip ${s.name}`, go: () => act({ type: 'skip', seat: s.id }) })
+  return list
+}
 
 function nextText(s: DmSeat) {
   return s.advantageNext && s.disadvantageNext ? 'advantage and disadvantage cancel' : s.advantageNext ? 'advantage' : s.disadvantageNext ? 'disadvantage' : ''
@@ -310,6 +278,7 @@ function mugText(s: DmSeat) {
   return [s.mug.spiked && 'spiked', s.mug.watered && 'watered down'].filter(Boolean).join(', ')
 }
 
+const roundText = computed(() => tavernRoundText(props.view))
 const statusText = computed(() => {
   const v = props.view
   if (v.phase === 'over') {
@@ -320,9 +289,9 @@ const statusText = computed(() => {
   if (v.vote) return `Vote: switch to ${drinkById(v.vote.drink).name}? ${v.vote.voted.length} of ${v.vote.voters.length} have voted.`
   const joined = v.seats.filter(s => s.claimed).length
   if (v.phase === 'lobby') return `${joined} player${joined === 1 ? '' : 's'} joined. Start when everyone's in.`
-  if (v.phase === 'between') return `Round ${v.round} is done.`
-  const waiting = v.seats.filter(s => (s.npc || s.claimed) && !s.out && (!s.drank || s.offerIds.length)).map(s => s.name)
-  return `Round ${v.round}. Waiting on ${waiting.join(', ')}.`
+  if (v.phase === 'between') return 'Start the next round when everyone\'s ready.'
+  const waiting = v.seats.filter(holdingUp).map(s => s.name)
+  return `Waiting on ${waiting.join(', ')}.`
 })
 
 function end() {

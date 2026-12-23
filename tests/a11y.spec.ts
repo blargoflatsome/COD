@@ -52,7 +52,7 @@ test.describe('Party Finder event pages', () => {
 test.describe('Tavern Games pages', () => {
   test.skip(!process.env.TAVERN_WORKER, 'Set TAVERN_WORKER=1 with the Worker running locally')
 
-  test('setup, DM and player game pages meet WCAG 2.2 AA', async ({ page, browser }) => {
+  test('setup, DM, shared screen and player game pages meet WCAG 2.2 AA', async ({ page, browser }) => {
     await page.goto('/auth/dev')
     // NPCs only, so the DM's saved party is left alone
     const { id } = await (await page.request.post('/api/tavern/setups')).json()
@@ -65,8 +65,17 @@ test.describe('Tavern Games pages', () => {
     const game = await res.json()
     expect(res.status(), JSON.stringify(game)).toBe(201)
     await page.goto(`/tavern/${game.code}`)
-    await expect(page.getByText(game.code, { exact: true })).toBeVisible()
+    await expect(page.getByText(`Room ${game.code}`)).toBeVisible()
     await expectNoViolations(page)
+
+    // The shared screen: opened from the code alone, in a browser with no DM sign-in
+    const screen = await (await browser.newContext()).newPage()
+    await screen.goto('/tavern')
+    await screen.getByLabel('Room code').fill(game.code)
+    await screen.getByRole('button', { name: 'Shared screen' }).click()
+    await expect(screen.getByText(game.code, { exact: true })).toBeVisible()
+    await expect(screen.getByRole('img', { name: 'QR code to join this game' })).toBeVisible()
+    await expectNoViolations(screen)
 
     // A player's phone: a separate browser with no DM sign-in
     const phone = await (await browser.newContext()).newPage()
@@ -78,13 +87,18 @@ test.describe('Tavern Games pages', () => {
     await expect(phone.getByText('Drunk Score 0')).toBeVisible()
     await expectNoViolations(phone)
 
-    // A round in play, with the table on the DM's screen and a cheat dialog open on the phone
+    // A round in play, with the table on the shared screen and a cheat dialog open on the phone
     await page.getByRole('button', { name: 'Start the first round' }).click()
     await expect(phone.getByRole('button', { name: 'Drink the Ale' })).toBeVisible()
+    await expect(screen.getByText('Round 1', { exact: true })).toBeVisible()
     await expectNoViolations(page)
+    await expectNoViolations(screen)
     await expectNoViolations(phone)
-    // Everything a player needs stays on screen: the page itself never scrolls
-    expect(await phone.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+    // Everything a player or the DM needs stays on screen: the page itself never scrolls
+    for (const p of [page, phone])
+      expect(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+    // The bar is only on the shared screen
+    await expect(page.locator('canvas')).toHaveCount(0)
     // By keyboard: Nuxt DevTools' button (dev only) sits over the tabs
     await phone.getByRole('tab', { name: 'Moves' }).press('Enter')
     await expectNoViolations(phone)
@@ -94,7 +108,18 @@ test.describe('Tavern Games pages', () => {
     await expect(phone.getByRole('dialog', { name: 'Spike a rival\'s mug' })).toBeVisible()
     await expectNoViolations(phone)
 
-    // The DM cheating for an NPC
+    // The DM's other tabs, a bought round waiting for the NPC, then cheating for it
+    await phone.getByRole('button', { name: 'Cancel' }).click()
+    await phone.getByRole('tab', { name: 'Moves' }).press('Enter')
+    await phone.getByRole('button', { name: /^Buy a round/ }).click()
+    await phone.getByRole('checkbox', { name: 'Axe Npc' }).click()
+    await phone.getByRole('button', { name: 'Buy it' }).click()
+    await expect(page.getByRole('heading', { name: 'Axe Ava bought Axe Npc a round' })).toBeVisible()
+    await page.getByRole('tab', { name: 'Log' }).press('Enter')
+    await expectNoViolations(page)
+    await page.getByRole('tab', { name: 'Game' }).press('Enter')
+    await expectNoViolations(page)
+    await page.getByRole('tab', { name: 'Scores' }).press('Enter')
     await page.getByRole('button', { name: 'Cheat as Axe Npc' }).click()
     await expect(page.getByRole('dialog', { name: 'Axe Npc cheats' })).toBeVisible()
     await expectNoViolations(page)

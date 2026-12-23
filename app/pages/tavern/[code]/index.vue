@@ -1,50 +1,39 @@
 <template>
-  <div class="mx-auto" :class="[view?.kind === 'dm' ? 'max-w-6xl' : 'max-w-3xl', { 'tavern-phone': playing }]">
+  <div class="mx-auto max-w-3xl" :class="{ 'tavern-phone': playing }">
     <h1 :class="playing ? 'sr-only' : 'tavern-sign'">{{ view?.title ?? 'Tavern Games' }}</h1>
 
-    <p v-if="!valid" class="text-muted">
-      That isn't a room code. <NuxtLink to="/tavern">Try again</NuxtLink>.
-    </p>
-
-    <ClientOnly v-else>
-      <TavernPanel v-if="status === 'gone'">
-        <p class="!my-0">This game has ended, or the code is wrong. <NuxtLink to="/tavern">Enter another code</NuxtLink>.</p>
-      </TavernPanel>
-      <p v-else-if="!view" class="text-muted" role="status">Joining room {{ code }}…</p>
-      <template v-else>
-        <p v-if="status === 'reconnecting'" class="text-muted" role="status">Reconnecting…</p>
-        <UAlert v-if="error" class="mb-4" color="error" variant="subtle" :title="error" role="alert" />
+    <TavernRoom :code="code" :view="view" :status="status" :error="error">
+      <template v-if="view">
         <TavernPanel v-if="view.kind === 'player' && view.result" kind="parchment" class="mb-3 shrink-0">
           <p class="!my-0 text-xl font-bold text-highlighted">{{ resultText }}</p>
         </TavernPanel>
         <p v-if="view.kind === 'player' && !view.you" class="text-muted">The drink: {{ drinkLabel(drinkById(view.drink)) }}</p>
 
         <TavernDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
-        <TavernPlayer v-else-if="view.you" :view="view" @act="act" />
-        <TavernJoin v-else :open="view.open" @join="join" />
+        <TavernPlayer v-else-if="view.kind === 'player' && view.you" :view="view" @act="act" />
+        <TavernJoin v-else-if="view.kind === 'player'" :open="view.open" @join="join" />
       </template>
-    </ClientOnly>
+    </TavernRoom>
   </div>
 </template>
 
 <script setup lang="ts">
 import { drinkById } from '#shared/tavern/drinking'
 
-// One live game: the DM's controls, a player's phone, or the join screen
+// One live game: the DM's phone, a player's phone, or the join screen
 definePageMeta({ navigation: false, layout: 'tavern' })
 useSeoMeta({ title: 'Tavern Games', robots: 'noindex, nofollow' })
 
 const route = useRoute()
 const code = String(route.params.code ?? '').toUpperCase()
-const valid = /^[A-HJ-NP-Z]{4}$/.test(code)
 const { loggedIn } = useUserSession()
 const { view, status, error, start, act, join } = useTavernRoom(code)
 
-// Once they've joined, a player's phone is one fixed screen (tavern.css)
-const playing = computed(() => view.value?.kind === 'player' && !!view.value.you)
+// The DM's phone, and a player's once they've joined, is one fixed screen (tavern.css)
+const playing = computed(() => view.value?.kind === 'dm' || (view.value?.kind === 'player' && !!view.value.you))
 
 onMounted(async () => {
-  if (!valid) return
+  if (!isRoomCode(code)) return
   let dmToken = ''
   // The DM's key comes from the site, so the DM can open the game on any device they're signed in on
   if (loggedIn.value) {

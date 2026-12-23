@@ -54,11 +54,7 @@ const props = defineProps<{
 const { still, toggleStill } = useTavernStill()
 
 const drinkName = computed(() => drinkById(props.drink).name)
-const roundText = computed(() => {
-  if (props.phase === 'lobby') return 'Waiting to start'
-  if (props.phase === 'over') return 'Game over'
-  return props.phase === 'round' ? `Round ${props.round}` : `Round ${props.round} done`
-})
+const roundText = computed(() => tavernRoundText(props))
 const recent = computed(() => props.feed.slice(-3))
 const seats = computed(() => props.board.map(s => ({ id: s.id, avatar: s.avatar, stage: s.look, sips: s.sips, lastResult: s.results.at(-1) ?? null })))
 
