@@ -6,13 +6,13 @@
     closedby="any"
     @close="open = false"
   >
-    <h1 :id="headingId" class="!m-0 !text-xl !font-bold !normal-case text-white">{{ title }}</h1>
+    <h1 :id="headingId" class="!m-0">{{ title }}</h1>
     <div class="mt-3 space-y-4">
       <slot />
     </div>
     <div class="mt-5 flex flex-wrap justify-end gap-2">
       <slot name="actions" />
-      <UButton color="neutral" variant="ghost" label="Cancel" @click="open = false" />
+      <TavernButton color="neutral" variant="ghost" label="Cancel" @click="open = false" />
     </div>
   </dialog>
 </template>
@@ -39,9 +39,9 @@ watch(open, (v) => {
   max-height: calc(100dvh - 2rem);
   margin: auto;
   padding: 1.25rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--ui-border-accented);
-  background: var(--color-gray-darkest);
+  border: 4px solid var(--tavern-brass-dim);
+  outline: 4px solid var(--tavern-edge);
+  background: var(--tavern-planks);
   color: var(--ui-text);
 }
 /* Stops scrolling in the dialog moving the page behind it */

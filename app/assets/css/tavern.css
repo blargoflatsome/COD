@@ -1,0 +1,189 @@
+/* Tavern Games' own theme: candlelit wood, brass and parchment instead of the site's colours.
+   Everything hangs off html.tavern, which app/layouts/tavern.vue sets. */
+html.tavern {
+  --tavern-night: #120a06;
+  --tavern-wood-dark: #2b1a10;
+  --tavern-wood: #38220f;
+  --tavern-seam: #22140c;
+  --tavern-wood-light: #996b4a;
+  --tavern-edge: #1d0f0e;
+  --tavern-brass-dim: #8f6238;
+  --tavern-ember: #ef7e19;
+  --tavern-red: #d2453a;
+  --tavern-sick: #8fb03a;
+  --tavern-parchment: #e3cf9f;
+  --tavern-parchment-light: #f3e4bd;
+  --tavern-stain: #c9ae7466;
+  --tavern-ink: #2b180d;
+  --tavern-ink-soft: #5f3f22;
+  --tavern-wax: #7d1f16;
+  --tavern-slate: #20282a;
+  --tavern-chalk: #f1eee0;
+  --tavern-link: #f3bd55;
+  --font-tavern: 'Jersey 15', 'Roboto', sans-serif;
+  /* Stepped corners, like the sprites' outlines */
+  --tavern-frame:
+    inset 0 0 0 4px var(--tavern-brass-dim),
+    0 -4px 0 var(--tavern-edge), 0 4px 0 var(--tavern-edge),
+    -4px 0 0 var(--tavern-edge), 4px 0 0 var(--tavern-edge),
+    0 10px 0 -2px #00000059;
+  --tavern-planks:
+    repeating-linear-gradient(0deg, var(--tavern-seam) 0 2px, transparent 2px 3rem),
+    repeating-linear-gradient(0deg, var(--tavern-wood) 0 3rem, var(--tavern-wood-dark) 3rem 6rem);
+
+  /* Nuxt UI's own colours, so its fields, menus and messages match */
+  --ui-radius: 0rem;
+  --ui-text: #ecdcb9;
+  --ui-text-toned: #ecdcb9;
+  --ui-text-muted: #cdb185;
+  --ui-text-dimmed: #a98d66;
+  --ui-text-highlighted: #fff3d3;
+  --ui-text-inverted: #241206;
+  --ui-bg: #1a100a;
+  --ui-bg-muted: #23160d;
+  --ui-bg-elevated: #422a16;
+  --ui-bg-accented: #56381f;
+  --ui-border: #5b3d22;
+  --ui-border-muted: #3d2814;
+  --ui-border-accented: #a57543;
+  --ui-secondary: #f0ae3a;
+  --ui-primary: #f0ae3a;
+  --ui-error: #ff9c86;
+  --ui-warning: #f5cc59;
+  --ui-success: #a9cc62;
+  /* main.css sizes page titles with this */
+  --page-title-size: clamp(1.75rem, 6vw, 2.5rem);
+  background: var(--tavern-night);
+  /* The pixel font is small for its size and has one weight. 0.528 is Roboto's own x-height, so
+     Roboto stays as it is and the pixel font grows to match. */
+  font-size-adjust: 0.528;
+  font-synthesis-weight: none;
+}
+html.tavern dialog { --page-title-size: 1.5rem; }
+
+@layer base {
+  html.tavern :is(h1, h2, h3, legend) {
+    font-family: var(--font-tavern);
+    color: var(--ui-text-highlighted);
+    text-transform: none;
+    letter-spacing: 0.01em;
+  }
+  html.tavern strong { color: var(--ui-text-highlighted); }
+  html.tavern a { color: var(--tavern-link); }
+  html.tavern a:hover { color: var(--ui-text-highlighted); }
+  html.tavern .parchment a:hover { text-decoration: underline; }
+}
+
+/* No layer from here on: other stylesheets on a page can load first and change the layers' order,
+   and these have to win over the site's and Nuxt UI's own rules */
+html.tavern .bg-default:not(.tavern-button) { background: var(--ui-bg); }
+
+/* The room: a dark plank wall with lamplight falling from above */
+.tavern-room {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background:
+    radial-gradient(ellipse 38rem 26rem at 15% 6rem, #ffb84a2e, transparent),
+    radial-gradient(ellipse 38rem 26rem at 85% 6rem, #ffb84a2e, transparent),
+    repeating-linear-gradient(90deg, #0d0704 0 3px, #24160d 3px 6px, #1c1009 6px 5.5rem);
+}
+.tavern-main {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 1.5rem 1rem 3rem;
+  overflow-x: clip;
+}
+html.tavern .tavern-main.bg-default { background: none; }
+.beam {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 0.25rem 1rem;
+  background: var(--tavern-planks);
+  border-bottom: 4px solid var(--tavern-edge);
+  box-shadow: 0 6px 0 #00000059;
+}
+.beam-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-family: var(--font-tavern);
+  font-size: 1.125rem;
+}
+.floor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 1rem;
+  background: var(--tavern-night);
+  border-top: 4px solid var(--tavern-edge);
+  color: var(--ui-text-muted);
+  font-size: 0.875rem;
+}
+.floor a { padding-block: 0.25rem; }
+
+/* A page's title: a wooden sign hanging from the beam on two ropes */
+.tavern-sign {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.75rem auto 1.75rem;
+  padding: 0.5rem 1.5rem 0.625rem;
+  background: var(--tavern-planks);
+  box-shadow: var(--tavern-frame);
+  text-align: center;
+  text-shadow: 0 3px 0 var(--tavern-edge);
+  overflow-wrap: anywhere;
+}
+.tavern-sign::before,
+.tavern-sign::after {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  width: 4px;
+  height: 2.5rem;
+  background: repeating-linear-gradient(0deg, #b48a4e 0 4px, #6f4d25 4px 8px);
+}
+.tavern-sign::before { left: 18%; }
+.tavern-sign::after { right: 18%; }
+
+.tavern-button {
+  font-family: var(--font-tavern);
+  font-size: 1.0625rem;
+  letter-spacing: 0.01em;
+}
+
+/* Long labels wrap instead of being cut off or pushing past a phone's edge */
+.tavern-button { max-width: 100%; }
+.tavern-button .truncate { white-space: normal; overflow-wrap: anywhere; }
+.tavern-button:is(.is-solid, .is-outline) {
+  min-height: 2.75rem;
+  box-shadow: inset 0 -4px 0 #0000004d, inset 0 3px 0 #ffffff33, 0 0 0 3px var(--tavern-edge);
+}
+.tavern-button:is(.is-solid, .is-outline):active:not(:disabled) {
+  translate: 0 2px;
+  box-shadow: inset 0 3px 0 #0000004d, 0 0 0 3px var(--tavern-edge);
+}
+.tavern-button.is-outline {
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+}
+.tavern-button.is-outline:hover:not(:disabled) { background: var(--ui-bg-accented); }
+.parchment .tavern-button.is-outline:hover:not(:disabled) { background: var(--tavern-parchment); }
+.tavern-button:disabled { opacity: 1; }
+.tavern-button.is-outline:disabled {
+  background: transparent;
+  color: var(--ui-text-muted);
+  box-shadow: 0 0 0 2px var(--ui-border);
+}
+.tavern-button:focus-visible {
+  outline: 3px solid var(--ui-text-highlighted);
+  outline-offset: 4px;
+}
+.parchment .tavern-button:focus-visible { outline-color: var(--tavern-ink); }

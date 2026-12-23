@@ -3,26 +3,26 @@
     <TavernBoard :board="view.board" :phase="view.phase" :round="view.round" :drink="view.drink" :feed="view.feed" />
 
     <div class="grid gap-6 lg:grid-cols-2">
-      <UCard>
+      <TavernPanel>
         <div class="flex flex-wrap items-center gap-4">
-          <img v-if="qr" :src="qr" alt="QR code to join this game" width="140" height="140" class="rounded-md">
-          <div class="space-y-1">
+          <img v-if="qr" :src="qr" alt="QR code to join this game" width="140" height="140" >
+          <div class="min-w-0 flex-1 basis-48 space-y-1">
             <p class="!my-0 text-muted">Room code</p>
-            <p class="!my-0 font-mono text-5xl font-bold tracking-widest text-white">{{ code }}</p>
+            <p class="!my-0 font-mono text-5xl font-bold tracking-widest text-highlighted">{{ code }}</p>
             <p class="!my-0 text-sm text-muted">Scan the code, or go to {{ host }}/tavern and type it in.</p>
-            <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-share" label="Share join link" @click="share(joinUrl, `Join ${view.title}`)" />
+            <TavernButton color="neutral" variant="outline" size="sm" icon="i-lucide-share" label="Share join link" @click="share(joinUrl, `Join ${view.title}`)" />
           </div>
         </div>
-      </UCard>
+      </TavernPanel>
 
-      <UCard>
+      <TavernPanel>
         <template #header>
           <h2 class="!my-0 text-lg">Rounds</h2>
         </template>
         <p class="!mt-0 text-muted">The drink: {{ drinkLabel(drink) }}</p>
         <p role="status">{{ statusText }}</p>
         <div class="flex flex-wrap gap-2">
-          <UButton
+          <TavernButton
             v-if="view.phase === 'lobby' || view.phase === 'between'"
             color="secondary"
             size="lg"
@@ -31,33 +31,33 @@
             :label="view.phase === 'lobby' ? 'Start the first round' : 'Start the next round'"
             @click="act({ type: 'start-round' })"
           />
-          <UButton v-if="view.vote" color="neutral" variant="outline" size="lg" label="Close the vote now" @click="act({ type: 'close-vote' })" />
-          <UButton v-if="view.phase !== 'over'" color="neutral" variant="ghost" size="lg" label="End the game" @click="end" />
+          <TavernButton v-if="view.vote" color="neutral" variant="outline" size="lg" label="Close the vote now" @click="act({ type: 'close-vote' })" />
+          <TavernButton v-if="view.phase !== 'over'" color="neutral" variant="ghost" size="lg" label="End the game" @click="end" />
         </div>
-      </UCard>
+      </TavernPanel>
     </div>
 
-    <UCard v-if="npcOffers.length || npcVoters.length">
+    <TavernPanel v-if="npcOffers.length || npcVoters.length">
       <template #header>
         <h2 class="!my-0 text-lg">Your NPCs</h2>
       </template>
       <ul class="!my-0 space-y-3 !pl-0 list-none">
         <li v-for="o in npcOffers" :key="`${o.npc.id}-${o.from}`" class="!my-0 flex flex-wrap items-center justify-between gap-2">
-          <span>{{ name(o.from) }} bought <strong class="text-white">{{ o.npc.name }}</strong> a round.</span>
+          <span>{{ name(o.from) }} bought <strong class="text-highlighted">{{ o.npc.name }}</strong> a round.</span>
           <span class="flex gap-2">
-            <UButton color="secondary" size="sm" :label="`${o.npc.name} chugs it`" @click="act({ type: 'npc-answer', seat: o.npc.id, from: o.from, accept: true })" />
-            <UButton color="neutral" variant="outline" size="sm" :label="`${o.npc.name} refuses`" @click="act({ type: 'npc-answer', seat: o.npc.id, from: o.from, accept: false })" />
+            <TavernButton color="secondary" size="sm" :label="`${o.npc.name} chugs it`" @click="act({ type: 'npc-answer', seat: o.npc.id, from: o.from, accept: true })" />
+            <TavernButton color="neutral" variant="outline" size="sm" :label="`${o.npc.name} refuses`" @click="act({ type: 'npc-answer', seat: o.npc.id, from: o.from, accept: false })" />
           </span>
         </li>
         <li v-for="n in npcVoters" :key="n.id" class="!my-0 flex flex-wrap items-center justify-between gap-2">
-          <span><strong class="text-white">{{ n.name }}</strong>: switch to {{ drinkById(view.vote!.drink).name }}?</span>
+          <span><strong class="text-highlighted">{{ n.name }}</strong>: switch to {{ drinkById(view.vote!.drink).name }}?</span>
           <span class="flex gap-2">
-            <UButton color="secondary" size="sm" :label="`${n.name} votes yes`" @click="act({ type: 'npc-vote', seat: n.id, yes: true })" />
-            <UButton color="neutral" variant="outline" size="sm" :label="`${n.name} votes no`" @click="act({ type: 'npc-vote', seat: n.id, yes: false })" />
+            <TavernButton color="secondary" size="sm" :label="`${n.name} votes yes`" @click="act({ type: 'npc-vote', seat: n.id, yes: true })" />
+            <TavernButton color="neutral" variant="outline" size="sm" :label="`${n.name} votes no`" @click="act({ type: 'npc-vote', seat: n.id, yes: false })" />
           </span>
         </li>
       </ul>
-    </UCard>
+    </TavernPanel>
 
     <div v-if="view.alerts.length" class="space-y-2" role="alert">
       <UAlert
@@ -72,14 +72,14 @@
       />
     </div>
 
-    <UCard>
+    <TavernPanel>
       <template #header>
         <h2 class="!my-0 text-lg">Real scores</h2>
       </template>
       <ul class="!my-0 divide-y divide-default !pl-0 list-none">
         <li v-for="s in view.seats" :key="s.id" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-3">
           <span>
-            <strong class="text-white">{{ s.name }}</strong>
+            <strong class="text-highlighted">{{ s.name }}</strong>
             <UBadge v-if="s.npc" class="ml-2" color="neutral" variant="outline" label="NPC" />
             <UBadge v-else-if="!s.claimed" class="ml-2" color="neutral" variant="outline" label="Not joined" />
             <span class="block text-sm">Drunk Score {{ s.ds }}: {{ STAGES[s.stage]!.look }}</span>
@@ -89,7 +89,7 @@
             <span v-if="nextText(s)" class="block text-sm text-muted">Next save: {{ nextText(s) }}</span>
           </span>
           <span class="flex flex-wrap gap-2">
-            <UButton
+            <TavernButton
               v-if="view.phase !== 'over'"
               color="neutral"
               variant="outline"
@@ -98,7 +98,7 @@
               :label="`Edit ${s.name}`"
               @click="openEdit(s)"
             />
-            <UButton
+            <TavernButton
               v-if="s.npc && view.phase !== 'over' && !s.passedOut"
               color="neutral"
               variant="outline"
@@ -107,7 +107,7 @@
               :label="`Cheat as ${s.name}`"
               @click="openCheat(s)"
             />
-            <UButton
+            <TavernButton
               v-if="s.npc && s.lie !== null"
               color="neutral"
               variant="outline"
@@ -115,7 +115,7 @@
               :label="`${s.name} drops the lie`"
               @click="act({ type: 'npc-drop-lie', seat: s.id })"
             />
-            <UButton
+            <TavernButton
               v-if="view.phase === 'round' && (s.npc || s.claimed) && !s.out && (!s.drank || s.offerIds.length)"
               color="neutral"
               variant="outline"
@@ -126,9 +126,9 @@
           </span>
         </li>
       </ul>
-    </UCard>
+    </TavernPanel>
 
-    <UCard>
+    <TavernPanel>
       <template #header>
         <h2 class="!my-0 text-lg">What happened</h2>
       </template>
@@ -137,7 +137,7 @@
           <span class="text-muted">{{ l.round ? `R${l.round}` : 'Start' }}</span> {{ l.text }}
         </li>
       </ol>
-    </UCard>
+    </TavernPanel>
 
     <TavernDialog v-model="editOpen" :title="`Edit ${editing?.name ?? ''}`">
       <form :id="formId" novalidate class="space-y-4" @submit.prevent="saveEdit">
@@ -154,11 +154,11 @@
             />
           </UFormField>
         </div>
-        <URadioGroup v-model="editNext" legend="Next Con save" orientation="horizontal" :items="NEXT_SAVES" />
+        <URadioGroup v-model="editNext" legend="Next Con save" orientation="horizontal" :ui="{ fieldset: 'flex-wrap' }" :items="NEXT_SAVES" />
         <p class="!my-0 text-sm text-muted">A new Drunk Score just takes effect: no roleplay prompt, and fakes hold. 10 or more puts them out.</p>
       </form>
       <template #actions>
-        <UButton type="submit" :form="formId" color="secondary" label="Save" />
+        <TavernButton type="submit" :form="formId" color="secondary" label="Save" />
       </template>
     </TavernDialog>
 
@@ -177,7 +177,7 @@
         <p class="!my-0 text-sm text-muted">Everyone else checks with their passive score. You'll see how it went in your alerts.</p>
       </template>
       <template #actions>
-        <UButton color="secondary" label="Try it" :disabled="!cheat" @click="tryCheat" />
+        <TavernButton color="secondary" label="Try it" :disabled="!cheat" @click="tryCheat" />
       </template>
     </TavernDialog>
   </div>

@@ -52,18 +52,18 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <style scoped>
 .face {
-  fill: var(--color-slatePrimary-600);
-  stroke: var(--color-slatePrimary-300);
+  fill: var(--tavern-wax);
+  stroke: var(--ui-secondary);
   stroke-width: 2;
 }
 .edge {
   fill: none;
-  stroke: var(--color-slatePrimary-300);
+  stroke: var(--ui-secondary);
   stroke-width: 1;
   opacity: 0.5;
 }
 .num {
-  font: 700 18px sans-serif;
+  font: 700 18px var(--font-tavern);
   fill: var(--color-white);
 }
 .die { transform-origin: center; }

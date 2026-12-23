@@ -55,8 +55,8 @@ The pub games from the Mini-Games page, played live on everyone's phones. Only t
 1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Sleight of Hand, Deception, Performance, Passive Perception and Passive Insight, whether they have advantage on saves against poison or are immune to poison, and their look (species, class, colours).
 2. Make a setup ahead of time: the drink, who's playing, NPCs (they roll on their own once every player has drunk, before anyone whose toast went well) and the RP prompts for that scene.
 3. **Start game** opens a room with a 4-letter code and a QR code. Players scan it (or type the code at `/tavern`), pick their character, check their numbers and pick their look. A party member's look is saved back to the party, so it stays the same every game. No accounts.
-4. You start each round. Players drink (or chug once a game), toast, buy rounds, vote to change the drink between rounds, and cheat. Your screen shows everyone seated round the table, drinking when they roll, plus the real Drunk Scores, mugs that were spiked or watered, fakes, NPC choices (bought rounds, votes), secret alerts and the full roll log. **Cheat as …** on an NPC plays any cheat for them, with the same checks; the result shows in your alerts. **Edit** on any character changes their numbers, Drunk Score and whether their next save has advantage or disadvantage.
-5. **For now your game screen is also the shared screen** everyone watches, which is handy for testing. The last build step splits it: the shared screen shows only the table, and your own phone shows what happened, the next-round button and the real scores.
+4. You start each round. Players drink (or chug once a game), toast, buy rounds, vote to change the drink between rounds, and cheat. Your screen shows everyone sitting at the bar, drinking when they roll, plus the real Drunk Scores, mugs that were spiked or watered, fakes, NPC choices (bought rounds, votes), secret alerts and the full roll log. **Cheat as …** on an NPC plays any cheat for them, with the same checks; the result shows in your alerts. **Edit** on any character changes their numbers, Drunk Score and whether their next save has advantage or disadvantage.
+5. **For now your game screen is also the shared screen** everyone watches, which is handy for testing. The last build step splits it: the shared screen shows only the bar, and your own phone shows what happened, the next-round button and the real scores.
 6. A room shuts an hour after the last action and nothing is kept. **Clear all** (or ✕ on one game) takes old games off your Running games list.
 
 **How it fits together**
@@ -64,6 +64,12 @@ The pub games from the Mini-Games page, played live on everyone's phones. Only t
 - Rules and what each phone sees: plain TS in `shared/tavern/` (drinking contest, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`.
 - Live rooms: a Cloudflare Worker with one Durable Object per room, in `workers/tavern/`. Every die is rolled there.
 - The site: pages in `app/pages/tavern/`, components in `app/components/tavern/`, the connection in `app/composables/useTavern.ts`, the DM's API in `server/api/tavern/` and `server/utils/tavern.ts`. The party, setups and running games are kept in Netlify Blobs (`.data/tavern` in dev).
+
+**The look**
+
+- Tavern pages have their own theme, not the site's: colours, fonts and shared pieces are in `app/assets/css/tavern.css`, switched on by the layout `app/layouts/tavern.vue`. Give a new tavern page `layout: 'tavern'`, and use `TavernPanel` and `TavernButton`.
+- Characters are Liberated Pixel Cup (LPC) pixel art. `shared/tavern/looks.ts` says which layers each species and class wears; `app/utils/tavern/` draws them, the bar and the drunk stages.
+- All the layers are in one picture, `public/images/tavern/lpc.webp`. To add or change one, edit `LAYERS` in `scripts/lpc-atlas.mjs` and run `node scripts/lpc-atlas.mjs`. It also writes `shared/tavern/lpc.json`, which fills the credits page (`/tavern/credits`), and stops if a layer isn't CC0, CC-BY or OGA-BY.
 
 **Running it locally**
 

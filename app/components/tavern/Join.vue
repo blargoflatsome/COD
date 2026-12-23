@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <UCard>
+    <TavernPanel>
       <template #header>
         <h2 class="!my-0 text-lg">Who are you?</h2>
       </template>
@@ -14,24 +14,26 @@
         />
         <p class="!my-0 text-sm text-muted">Fix any number that's out of date and pick your look, then join.<template v-if="picked.id"> Your look is kept for next time.</template></p>
         <div class="flex flex-wrap gap-2">
-          <UButton type="submit" color="secondary" size="lg" :label="picked.id ? `Join as ${picked.name}` : 'Join'" />
-          <UButton color="neutral" variant="ghost" size="lg" label="Back" @click="picked = null" />
+          <TavernButton type="submit" color="secondary" size="lg" :label="picked.id ? `Join as ${picked.name}` : 'Join'" />
+          <TavernButton color="neutral" variant="ghost" size="lg" label="Back" @click="picked = null" />
         </div>
       </form>
       <div v-else class="space-y-3">
         <p v-if="!open.length" class="!my-0 text-muted">Every character has been taken.</p>
-        <ul v-else class="!my-0 flex flex-col gap-2 !pl-0 list-none">
-          <li v-for="c in open" :key="c.id" class="!my-0">
-            <UButton color="neutral" variant="outline" size="lg" block :label="c.name" @click="pick(c)" />
+        <ul v-else class="!my-0 grid grid-cols-2 gap-4 !pl-0 list-none sm:grid-cols-3">
+          <li v-for="c in open" :key="c.id" class="!my-0 flex flex-col items-center gap-3 pt-2">
+            <TavernAvatar :avatar="c.avatar ?? defaultAvatar(c.name)" :stage="0" still class="w-32" />
+            <TavernButton color="neutral" variant="outline" size="lg" block :label="c.name" @click="pick(c)" />
           </li>
         </ul>
-        <UButton color="neutral" variant="ghost" size="lg" icon="i-lucide-user-plus" label="Someone else" @click="pick(null)" />
+        <TavernButton color="neutral" variant="ghost" size="lg" icon="i-lucide-user-plus" label="Someone else" @click="pick(null)" />
       </div>
-    </UCard>
+    </TavernPanel>
   </div>
 </template>
 
 <script setup lang="ts">
+import { defaultAvatar } from '#shared/tavern/avatar'
 import { blankCharacter, type Character } from '#shared/tavern/character'
 
 // The join screen: pick a character from the DM's setup (or type a new one) and check the numbers
