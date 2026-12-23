@@ -68,12 +68,8 @@ const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 const { width } = useElementSize(sea)
 const { height: windowHeight } = useWindowSize({ initialHeight: 900 })
 const height = computed(() => COAST + LANE * props.view.board.length)
-// Whole screen pixels per sprite pixel, and small enough that every ship shows at once
-const scale = computed(() => {
-  const dpr = import.meta.client ? window.devicePixelRatio || 1 : 1
-  const most = Math.min(4, width.value / 240, windowHeight.value * 0.6 / height.value)
-  return Math.max(1, Math.floor(most * dpr) / dpr)
-})
+// Small enough that every ship shows at once
+const scale = computed(() => wholePixels(Math.min(4, width.value / 240, windowHeight.value * 0.6 / height.value)))
 const logicalWidth = computed(() => Math.max(90, Math.floor(width.value / scale.value)))
 
 const ships = new Map<string, Longship>()

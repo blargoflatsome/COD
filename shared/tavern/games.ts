@@ -8,8 +8,8 @@ import { asRecord, type Actor } from './table'
 import { dmView, playerView, screenView, type DrinkingView } from './views'
 
 export const GAMES = [
-  { id: 'drinking', name: 'Drinking contest' },
-  { id: 'bronze', name: 'Bronze Horde' },
+  { id: 'drinking', name: 'Drinking contest', icon: 'mug', about: 'Last one who hasn\'t vomited or passed out wins.' },
+  { id: 'bronze', name: 'Bronze Horde', icon: 'ship', about: 'Raid with 3d6. First to exactly 100 wins the pot.' },
 ] as const
 export type GameId = typeof GAMES[number]['id']
 /** The game with this id, or the drinking contest (setups saved before there were others). */

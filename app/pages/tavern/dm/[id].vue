@@ -11,7 +11,7 @@
             <UFormField label="Name">
               <UInput v-model="setup.title" :maxlength="TITLE_MAX" class="w-full" />
             </UFormField>
-            <UFormField v-if="setup.game === 'bronze'" label="Stake" :error="stakeError" help="Gold each person puts in the pot. 0 for none. Players can add more during the game.">
+            <UFormField v-if="setup.game === 'bronze'" label="Stake" :error="stakeError || undefined" help="Gold each person puts in the pot. 0 for none. Players can add more during the game.">
               <UInput id="stake" v-model.number="setup.stake" type="number" inputmode="numeric" min="0" :max="STAKE_MAX" class="w-full" />
             </UFormField>
             <UFormField v-else label="The drink" help="Sets the Con save DC and the points a failed save adds.">
