@@ -15,6 +15,7 @@
               <UInput id="stake" v-model.number="setup.stake" type="number" inputmode="numeric" min="0" :max="STAKE_MAX" class="w-full" />
             </UFormField>
             <p v-else-if="setup.game === 'threes'" class="!my-0 text-sm text-muted">You type the stake before each round.</p>
+            <p v-else-if="setup.game === 'arm'" class="!my-0 text-sm text-muted">A knockout tournament: lose once and you're out. The party goes first in the bracket, then NPCs.</p>
             <UFormField v-else label="The drink" help="Sets the Con save DC and the points a failed save adds.">
               <USelect v-model="setup.drink" :items="drinks" class="w-full" />
             </UFormField>
@@ -42,7 +43,7 @@
           <template #header>
             <h2 class="!my-0 text-lg">NPCs</h2>
           </template>
-          <p class="!mt-0 text-sm text-muted">{{ setup.game === 'drinking' ? 'They drink and roll on their own.' : 'They throw on their own as the players do, and you can cheat for them.' }} When one catches a cheat, only you are told.</p>
+          <p class="!mt-0 text-sm text-muted">{{ npcHelp }}</p>
           <div class="space-y-4">
             <TavernCharacterForm
               v-for="(n, i) in setup.npcs"
@@ -56,6 +57,12 @@
               <UFormField v-if="setup.game === 'bronze'" label="Banks at" :help="`Stops at this many villages or more (${BANK_AT.min} to ${BANK_AT.max}).`">
                 <UInput v-model.number="setup.bankAt[n.id]" type="number" inputmode="numeric" :min="BANK_AT.min" :max="BANK_AT.max" class="w-full" />
               </UFormField>
+              <template v-if="setup.game === 'arm'">
+                <UFormField label="Style" help="Aggressive pushes, and slams when they can. Defensive holds to tire a rival out, then pushes.">
+                  <USelect v-model="setup.style[n.id]" :items="styles" class="w-full" />
+                </UFormField>
+                <UCheckbox v-model="setup.wouldCheat[n.id]" label="Would cheat" />
+              </template>
               <TavernButton color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2" :label="`Remove ${n.name || 'this NPC'}`" @click="setup.npcs.splice(i, 1)" />
             </TavernCharacterForm>
             <TavernButton color="neutral" variant="outline" icon="i-lucide-plus" label="Add an NPC" @click="addNpc" />
@@ -91,6 +98,7 @@
 </template>
 
 <script setup lang="ts">
+import { ARM_STYLES } from '#shared/tavern/arm'
 import { BANK_AT } from '#shared/tavern/bronze'
 import { blankCharacter, type Character } from '#shared/tavern/character'
 import { DRINKS } from '#shared/tavern/drinking'
@@ -117,6 +125,14 @@ const badName = ref('')
 const stakeError = ref('')
 const busy = ref(false)
 const numbers = computed(() => gameById(setup.value?.game).numbers)
+const npcHelp = computed(() => {
+  switch (setup.value?.game) {
+    case 'arm': return 'They pick and roll on their own, and cheat if you say they would. Matches between two NPCs play out by themselves.'
+    case 'drinking': return 'They drink and roll on their own. When one catches a cheat, only you are told.'
+    default: return 'They throw on their own as the players do, and you can cheat for them. When one catches a cheat, only you are told.'
+  }
+})
+const styles = ARM_STYLES.map(s => ({ label: s.label, value: s.id }))
 const drinks = DRINKS.map(d => ({ label: drinkLabel(d), value: d.id }))
 
 onMounted(async () => {
@@ -129,6 +145,8 @@ onMounted(async () => {
 function addNpc() {
   const npc = blankCharacter(crypto.randomUUID())
   setup.value!.bankAt[npc.id] = BANK_AT.start
+  setup.value!.style[npc.id] = 'mixed'
+  setup.value!.wouldCheat[npc.id] = false
   setup.value!.npcs.push(npc)
 }
 

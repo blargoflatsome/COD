@@ -48,11 +48,11 @@ Where it lives: pages in `app/pages/schedule/`, the calendar in `app/components/
 
 ## Tavern Games (`/tavern`)
 
-The pub games from the Mini-Games page, played live on everyone's phones. The drinking contest, Bronze Horde and Threes Away so far. The full design is the "Tavern games for the COD site" doc.
+The pub games from the Mini-Games page, played live on everyone's phones. The drinking contest, Bronze Horde, Threes Away and Arm Wrestle so far. The full design is the "Tavern games for the COD site" doc.
 
 **Game night** (the drinking contest; the other games' differences are below)
 
-1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Sleight of Hand, Deception, Performance, Passive Perception, Passive Insight and Proficiency Bonus, whether they have advantage on saves against poison or are immune to poison, and their look (species, class, colours).
+1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Str modifier, Sleight of Hand, Deception, Performance, Insight, Passive Perception, Passive Insight and Proficiency Bonus, whether they have advantage on saves against poison or are immune to poison, and their look (species, class, colours).
 2. Pick a game to see its setups, and make one ahead of time: the drink, who's playing, NPCs (they roll on their own once every player has drunk, before anyone whose toast went well) and the RP prompts for that scene.
 3. **Start** opens a room with a 4-letter code and turns the device you're signed in on into your DM phone. (To move to another device, sign in there and pick the game under Running games.) On the screen everyone watches, go to `/tavern`, type the code and choose **Shared screen** (`/tavern/<code>/screen`). It shows the bar, the code and a QR code, nothing else, and needs no sign-in. The room never sends it anything secret, so it doesn't matter who opens it. Players scan the QR code (or type the code at `/tavern`), pick their character, check their numbers and pick their look. A party member's look is saved back to the party while your DM phone is open, so it stays the same every game. No accounts.
 4. You start each round. Players drink (or chug once a game), toast, buy rounds, vote to change the drink between rounds, and cheat. A player's phone doesn't show the bar; that's on the shared screen, where everyone drinks when they roll. It fits one screen: name, Drunk Score and whose turn it is at the top, anything needing an answer (alerts, bought rounds, votes, prompts) right under that, one at a time, and Drink, Moves and Cheats tabs at the bottom.
@@ -74,9 +74,17 @@ The pub games from the Mini-Games page, played live on everyone's phones. The dr
 - NPCs keep 3s and 1s, or their lowest die, as the players throw. The one cheat is **Turn a die**, once a round. To cheat for an NPC, use **Cheat** in Scores before the last player finishes, since NPCs then finish by themselves. **Skip** puts someone out of the round and leaves their stake in.
 - Your phone shows everyone's dice. The shared screen only shows how many each player has kept, and their score once they finish.
 
+**Arm Wrestle**
+
+- Make a setup with **New Arm Wrestle setup**: who's playing, and for each NPC their style (Mixes it up, Aggressive or Defensive) and whether they would cheat.
+- It's a knockout tournament. **Start the tournament** draws the bracket: the party in order, then NPCs, with free passes through the first round if the numbers don't fit. You start each match. The last winner is champion and the game ends.
+- Players pick Push, Slam or Hold on their phones. A move locks in when it's tapped, and both show at once. NPCs pick and cheat by themselves, and a match between two NPCs plays out in one go; the shared screen shows it clash by clash.
+- Someone who joins during the first round takes on a person with a free pass. If there's no such spot, or the second round has started, they watch.
+- Your phone shows both moves and every cheat. The shared screen and the rival's phone get a move only once both have picked. They never show the dice, since the sums would give an elbow off the table away. **Skip** puts a wrestler out, and their rival goes through.
+
 **How it fits together**
 
-- Rules and what each phone sees: plain TS in `shared/tavern/` (`drinking.ts`, `bronze.ts`, `threes.ts`, what they share in `table.ts` and `pot.ts`, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a drinking cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`. To add a game, add it to `shared/tavern/games.ts` (its name, icon and one-line description there fill the DM's game picker).
+- Rules and what each phone sees: plain TS in `shared/tavern/` (`drinking.ts`, `bronze.ts`, `threes.ts`, `arm.ts` and its `bracket.ts`, what they share in `table.ts` and `pot.ts`, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a drinking cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`. To add a game, add it to `shared/tavern/games.ts` (its name, icon and one-line description there fill the DM's game picker).
 - Live rooms: a Cloudflare Worker with one Durable Object per room, in `workers/tavern/`. Every die is rolled there.
 - The site: pages in `app/pages/tavern/`, components in `app/components/tavern/`, the connection in `app/composables/useTavern.ts`, the DM's API in `server/api/tavern/` and `server/utils/tavern.ts`. The party, setups and running games are kept in Netlify Blobs (`.data/tavern` in dev).
 

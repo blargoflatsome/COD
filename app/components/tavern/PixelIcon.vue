@@ -15,6 +15,7 @@ const ART = {
   vote: ['............', '.ffffffffff.', '.fddddddddf.', '.ffffffffff.', '.fddddffrrf.', '.ffffffrrff.', '.frrffrrfff.', '.ffrrrrffff.', '.fffrrfffff.', '.ffffffffff.', '..f.ff.ff.f.', '............'],
   dice: ['............', '.ffffffff...', '.fddffddf...', '.fddffddf...', '.ffffffff...', '.fddffddfrrr', '.fddffddfrfr', '.ffffffffrrr', '....rrrrrrrr', '....rfrrrrfr', '....rrrrrrrr', '............'],
   ship: ['.....w......', '..rrrwfff...', '..rrrwfff...', '..rrrwfff...', '..rrrwfff..w', '..rrrwfff.ww', '.....w.....w', 'w....w....ww', 'wwwwwwwwwwww', '.wbwwbwwbww.', '..wwwwwwww..', '............'],
+  arm: ['............', '....ffff....', '...ffffff...', '...fdfdff...', '...ffffff...', '..www..rrr..', '..www..rrr..', '.www....rrr.', '.www....rrr.', 'www......rrr', 'bbbbbbbbbbbb', '............'],
   cheat: ['..........ff', '.........fff', '........fff.', '.......fff..', '......fff...', '.b...fff....', '..b.fff.....', '...bff......', '...bb.......', '..ww.b......', '.ww...b.....', 'rr..........'],
 }
 const props = defineProps<{ name: keyof typeof ART }>()

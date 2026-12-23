@@ -6,12 +6,15 @@ export interface Character {
   name: string
   avatar: Avatar
   con: number
+  /** Strength modifier, for arm wrestling. */
+  str: number
   sleight: number
   deception: number
   performance: number
+  insight: number
   passivePerception: number
   passiveInsight: number
-  /** Proficiency Bonus, for turning a die in the dice games. */
+  /** Proficiency Bonus, for turning a die in the dice games and lifting an elbow in Arm Wrestle. */
   prof: number
   /** Always rolls the drink save with advantage. */
   poisonAdvantage: boolean
@@ -35,9 +38,11 @@ export const NAME_MAX = 40
 /** The numbers each character needs, in form order (Tavern Games spec "Characters"). */
 export const CHARACTER_FIELDS: { key: CharacterNumber, label: string, min: number, max: number, start: number }[] = [
   { key: 'con', label: 'Con save', min: -5, max: 20, start: 0 },
+  { key: 'str', label: 'Str modifier', min: -5, max: 20, start: 0 },
   { key: 'sleight', label: 'Sleight of Hand', min: -5, max: 20, start: 0 },
   { key: 'deception', label: 'Deception', min: -5, max: 20, start: 0 },
   { key: 'performance', label: 'Performance', min: -5, max: 20, start: 0 },
+  { key: 'insight', label: 'Insight', min: -5, max: 20, start: 0 },
   { key: 'passivePerception', label: 'Passive Perception', min: 1, max: 40, start: 10 },
   { key: 'passiveInsight', label: 'Passive Insight', min: 1, max: 40, start: 10 },
   { key: 'prof', label: 'Proficiency Bonus', min: 0, max: 9, start: 2 },
@@ -47,6 +52,7 @@ export const CHARACTER_FIELDS: { key: CharacterNumber, label: string, min: numbe
 export const DRINKING_NUMBERS: CharacterNumber[] = ['con', 'sleight', 'deception', 'performance', 'passivePerception', 'passiveInsight']
 /** Bronze Horde and Threes Away. */
 export const DICE_NUMBERS: CharacterNumber[] = ['sleight', 'passivePerception', 'prof']
+export const ARM_NUMBERS: CharacterNumber[] = ['str', 'sleight', 'deception', 'performance', 'insight', 'passivePerception', 'passiveInsight', 'prof']
 
 export const SKILL_LABELS: Record<Skill, string> = {
   sleight: 'Sleight of Hand',

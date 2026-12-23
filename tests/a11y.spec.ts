@@ -271,4 +271,76 @@ test.describe('Tavern Games pages', () => {
     await page.request.delete(`/api/tavern/games/${game.code}`)
     await page.request.delete(`/api/tavern/setups/${id}`)
   })
+
+  test('Arm Wrestle setup, DM, shared screen and player pages meet WCAG 2.2 AA', async ({ page, browser }) => {
+    await page.goto('/auth/dev')
+    const { id } = await (await page.request.post('/api/tavern/setups', { data: { game: 'arm' } })).json()
+    const npcs = [{ id: 'npc-axe', name: 'Axe Npc' }, { id: 'npc-two', name: 'https://example.com/a-very-long-name' }]
+    await page.request.put(`/api/tavern/setups/${id}`, { data: { game: 'arm', title: 'Axe arms', characterIds: [], npcs, style: { 'npc-axe': 'defensive' }, wouldCheat: { 'npc-axe': true } } })
+    await page.goto(`/tavern/dm/${id}`)
+    await expect(page.getByRole('combobox', { name: 'Style' }).first()).toHaveText('Defensive')
+    await expect(page.getByRole('checkbox', { name: 'Would cheat' }).first()).toBeChecked()
+    await expectNoViolations(page)
+    const game = await (await page.request.post('/api/tavern/games', { data: { setupId: id } })).json()
+    await page.goto(`/tavern/${game.code}`)
+
+    const phone = await (await browser.newContext()).newPage()
+    await phone.goto(`/tavern/${game.code}`)
+    await phone.getByRole('button', { name: 'Someone else' }).click()
+    await phone.getByLabel('Name').fill('Axe Ava')
+    // So strong that she wins every clash, whatever the dice do
+    await phone.getByLabel('Str modifier').fill('20')
+    await phone.getByRole('button', { name: 'Join', exact: true }).click()
+    const screen = await (await browser.newContext()).newPage()
+    await screen.goto(`/tavern/${game.code}/screen`)
+    await expect(page.getByText('1 player joined')).toBeVisible()
+    await expectNoViolations(screen)
+
+    // Three wrestlers: Ava meets the first NPC, and the other has a free pass
+    await page.getByRole('button', { name: 'Start the tournament' }).click()
+    await expect(screen.getByText('Semi-final 1', { exact: true })).toBeVisible()
+    await expect(screen.getByText('Free pass')).toBeVisible()
+    await expect(phone.getByRole('button', { name: /^Push/ })).toBeVisible()
+    for (const p of [page, phone, screen]) await expectNoViolations(p)
+    for (const p of [page, phone])
+      expect(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+
+    // A cheat, then a move. Winning with Hold moves the arm 1 at most, so there's always another clash
+    await phone.getByRole('tab', { name: 'Cheats' }).press('Enter')
+    await phone.getByRole('button', { name: /^Trash talk/ }).click()
+    await expect(phone.getByRole('dialog', { name: 'Trash talk' })).toBeVisible()
+    await expectNoViolations(phone)
+    await phone.getByRole('button', { name: /^Try it/ }).click()
+    await expect(phone.getByText(/\(Performance: /)).toBeVisible()
+    await phone.getByRole('button', { name: /^Hold/ }).click()
+    await expect(phone.getByRole('region', { name: 'The last clash' })).toBeVisible()
+    await expect(screen.getByText(/^(A tie on|.+ wins the clash)/)).toBeVisible()
+    for (const p of [page, phone, screen]) await expectNoViolations(p)
+    await phone.getByRole('tab', { name: 'Bracket' }).press('Enter')
+    await page.getByRole('tab', { name: 'Bracket' }).press('Enter')
+    // At 320 px nothing pushes the page sideways, even with a long name
+    for (const p of [page, phone, screen]) {
+      await expectNoViolations(p)
+      await p.setViewportSize({ width: 320, height: 640 })
+      expect(await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    }
+
+    // Skipping the NPC sends Ava through to the final
+    await page.getByRole('tab', { name: 'Table' }).press('Enter')
+    page.on('dialog', d => d.accept())
+    await page.getByRole('button', { name: 'Edit Axe Npc' }).click()
+    await expect(page.getByRole('dialog', { name: 'Edit Axe Npc' }).getByLabel('Str modifier')).toHaveValue('0')
+    await expectNoViolations(page)
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await page.getByRole('button', { name: 'Skip Axe Npc' }).click()
+    await page.getByRole('button', { name: 'Start the next match' }).click()
+    await expect(screen.locator('.slate').getByText('Final', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Skip https://' }).click()
+    await expect(phone.getByText('You win! You\'re the champion.')).toBeVisible()
+    await expect(screen.getByText(/Axe Ava is the champion!/)).toBeVisible()
+    for (const p of [page, phone, screen]) await expectNoViolations(p)
+
+    await page.request.delete(`/api/tavern/games/${game.code}`)
+    await page.request.delete(`/api/tavern/setups/${id}`)
+  })
 })

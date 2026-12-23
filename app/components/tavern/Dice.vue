@@ -15,12 +15,12 @@
 </template>
 
 <script setup lang="ts">
-import type { SaveResult } from '#shared/tavern/drinking'
+import type { D20Roll } from '#shared/tavern/dice'
 
 // A d20 that tumbles for a moment, then lands on the roll the game room already made
 // (rules and rolls stay in shared/tavern). The words beside it say the same thing, so it's
 // decoration: hidden from screen readers, and still under reduced motion or Pause.
-const props = defineProps<{ save: SaveResult, sips: number, still: boolean }>()
+const props = defineProps<{ save: Pick<D20Roll, 'rolls' | 'natural'>, sips: number, still: boolean }>()
 
 const { rolling, faces } = useTumble(() => props.sips, () => props.save.rolls.length, 20, () => props.still)
 // With advantage or disadvantage, the die that counted (the first one if both match)
