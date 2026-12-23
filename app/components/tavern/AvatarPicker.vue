@@ -1,6 +1,6 @@
 <template>
   <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
-    <TavernAvatar :avatar="model" :stage="0" still class="h-36 w-32 shrink-0 self-center rounded-md bg-black" />
+    <TavernAvatar :avatar="model" :stage="0" still class="m-2 w-32 shrink-0 self-center sm:self-start" />
     <div class="grid flex-1 gap-3">
       <div class="grid grid-cols-2 gap-3">
         <UFormField label="Species">
@@ -11,21 +11,21 @@
         </UFormField>
       </div>
       <fieldset>
-        <legend class="mb-1 text-sm font-medium text-white">{{ model.species === 'dragonborn' ? 'Scales' : 'Skin' }}</legend>
+        <legend class="mb-1 text-sm font-medium text-highlighted">{{ model.species === 'dragonborn' ? 'Scales' : 'Skin' }}</legend>
         <div class="flex flex-wrap gap-2">
-          <label v-for="(c, i) in skins" :key="c.color" class="swatch">
+          <label v-for="(c, i) in skins" :key="c.label" class="swatch">
             <input v-model="model.skin" type="radio" :name="`${idBase}-skin`" :value="i" class="sr-only">
-            <span class="dot" :style="{ background: `var(${c.color})` }" aria-hidden="true" />
+            <span class="dot" :style="{ background: swatch(c.ramp) }" aria-hidden="true" />
             {{ c.label }}
           </label>
         </div>
       </fieldset>
       <fieldset v-if="!HAIRLESS.includes(model.species)">
-        <legend class="mb-1 text-sm font-medium text-white">Hair</legend>
+        <legend class="mb-1 text-sm font-medium text-highlighted">Hair</legend>
         <div class="flex flex-wrap gap-2">
-          <label v-for="(c, i) in HAIR" :key="c.color" class="swatch">
+          <label v-for="(c, i) in HAIR" :key="c.label" class="swatch">
             <input v-model="model.hair" type="radio" :name="`${idBase}-hair`" :value="i" class="sr-only">
-            <span class="dot" :style="{ background: `var(${c.color})` }" aria-hidden="true" />
+            <span class="dot" :style="{ background: swatch(c.ramp) }" aria-hidden="true" />
             {{ c.label }}
           </label>
         </div>
@@ -35,7 +35,7 @@
 </template>
 
 <script setup lang="ts">
-import { CLASSES, HAIR, HAIRLESS, SPECIES, skinsFor, type Avatar } from '#shared/tavern/avatar'
+import { CLASSES, HAIR, HAIRLESS, SPECIES, skinsFor, swatch, type Avatar } from '#shared/tavern/avatar'
 
 // Pick a character's look for the tavern table (Tavern Games spec "Avatars")
 withDefaults(defineProps<{ idBase?: string }>(), { idBase: 'look' })
@@ -59,14 +59,13 @@ function fitSkin() {
   min-height: 2.75rem;
   padding: 0.25rem 0.75rem 0.25rem 0.4rem;
   border: 1px solid var(--ui-border);
-  border-radius: 999px;
   cursor: pointer;
   font-size: 0.875rem;
 }
 .swatch:has(input:checked) {
   border-color: var(--ui-secondary);
-  background: var(--color-gray-darkest);
-  color: var(--color-white);
+  background: var(--ui-bg-accented);
+  color: var(--ui-text-highlighted);
   font-weight: 700;
 }
 .swatch:has(input:focus-visible) {
@@ -76,7 +75,6 @@ function fitSkin() {
 .dot {
   width: 1.5rem;
   height: 1.5rem;
-  border-radius: 50%;
-  border: 1px solid var(--color-gray-dark);
+  border: 2px solid var(--tavern-edge);
 }
 </style>

@@ -1,9 +1,13 @@
 <template>
-  <div class="pf mx-auto max-w-xl">
-    <h1>Tavern Games</h1>
-    <p class="text-muted">Play the tavern's games on your phone. Your DM will give you a room code.</p>
+  <div class="mx-auto max-w-2xl">
+    <h1 class="tavern-sign">Tavern Games</h1>
+    <TavernScene :seats="regulars" :still="still" class="scene-frame" />
+    <div class="mt-3 text-center">
+      <TavernButton color="neutral" variant="ghost" size="sm" :icon="still ? 'i-lucide-play' : 'i-lucide-pause'" :label="still ? 'Play animations' : 'Pause animations'" @click="toggleStill" />
+    </div>
+    <p class="text-center">Play the tavern's games on your phone. Your DM will give you a room code.</p>
 
-    <UCard class="my-6">
+    <TavernPanel class="my-6">
       <form class="space-y-4" novalidate @submit.prevent="go">
         <UFormField label="Room code" :error="error">
           <UInput
@@ -14,12 +18,13 @@
             autocapitalize="characters"
             spellcheck="false"
             size="xl"
-            class="w-full font-mono uppercase tracking-widest"
+            class="w-full uppercase"
+            :ui="{ base: 'text-center text-3xl tracking-[0.5em] font-bold' }"
           />
         </UFormField>
-        <UButton type="submit" color="secondary" size="lg" label="Join" />
+        <TavernButton type="submit" color="secondary" size="xl" block label="Join" />
       </form>
-    </UCard>
+    </TavernPanel>
 
     <ClientOnly>
       <UAlert v-if="denied" class="mb-4" color="error" variant="subtle" :title="denied" role="alert" />
@@ -34,9 +39,21 @@
 </template>
 
 <script setup lang="ts">
+import type { Avatar } from '#shared/tavern/avatar'
+
 // Players type the room code here (or scan the DM's QR code, which skips this page)
-definePageMeta({ navigation: false })
+definePageMeta({ navigation: false, layout: 'tavern' })
 useSeoMeta({ title: 'Tavern Games', robots: 'noindex, nofollow' })
+
+// A few made-up drinkers so the bar isn't empty
+const regulars = ['dwarf', 'elf', 'orc', 'tiefling', 'halfling', 'human'].map((species, i) => ({
+  id: species,
+  avatar: { species, cls: (['fighter', 'druid', 'barbarian', 'warlock', 'bard', 'wizard'] as const)[i]!, skin: 0, hair: [4, 3, 0, 0, 2, 1][i]! } as Avatar,
+  stage: 0,
+  sips: 0,
+  lastResult: null,
+}))
+const { still, toggleStill } = useTavernStill()
 
 const route = useRoute()
 const { loggedIn } = useUserSession()
@@ -57,3 +74,10 @@ function go() {
   navigateTo(`/tavern/${c}`)
 }
 </script>
+
+<style scoped>
+.scene-frame {
+  padding: 4px;
+  box-shadow: var(--tavern-frame);
+}
+</style>

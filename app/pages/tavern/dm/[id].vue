@@ -1,12 +1,12 @@
 <template>
-  <div class="pf mx-auto max-w-3xl">
-    <p class="!mb-0"><NuxtLink to="/tavern/dm">Back to DM tools</NuxtLink></p>
-    <h1>Set up a drinking contest</h1>
+  <div class="mx-auto max-w-3xl">
+    <h1 class="tavern-sign">Set up a drinking contest</h1>
+    <p><NuxtLink to="/tavern/dm">Back to DM tools</NuxtLink></p>
 
     <ClientOnly>
       <p v-if="!setup" class="text-muted" role="status">{{ loadError || 'Loading…' }}</p>
       <form v-else class="space-y-6" novalidate @submit.prevent="save()">
-        <UCard>
+        <TavernPanel>
           <div class="space-y-4">
             <UFormField label="Name">
               <UInput v-model="setup.title" :maxlength="TITLE_MAX" class="w-full" />
@@ -15,11 +15,11 @@
               <USelect v-model="setup.drink" :items="drinks" class="w-full" />
             </UFormField>
           </div>
-        </UCard>
+        </TavernPanel>
 
-        <UCard>
+        <TavernPanel>
           <fieldset>
-            <legend class="mb-2 text-lg font-semibold text-white">Who's playing</legend>
+            <legend class="mb-2 text-lg font-semibold text-highlighted">Who's playing</legend>
             <p v-if="!party.length" class="!my-0 text-muted">Your party is empty. <NuxtLink to="/tavern/dm">Add your characters</NuxtLink> first.</p>
             <div v-else class="flex flex-wrap gap-2">
               <UCheckbox
@@ -27,14 +27,14 @@
                 :key="c.id"
                 :model-value="setup.characterIds.includes(c.id)"
                 :label="c.name"
-                class="rounded-md border border-default bg-black px-3 py-2"
+                class="rounded-md border border-default bg-default px-3 py-2"
                 @update:model-value="togglePlayer(c.id)"
               />
             </div>
           </fieldset>
-        </UCard>
+        </TavernPanel>
 
-        <UCard>
+        <TavernPanel>
           <template #header>
             <h2 class="!my-0 text-lg">NPCs</h2>
           </template>
@@ -48,13 +48,13 @@
               :name-error="badName === n.id ? 'Give this NPC a name.' : undefined"
               :id-base="`npc-${n.id}`"
             >
-              <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2" :label="`Remove ${n.name || 'this NPC'}`" @click="setup.npcs.splice(i, 1)" />
+              <TavernButton color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2" :label="`Remove ${n.name || 'this NPC'}`" @click="setup.npcs.splice(i, 1)" />
             </TavernCharacterForm>
-            <UButton color="neutral" variant="outline" icon="i-lucide-plus" label="Add an NPC" @click="setup.npcs.push(blankCharacter(crypto.randomUUID()))" />
+            <TavernButton color="neutral" variant="outline" icon="i-lucide-plus" label="Add an NPC" @click="setup.npcs.push(blankCharacter(crypto.randomUUID()))" />
           </div>
-        </UCard>
+        </TavernPanel>
 
-        <UCard>
+        <TavernPanel>
           <template #header>
             <h2 class="!my-0 text-lg">RP prompts</h2>
           </template>
@@ -62,20 +62,20 @@
           <ol class="!my-0 space-y-2 !pl-0 list-none">
             <li v-for="(_, i) in setup.prompts" :key="i" class="!my-0 flex items-start gap-2">
               <UTextarea v-model="setup.prompts[i]" :rows="2" autoresize :maxlength="PROMPT_MAX" :aria-label="`Prompt ${i + 1}`" class="w-full" />
-              <UButton color="neutral" variant="ghost" icon="i-lucide-trash-2" :aria-label="`Remove prompt ${i + 1}`" @click="setup.prompts.splice(i, 1)" />
+              <TavernButton color="neutral" variant="ghost" icon="i-lucide-trash-2" :aria-label="`Remove prompt ${i + 1}`" @click="setup.prompts.splice(i, 1)" />
             </li>
           </ol>
           <div class="mt-3 flex flex-wrap gap-2">
-            <UButton color="neutral" variant="outline" icon="i-lucide-plus" label="Add a prompt" @click="setup.prompts.push('')" />
-            <UButton color="neutral" variant="ghost" label="Use the standard prompts" @click="resetPrompts" />
+            <TavernButton color="neutral" variant="outline" icon="i-lucide-plus" label="Add a prompt" @click="setup.prompts.push('')" />
+            <TavernButton color="neutral" variant="ghost" label="Use the standard prompts" @click="resetPrompts" />
           </div>
-        </UCard>
+        </TavernPanel>
 
         <UAlert v-if="formError" color="error" variant="subtle" :title="formError" role="alert" />
         <div class="flex flex-wrap gap-2">
-          <UButton type="submit" color="secondary" size="lg" label="Save" :loading="busy" />
-          <UButton color="secondary" variant="outline" size="lg" icon="i-lucide-beer" label="Save and start the game" :loading="busy" @click="save(true)" />
-          <UButton color="error" variant="ghost" size="lg" label="Delete setup" @click="remove" />
+          <TavernButton type="submit" color="secondary" size="lg" label="Save" :loading="busy" />
+          <TavernButton color="secondary" variant="outline" size="lg" icon="i-lucide-beer" label="Save and start the game" :loading="busy" @click="save(true)" />
+          <TavernButton color="error" variant="ghost" size="lg" label="Delete setup" @click="remove" />
         </div>
       </form>
     </ClientOnly>
@@ -89,7 +89,7 @@ import { PROMPT_MAX, STANDARD_PROMPTS } from '#shared/tavern/prompts'
 import { TITLE_MAX, type TavernGame, type TavernSetup } from '#shared/tavern/setup'
 
 // Edit one game setup ahead of game night: the drink, who plays, NPCs and RP prompts
-definePageMeta({ navigation: false })
+definePageMeta({ navigation: false, layout: 'tavern' })
 useSeoMeta({ title: 'Set up a drinking contest', robots: 'noindex, nofollow' })
 
 const route = useRoute()

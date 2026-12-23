@@ -1,23 +1,24 @@
 <template>
   <!-- Passed out: nothing left to do (spec "Out") -->
   <div v-if="you.stage >= PASSED_OUT" class="passed-out" role="status">
-    <p class="!my-0 text-4xl font-bold text-white">You passed out</p>
+    <p class="lights-out">You passed out</p>
   </div>
 
   <div v-else class="space-y-6">
-    <UCard>
-      <div class="flex items-center gap-4">
+    <TavernPanel>
+      <div class="flex flex-wrap items-center gap-4">
         <TavernAvatar
           :avatar="you.character.avatar"
           :stage="you.stage"
           :sips="me?.sips ?? 0"
           :last-result="me?.results.at(-1) ?? null"
           still
-          class="h-32 w-28 shrink-0"
+          class="m-2 w-32 shrink-0"
         />
-        <div class="min-w-0 space-y-1">
-          <p class="!my-0 text-lg font-bold text-white">{{ you.character.name }}</p>
-          <p class="!my-0 text-2xl font-bold text-white">Drunk Score {{ you.ds }}</p>
+        <div class="min-w-0 flex-1 basis-48 space-y-1.5">
+          <p class="name">{{ you.character.name }}</p>
+          <p class="score">Drunk Score {{ you.ds }}</p>
+          <TavernGauge :ds="you.ds" />
           <p class="!my-0">{{ STAGES[you.stage]!.look }}. {{ STAGES[you.stage]!.effect }}.</p>
           <ul v-if="nextSave.length" class="!my-0 flex flex-wrap gap-1 !pl-0 list-none" aria-label="On your next Con save">
             <li v-for="n in nextSave" :key="n" class="!my-0">
@@ -27,8 +28,8 @@
         </div>
       </div>
       <p v-if="you.lieSlipped" class="text-sm text-muted">You reached a new stage, so your act slipped. Try again below to keep faking.</p>
-      <UButton v-if="you.lie !== null" class="mt-2" color="neutral" variant="outline" size="sm" label="Drop the lie" @click="act({ type: 'drop-lie' })" />
-    </UCard>
+      <TavernButton v-if="you.lie !== null" class="mt-2" color="neutral" variant="outline" size="sm" label="Drop the lie" @click="act({ type: 'drop-lie' })" />
+    </TavernPanel>
 
     <div v-if="you.alerts.length" class="space-y-2" role="alert">
       <UAlert
@@ -42,47 +43,50 @@
       />
     </div>
 
-    <UCard v-for="from in you.offers" :key="from" class="border border-secondary">
+    <TavernPanel v-for="from in you.offers" :key="from" kind="parchment">
       <h2 class="!my-0 text-lg">{{ nameOf(from) }} bought you a round!</h2>
       <p>Accept and you chug it: two saves at once. Keep both down and everyone else is shaken. Fail and {{ nameOf(from) }} gets advantage on their next save. You can always say no.</p>
       <div class="flex flex-wrap gap-2">
-        <UButton color="secondary" icon="i-lucide-beer" label="Accept and chug" @click="act({ type: 'answer', from, accept: true })" />
-        <UButton color="neutral" variant="outline" label="No thanks" @click="act({ type: 'answer', from, accept: false })" />
+        <TavernButton color="secondary" icon="i-lucide-beer" label="Accept and chug" @click="act({ type: 'answer', from, accept: true })" />
+        <TavernButton color="neutral" variant="outline" label="No thanks" @click="act({ type: 'answer', from, accept: false })" />
       </div>
-    </UCard>
+    </TavernPanel>
 
-    <UCard v-if="view.vote" class="border border-secondary">
+    <TavernPanel v-if="view.vote" kind="parchment">
       <h2 class="!my-0 text-lg">Switch to {{ drinkById(view.vote.drink).name }}?</h2>
       <p>{{ nameOf(view.vote.by) }} called a vote. Majority wins; a tie changes nothing.</p>
       <div v-if="you.myVote === null" class="flex flex-wrap gap-2">
-        <UButton color="secondary" label="Yes, switch" @click="act({ type: 'vote', yes: true })" />
-        <UButton color="neutral" variant="outline" label="No, keep it" @click="act({ type: 'vote', yes: false })" />
+        <TavernButton color="secondary" label="Yes, switch" @click="act({ type: 'vote', yes: true })" />
+        <TavernButton color="neutral" variant="outline" label="No, keep it" @click="act({ type: 'vote', yes: false })" />
       </div>
       <p v-else class="!mb-0 text-muted" role="status">You voted {{ you.myVote ? 'yes' : 'no' }}. {{ view.vote.voted.length }} of {{ view.vote.voters.length }} have voted.</p>
-    </UCard>
+    </TavernPanel>
     <p v-else-if="view.lastVote" class="!my-0 text-center text-muted" role="status">{{ lastVoteText }}</p>
 
-    <UCard v-if="you.prompt" class="border border-secondary">
+    <TavernPanel v-if="you.prompt" kind="parchment">
       <h2 class="!my-0 text-lg">Roleplay it</h2>
-      <p class="text-white">{{ you.prompt }}</p>
-      <UButton color="neutral" variant="outline" label="Done" @click="act({ type: 'dismiss', prompt: true })" />
-    </UCard>
+      <p class="text-highlighted">{{ you.prompt }}</p>
+      <TavernButton color="neutral" variant="outline" label="Done" @click="act({ type: 'dismiss', prompt: true })" />
+    </TavernPanel>
 
-    <section v-if="!out" aria-labelledby="turn-heading" class="space-y-2">
+    <TavernPanel v-if="!out" tag="section" aria-labelledby="turn-heading" class="space-y-3">
       <h2 id="turn-heading" class="sr-only">Your drink</h2>
-      <p class="!my-0 text-center text-lg text-white" role="status">{{ turnText }}</p>
+      <p class="!my-0 text-center text-lg text-highlighted" role="status">{{ turnText }}</p>
       <div v-if="drinkBlocked === null" class="grid gap-2 sm:grid-cols-2">
-        <UButton color="secondary" size="xl" block icon="i-lucide-beer" :label="`Drink the ${drink.name}`" @click="act({ type: 'drink' })" />
-        <UButton
+        <TavernButton color="secondary" size="xl" block :label="`Drink the ${drink.name}`" @click="act({ type: 'drink' })">
+          <template #leading><TavernPixelIcon name="mug" /></template>
+        </TavernButton>
+        <TavernButton
           color="neutral"
           variant="outline"
           size="xl"
           block
-          icon="i-lucide-flame"
           :disabled="you.chugged"
           :label="you.chugged ? 'Chugged already this game' : 'Chug it: two at once'"
           @click="act({ type: 'drink', chug: true })"
-        />
+        >
+          <template #leading><TavernPixelIcon name="chug" /></template>
+        </TavernButton>
       </div>
       <p v-if="drinkBlocked === null && !you.chugged" class="!my-0 text-center text-sm text-muted">Chug it, once a game: two saves. Keep both down and you ignore your Drunk Score penalties next save, and everyone else has disadvantage on theirs.</p>
       <TavernDice v-if="you.lastSave?.rolls.length" :save="you.lastSave" :sips="me?.sips ?? 0" :still="still" />
@@ -90,8 +94,10 @@
         <p v-for="line in chugText" :key="line" class="!my-0">{{ line }}</p>
       </div>
       <p v-else-if="saveText" class="!my-0 text-center">{{ saveText }}</p>
-    </section>
-    <p v-else class="!my-0 text-center text-white" role="status">You vomited: you're out. You can still buy rounds, make a scene and vote.</p>
+    </TavernPanel>
+    <p v-else class="!my-0 text-center text-highlighted" role="status">You vomited: you're out. You can still buy rounds, make a scene and vote.</p>
+
+    <TavernBoard :board="view.board" :phase="view.phase" :round="view.round" :drink="view.drink" :feed="view.feed" :you="you.seat" />
 
     <section aria-labelledby="moves-heading">
       <h2 id="moves-heading" class="text-lg">Moves</h2>
@@ -99,7 +105,7 @@
         <TavernMoveTile
           v-if="!out"
           title="Call a toast"
-          icon="i-lucide-wine"
+          icon="toast"
           :description="`Performance against DC ${TOAST_DC}, once a game. Good: you drink last and see how everyone does first. Bad: you drink first.`"
           :label="`Raise a toast (Performance ${sign(you.character.performance)})`"
           :blocked="toastBlocked"
@@ -107,7 +113,7 @@
         />
         <TavernMoveTile
           title="Buy a round"
-          icon="i-lucide-hand-coins"
+          icon="coins"
           description="Once a round, for as many people as you like. Anyone who accepts has to chug it. If they fail, you get advantage on your next save."
           label="Pick who"
           :blocked="buyBlocked"
@@ -115,7 +121,7 @@
         />
         <TavernMoveTile
           title="Change the drink"
-          icon="i-lucide-vote"
+          icon="vote"
           description="Between rounds, call a vote to switch to any drink. Everyone still awake votes; majority wins."
           label="Call a vote"
           :blocked="voteBlocked"
@@ -132,7 +138,7 @@
           v-for="c in CHEATS"
           :key="c.id"
           :title="c.label"
-          icon="i-lucide-eye-off"
+          icon="cheat"
           :description="c.description"
           :note="cheatNote(c)"
           label="Try it"
@@ -141,8 +147,6 @@
         />
       </ul>
     </section>
-
-    <TavernBoard :board="view.board" :phase="view.phase" :round="view.round" :drink="view.drink" :feed="view.feed" :you="you.seat" />
 
     <TavernDialog v-model="dialogOpen" :title="dialogTitle">
       <template v-if="dialog?.kind === 'buy'">
@@ -173,7 +177,7 @@
         <p v-if="dialogError" class="!my-0 text-sm text-error" role="alert">{{ dialogError }}</p>
       </template>
       <template #actions>
-        <UButton color="secondary" :label="dialogGo" @click="confirm" />
+        <TavernButton color="secondary" :label="dialogGo" @click="confirm" />
       </template>
     </TavernDialog>
   </div>
@@ -342,4 +346,14 @@ function confirm() {
   text-align: center;
   background: var(--color-black);
 }
+.lights-out,
+.score,
+.name {
+  margin: 0;
+  font-family: var(--font-tavern);
+  color: var(--ui-text-highlighted);
+}
+.lights-out { font-size: 2.5rem; }
+.score { font-size: 1.75rem; line-height: 1.2; }
+.name { font-size: 1.25rem; }
 </style>

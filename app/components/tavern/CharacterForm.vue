@@ -1,6 +1,6 @@
 <template>
-  <fieldset class="space-y-3 rounded-md border border-default p-3">
-    <legend class="px-1 text-sm font-medium text-white">{{ legend }}</legend>
+  <fieldset class="min-w-0 space-y-3 border-4 border-default bg-muted p-3">
+    <legend class="px-1 text-lg text-highlighted">{{ legend }}</legend>
     <UFormField v-if="nameEditable" label="Name" :error="nameError">
       <UInput :id="`${idBase}-name`" v-model="model.name" :maxlength="NAME_MAX" class="w-full" />
     </UFormField>

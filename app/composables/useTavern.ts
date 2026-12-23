@@ -126,11 +126,11 @@ export function drinkLabel(d: { name: string, dc: number, points: number }) {
   return `${d.name} (DC ${d.dc}, ${d.points} point${d.points === 1 ? '' : 's'} a failed save)`
 }
 
-/** The table's Pause animations setting, shared by the table and the dice and kept on this device (WCAG 2.2.2). */
+/** The table's Pause animations setting, shared by the table and the dice and kept on this device (WCAG 2.2.2). Starts paused if the device asks for less motion. */
 export function useTavernStill() {
   const still = useState('tavern_still', () => false)
   onMounted(() => {
-    still.value = local.get('tavern_still', false)
+    still.value = local.get('tavern_still', window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   })
   function toggleStill() {
     still.value = !still.value

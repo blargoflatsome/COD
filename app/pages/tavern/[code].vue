@@ -1,22 +1,22 @@
 <template>
-  <div class="pf mx-auto" :class="view?.kind === 'dm' ? 'max-w-6xl' : 'max-w-3xl'">
-    <h1>{{ view?.title ?? 'Tavern Games' }}</h1>
+  <div class="mx-auto" :class="view?.kind === 'dm' ? 'max-w-6xl' : 'max-w-3xl'">
+    <h1 class="tavern-sign">{{ view?.title ?? 'Tavern Games' }}</h1>
 
     <p v-if="!valid" class="text-muted">
       That isn't a room code. <NuxtLink to="/tavern">Try again</NuxtLink>.
     </p>
 
     <ClientOnly v-else>
-      <UCard v-if="status === 'gone'">
+      <TavernPanel v-if="status === 'gone'">
         <p class="!my-0">This game has ended, or the code is wrong. <NuxtLink to="/tavern">Enter another code</NuxtLink>.</p>
-      </UCard>
+      </TavernPanel>
       <p v-else-if="!view" class="text-muted" role="status">Joining room {{ code }}…</p>
       <template v-else>
         <p v-if="status === 'reconnecting'" class="text-muted" role="status">Reconnecting…</p>
         <UAlert v-if="error" class="mb-4" color="error" variant="subtle" :title="error" role="alert" />
-        <UCard v-if="view.kind === 'player' && view.result" class="mb-6 border border-secondary">
-          <p class="!my-0 text-xl font-bold text-white">{{ resultText }}</p>
-        </UCard>
+        <TavernPanel v-if="view.kind === 'player' && view.result" kind="parchment" class="mb-6">
+          <p class="!my-0 text-xl font-bold text-highlighted">{{ resultText }}</p>
+        </TavernPanel>
         <p v-if="view.kind === 'player'" class="text-muted">The drink: {{ drinkLabel(drinkById(view.drink)) }}</p>
 
         <TavernDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
@@ -34,7 +34,7 @@
 import { drinkById } from '#shared/tavern/drinking'
 
 // One live game: the DM's controls, a player's phone, or the join screen
-definePageMeta({ navigation: false })
+definePageMeta({ navigation: false, layout: 'tavern' })
 useSeoMeta({ title: 'Tavern Games', robots: 'noindex, nofollow' })
 
 const route = useRoute()
