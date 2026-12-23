@@ -1,6 +1,7 @@
 <template>
   <UButton class="tavern-button" :class="`is-${$attrs.variant ?? 'solid'}`">
     <template v-if="$slots.leading" #leading><slot name="leading" /></template>
+    <template v-if="$slots.default" #default><slot /></template>
   </UButton>
 </template>
 

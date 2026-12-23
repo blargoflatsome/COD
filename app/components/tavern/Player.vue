@@ -4,152 +4,119 @@
     <p class="lights-out">You passed out</p>
   </div>
 
-  <div v-else class="space-y-6">
-    <TavernPanel>
-      <div class="flex flex-wrap items-center gap-4">
-        <TavernAvatar
-          :avatar="you.character.avatar"
-          :stage="you.stage"
-          :sips="me?.sips ?? 0"
-          :last-result="me?.results.at(-1) ?? null"
-          still
-          class="m-2 w-32 shrink-0"
-        />
-        <div class="min-w-0 flex-1 basis-48 space-y-1.5">
-          <p class="name">{{ you.character.name }}</p>
-          <p class="score">Drunk Score {{ you.ds }}</p>
-          <TavernGauge :ds="you.ds" />
-          <p class="!my-0">{{ STAGES[you.stage]!.look }}. {{ STAGES[you.stage]!.effect }}.</p>
-          <ul v-if="nextSave.length" class="!my-0 flex flex-wrap gap-1 !pl-0 list-none" aria-label="On your next Con save">
-            <li v-for="n in nextSave" :key="n" class="!my-0">
-              <UBadge color="neutral" variant="outline" :label="n" />
-            </li>
-          </ul>
-        </div>
+  <div v-else class="player">
+    <TavernPanel tag="section" aria-label="You" class="you">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+        <p class="name">{{ you.character.name }}</p>
+        <p class="score">Drunk Score {{ you.ds }}</p>
       </div>
-      <p v-if="you.lieSlipped" class="text-sm text-muted">You reached a new stage, so your act slipped. Try again below to keep faking.</p>
-      <TavernButton v-if="you.lie !== null" class="mt-2" color="neutral" variant="outline" size="sm" label="Drop the lie" @click="act({ type: 'drop-lie' })" />
+      <TavernGauge :ds="you.ds" />
+      <p class="!my-0 text-sm">{{ STAGES[you.stage]!.look }}. {{ STAGES[you.stage]!.effect }}.</p>
+      <ul v-if="nextSave.length" class="!my-0 flex flex-wrap gap-1 !pl-0 list-none" aria-label="In effect on you">
+        <li v-for="n in nextSave" :key="n" class="!my-0">
+          <UBadge color="neutral" variant="outline" :label="n" />
+        </li>
+      </ul>
+      <p class="!my-0 text-highlighted" role="status">{{ turnText }}</p>
     </TavernPanel>
 
-    <div v-if="you.alerts.length" class="space-y-2" role="alert">
-      <UAlert
-        v-for="a in you.alerts"
-        :key="a.id"
-        color="warning"
-        variant="subtle"
-        :title="a.text"
-        close
-        @update:open="act({ type: 'dismiss', alert: a.id })"
-      />
+    <div class="notice" aria-live="polite">
+      <TavernPanel v-if="notice" :key="notice.key" kind="parchment" class="notice-card">
+        <template v-if="notice.kind === 'alert'">
+          <p class="!my-0 font-bold">{{ notice.alert.text }}</p>
+        </template>
+        <template v-else-if="notice.kind === 'offer'">
+          <h2 class="!my-0 text-lg">{{ nameOf(notice.from) }} bought you a round!</h2>
+          <p class="!my-1 text-sm">Accept and you chug it: two saves at once. Keep both down and everyone else is shaken. Fail and {{ nameOf(notice.from) }} gets advantage on their next save. You can always say no.</p>
+        </template>
+        <template v-else-if="notice.kind === 'vote'">
+          <h2 class="!my-0 text-lg">Switch to {{ drinkById(notice.vote.drink).name }}?</h2>
+          <p class="!my-1 text-sm">{{ nameOf(notice.vote.by) }} called a vote. Majority wins; a tie changes nothing.</p>
+        </template>
+        <template v-else>
+          <h2 class="!my-0 text-lg">Roleplay it</h2>
+          <p class="!my-1">{{ notice.text }}</p>
+        </template>
+
+        <div class="mt-3 flex flex-wrap items-center gap-3">
+          <TavernButton v-if="notice.kind === 'alert'" color="neutral" variant="outline" label="Got it" @click="act({ type: 'dismiss', alert: notice.alert.id })" />
+          <template v-else-if="notice.kind === 'offer'">
+            <TavernButton color="secondary" icon="i-lucide-beer" label="Accept and chug" @click="acceptRound(notice.from)" />
+            <TavernButton color="neutral" variant="outline" label="No thanks" @click="act({ type: 'answer', from: notice.from, accept: false })" />
+          </template>
+          <template v-else-if="notice.kind === 'vote'">
+            <TavernButton color="secondary" label="Yes, switch" @click="act({ type: 'vote', yes: true })" />
+            <TavernButton color="neutral" variant="outline" label="No, keep it" @click="act({ type: 'vote', yes: false })" />
+          </template>
+          <TavernButton v-else color="neutral" variant="outline" label="Done" @click="act({ type: 'dismiss', prompt: true })" />
+          <TavernButton v-if="queue.length > 1" class="ml-auto" color="neutral" variant="outline" :label="`Next (${queue.length - 1} more)`" @click="nextNotice" />
+        </div>
+      </TavernPanel>
     </div>
 
-    <TavernPanel v-for="from in you.offers" :key="from" kind="parchment">
-      <h2 class="!my-0 text-lg">{{ nameOf(from) }} bought you a round!</h2>
-      <p>Accept and you chug it: two saves at once. Keep both down and everyone else is shaken. Fail and {{ nameOf(from) }} gets advantage on their next save. You can always say no.</p>
-      <div class="flex flex-wrap gap-2">
-        <TavernButton color="secondary" icon="i-lucide-beer" label="Accept and chug" @click="act({ type: 'answer', from, accept: true })" />
-        <TavernButton color="neutral" variant="outline" label="No thanks" @click="act({ type: 'answer', from, accept: false })" />
-      </div>
-    </TavernPanel>
+    <UTabs v-model="tab" :items="TABS" color="secondary" class="tabs" :ui="TABS_UI">
+      <template #leading="{ item }">
+        <TavernPixelIcon :name="item.art" />
+      </template>
 
-    <TavernPanel v-if="view.vote" kind="parchment">
-      <h2 class="!my-0 text-lg">Switch to {{ drinkById(view.vote.drink).name }}?</h2>
-      <p>{{ nameOf(view.vote.by) }} called a vote. Majority wins; a tie changes nothing.</p>
-      <div v-if="you.myVote === null" class="flex flex-wrap gap-2">
-        <TavernButton color="secondary" label="Yes, switch" @click="act({ type: 'vote', yes: true })" />
-        <TavernButton color="neutral" variant="outline" label="No, keep it" @click="act({ type: 'vote', yes: false })" />
-      </div>
-      <p v-else class="!mb-0 text-muted" role="status">You voted {{ you.myVote ? 'yes' : 'no' }}. {{ view.vote.voted.length }} of {{ view.vote.voters.length }} have voted.</p>
-    </TavernPanel>
-    <p v-else-if="view.lastVote" class="!my-0 text-center text-muted" role="status">{{ lastVoteText }}</p>
+      <template #drink>
+        <div class="space-y-3 text-center">
+          <p class="!my-0 text-sm text-muted">The drink: {{ drinkLabel(drink) }}</p>
+          <p v-if="view.vote && you.myVote !== null" class="!my-0" role="status">You voted {{ you.myVote ? 'yes' : 'no' }}. {{ view.vote.voted.length }} of {{ view.vote.voters.length }} have voted.</p>
+          <p v-else-if="!view.vote && view.lastVote" class="!my-0 text-sm text-muted" role="status">{{ lastVoteText }}</p>
+          <template v-if="!out && drinkBlocked === null">
+            <div class="grid gap-3 sm:grid-cols-2">
+              <TavernButton color="secondary" size="xl" block :label="`Drink the ${drink.name}`" @click="act({ type: 'drink' })">
+                <template #leading><TavernPixelIcon name="mug" /></template>
+              </TavernButton>
+              <TavernButton
+                color="neutral"
+                variant="outline"
+                size="xl"
+                block
+                :disabled="you.chugged"
+                :label="you.chugged ? 'Chugged already this game' : 'Chug it: two at once'"
+                @click="act({ type: 'drink', chug: true })"
+              >
+                <template #leading><TavernPixelIcon name="chug" /></template>
+              </TavernButton>
+            </div>
+            <p v-if="!you.chugged" class="!my-0 text-sm text-muted">Chug it, once a game: two saves. Keep both down and you ignore your Drunk Score penalties next save, and everyone else has disadvantage on theirs.</p>
+          </template>
+          <TavernDice v-if="you.lastSave?.rolls.length" :save="you.lastSave" :sips="me?.sips ?? 0" :still="still" />
+          <div v-if="chugText.length" class="space-y-1" role="status">
+            <p v-for="line in chugText" :key="line" class="!my-0">{{ line }}</p>
+          </div>
+          <p v-else-if="saveText" class="!my-0">{{ saveText }}</p>
+        </div>
+      </template>
 
-    <TavernPanel v-if="you.prompt" kind="parchment">
-      <h2 class="!my-0 text-lg">Roleplay it</h2>
-      <p class="text-highlighted">{{ you.prompt }}</p>
-      <TavernButton color="neutral" variant="outline" label="Done" @click="act({ type: 'dismiss', prompt: true })" />
-    </TavernPanel>
+      <template #moves>
+        <ul class="!my-0 grid gap-3 !pl-0 list-none sm:grid-cols-2">
+          <TavernMoveTile v-if="!out" title="Call a toast" icon="toast" :note="`Performance against DC ${TOAST_DC}, once a game`" :blocked="toastBlocked" @go="show({ kind: 'toast' })" />
+          <TavernMoveTile title="Buy a round" icon="coins" note="Dare others to chug, once a round" :blocked="buyBlocked" @go="openBuy" />
+          <TavernMoveTile title="Change the drink" icon="vote" note="Call a vote between rounds" :blocked="voteBlocked" @go="openVote" />
+        </ul>
+      </template>
 
-    <TavernPanel v-if="!out" tag="section" aria-labelledby="turn-heading" class="space-y-3">
-      <h2 id="turn-heading" class="sr-only">Your drink</h2>
-      <p class="!my-0 text-center text-lg text-highlighted" role="status">{{ turnText }}</p>
-      <div v-if="drinkBlocked === null" class="grid gap-2 sm:grid-cols-2">
-        <TavernButton color="secondary" size="xl" block :label="`Drink the ${drink.name}`" @click="act({ type: 'drink' })">
-          <template #leading><TavernPixelIcon name="mug" /></template>
-        </TavernButton>
-        <TavernButton
-          color="neutral"
-          variant="outline"
-          size="xl"
-          block
-          :disabled="you.chugged"
-          :label="you.chugged ? 'Chugged already this game' : 'Chug it: two at once'"
-          @click="act({ type: 'drink', chug: true })"
-        >
-          <template #leading><TavernPixelIcon name="chug" /></template>
-        </TavernButton>
-      </div>
-      <p v-if="drinkBlocked === null && !you.chugged" class="!my-0 text-center text-sm text-muted">Chug it, once a game: two saves. Keep both down and you ignore your Drunk Score penalties next save, and everyone else has disadvantage on theirs.</p>
-      <TavernDice v-if="you.lastSave?.rolls.length" :save="you.lastSave" :sips="me?.sips ?? 0" :still="still" />
-      <div v-if="chugText.length" class="space-y-1 text-center" role="status">
-        <p v-for="line in chugText" :key="line" class="!my-0">{{ line }}</p>
-      </div>
-      <p v-else-if="saveText" class="!my-0 text-center">{{ saveText }}</p>
-    </TavernPanel>
-    <p v-else class="!my-0 text-center text-highlighted" role="status">You vomited: you're out. You can still buy rounds, make a scene and vote.</p>
-
-    <TavernBoard :board="view.board" :phase="view.phase" :round="view.round" :drink="view.drink" :feed="view.feed" :you="you.seat" />
-
-    <section aria-labelledby="moves-heading">
-      <h2 id="moves-heading" class="text-lg">Moves</h2>
-      <ul class="grid gap-3 !pl-0 list-none sm:grid-cols-2">
-        <TavernMoveTile
-          v-if="!out"
-          title="Call a toast"
-          icon="toast"
-          :description="`Performance against DC ${TOAST_DC}, once a game. Good: you drink last and see how everyone does first. Bad: you drink first.`"
-          :label="`Raise a toast (Performance ${sign(you.character.performance)})`"
-          :blocked="toastBlocked"
-          @go="act({ type: 'toast' })"
-        />
-        <TavernMoveTile
-          title="Buy a round"
-          icon="coins"
-          description="Once a round, for as many people as you like. Anyone who accepts has to chug it. If they fail, you get advantage on your next save."
-          label="Pick who"
-          :blocked="buyBlocked"
-          @go="openBuy"
-        />
-        <TavernMoveTile
-          title="Change the drink"
-          icon="vote"
-          description="Between rounds, call a vote to switch to any drink. Everyone still awake votes; majority wins."
-          label="Call a vote"
-          :blocked="voteBlocked"
-          @go="openVote"
-        />
-      </ul>
-    </section>
-
-    <section aria-labelledby="cheats-heading">
-      <h2 id="cheats-heading" class="text-lg">Cheats</h2>
-      <p class="text-sm text-muted">Everyone else checks with their passive score. If they catch you, they get told; the game doesn't punish it.</p>
-      <ul class="grid gap-3 !pl-0 list-none sm:grid-cols-2">
-        <TavernMoveTile
-          v-for="c in CHEATS"
-          :key="c.id"
-          :title="c.label"
-          icon="cheat"
-          :description="c.description"
-          :note="cheatNote(c)"
-          label="Try it"
-          :blocked="cheatBlocked(c, view.phase, out, you.cheatsThisRound[c.id] ?? 0, cheatTargets(c, view.board, you.seat).length)"
-          @go="openCheat(c)"
-        />
-      </ul>
-    </section>
+      <template #cheats>
+        <div class="space-y-3">
+          <p v-if="you.lieSlipped" class="!my-0 text-sm">You reached a new stage, so your act slipped. Try again below to keep faking.</p>
+          <TavernButton v-if="you.lie !== null" color="neutral" variant="outline" size="sm" label="Drop the lie" @click="act({ type: 'drop-lie' })" />
+          <ul class="!my-0 grid gap-3 !pl-0 list-none sm:grid-cols-2">
+            <TavernMoveTile v-for="c in CHEATS" :key="c.id" :title="c.label" icon="cheat" :note="cheatShort(c)" :blocked="blockedCheat(c)" @go="openCheat(c)" />
+          </ul>
+          <p class="!my-0 text-sm text-muted">Everyone else checks with their passive score. If they catch you, they get told; the game doesn't punish it.</p>
+        </div>
+      </template>
+    </UTabs>
 
     <TavernDialog v-model="dialogOpen" :title="dialogTitle">
-      <template v-if="dialog?.kind === 'buy'">
+      <!-- The window covers the notices, so say so if one is waiting -->
+      <p v-if="queue.length" class="!my-0 text-sm text-highlighted" role="status">Something needs your answer. Close this to see it.</p>
+      <p v-if="dialog?.kind === 'toast'" class="!my-0 text-sm">Performance against DC {{ TOAST_DC }}, once a game. Good: you drink last and see how everyone does first. Bad: you drink first.</p>
+      <template v-else-if="dialog?.kind === 'buy'">
+        <p class="!my-0 text-sm">Once a round, for as many people as you like. Anyone who accepts has to chug it. If they fail, you get advantage on your next save.</p>
         <fieldset>
           <legend class="mb-2 text-sm text-muted">Who are you buying for?</legend>
           <UCheckbox
@@ -163,6 +130,7 @@
         <p v-if="dialogError" class="!my-0 text-sm text-error" role="alert">{{ dialogError }}</p>
       </template>
       <template v-else-if="dialog?.kind === 'vote'">
+        <p class="!my-0 text-sm">Between rounds, call a vote to switch to any drink. Everyone still awake votes; majority wins.</p>
         <URadioGroup v-model="voteDrink" legend="Switch to" :items="voteDrinks" />
       </template>
       <template v-else-if="dialog?.kind === 'cheat'">
@@ -174,10 +142,11 @@
           :character="you.character"
           :targets="cheatTargets(dialog.cheat, view.board, you.seat)"
         />
+        <p class="!my-0 text-xs text-muted">{{ cheatNote(dialog.cheat) }}</p>
         <p v-if="dialogError" class="!my-0 text-sm text-error" role="alert">{{ dialogError }}</p>
       </template>
       <template #actions>
-        <TavernButton color="secondary" :label="dialogGo" @click="confirm" />
+        <TavernButton color="secondary" :disabled="!!dialogBlocked" :label="dialogBlocked ?? dialogGo" @click="confirm" />
       </template>
     </TavernDialog>
   </div>
@@ -185,11 +154,13 @@
 
 <script setup lang="ts">
 import type { Skill } from '#shared/tavern/character'
-import { CHEATS, cheatBlocked, cheatNote, cheatTargets, type CheatDef } from '#shared/tavern/cheats'
-import { DRINKS, drinkById, type DrinkId, MAX_FAKE_STAGE, PASSED_OUT, type SaveResult, STAGES, TOAST_DC, VOMITED } from '#shared/tavern/drinking'
-import type { PlayerView, YouView } from '#shared/tavern/views'
+import { CHEATS, cheatBlocked, cheatNote, cheatShort, cheatTargets, type CheatDef } from '#shared/tavern/cheats'
+import { DRINKS, drinkById, type DrinkId, MAX_FAKE_STAGE, PASSED_OUT, type SaveResult, STAGES, TOAST_DC, VOMITED, type Alert } from '#shared/tavern/drinking'
+import type { PlayerView, VoteView, YouView } from '#shared/tavern/views'
 
-// A player's phone during the drinking contest: their drink, moves, cheats and the table
+// A player's phone during the drinking contest, sized to fit the screen: who they are and whose turn
+// it is stay at the top, anything needing an answer sits under that on every tab, and the tabs are by
+// the thumb. The table itself is on the shared screen.
 const props = defineProps<{ view: PlayerView }>()
 const emit = defineEmits<{ act: [action: object] }>()
 const act = (a: object) => emit('act', a)
@@ -210,6 +181,7 @@ const nextSave = computed(() => {
   if (y.advantageNext) list.push('Advantage')
   if (y.disadvantageNext) list.push('Shaken: disadvantage')
   if (y.ignorePenaltyNext) list.push('No Drunk Score penalties')
+  if (y.lieSlipped) list.push('Your act slipped')
   if (y.lie !== null) list.push(`Others see you: ${STAGES[y.lie]!.look.toLowerCase()}`)
   return list
 })
@@ -229,8 +201,59 @@ const drinkBlocked = computed(() => {
   if (me.value?.order === 'last' && left.some(s => s.order !== 'last')) return 'Your toast went well: you drink last. Watch how the others do.'
   return null
 })
-const turnText = computed(() => drinkBlocked.value
-  ?? `Round ${props.view.round}: Con save ${sign(you.value.character.con + (you.value.ignorePenaltyNext ? 0 : STAGES[you.value.stage]!.penalty))} against DC ${drink.value.dc}.`)
+const turnText = computed(() => {
+  if (out.value) return 'You vomited: you\'re out. You can still buy rounds, make a scene and vote.'
+  return drinkBlocked.value
+    ?? `Round ${props.view.round}, your turn: Con save ${sign(you.value.character.con + (you.value.ignorePenaltyNext ? 0 : STAGES[you.value.stage]!.penalty))} against DC ${drink.value.dc}.`
+})
+
+type Tab = 'drink' | 'moves' | 'cheats'
+const tab = ref<Tab>('drink')
+const TABS = [
+  { label: 'Drink', value: 'drink', slot: 'drink' as const, art: 'mug' as const },
+  { label: 'Moves', value: 'moves', slot: 'moves' as const, art: 'toast' as const },
+  { label: 'Cheats', value: 'cheats', slot: 'cheats' as const, art: 'cheat' as const },
+]
+const TABS_UI = {
+  root: 'flex-col-reverse gap-0',
+  list: 'tab-list w-full rounded-none',
+  indicator: 'transition-none',
+  trigger: 'min-h-11 justify-center transition-none data-[state=active]:text-inverted',
+  content: 'tab-content',
+}
+
+// Everything waiting for this player, one card at a time so it always fits the screen
+type Notice = { key: string } & (
+  | { kind: 'alert', alert: Alert }
+  | { kind: 'offer', from: string }
+  | { kind: 'vote', vote: VoteView }
+  | { kind: 'prompt', text: string }
+)
+const notices = computed<Notice[]>(() => {
+  const y = you.value
+  const v = props.view.vote
+  return [
+    ...y.alerts.map(alert => ({ key: `alert-${alert.id}`, kind: 'alert' as const, alert })),
+    ...y.offers.map(from => ({ key: `offer-${from}`, kind: 'offer' as const, from })),
+    ...(v && y.myVote === null ? [{ key: `vote-${v.by}-${v.drink}`, kind: 'vote' as const, vote: v }] : []),
+    ...(y.prompt ? [{ key: `prompt-${y.prompt}`, kind: 'prompt' as const, text: y.prompt }] : []),
+  ]
+})
+// Newcomers join the back: swapping the card under a thumb could make someone accept a round by mistake
+const queue = ref<string[]>([])
+watch(notices, (now) => {
+  const keys = now.map(n => n.key)
+  queue.value = [...queue.value.filter(k => keys.includes(k)), ...keys.filter(k => !queue.value.includes(k))]
+}, { immediate: true })
+const notice = computed(() => notices.value.find(n => n.key === queue.value[0]))
+function nextNotice() {
+  queue.value = [...queue.value.slice(1), queue.value[0]!]
+}
+function acceptRound(from: string) {
+  act({ type: 'answer', from, accept: true })
+  // Where the rolls show
+  tab.value = 'drink'
+}
 
 // One save in words: the roll, the total and what it did
 function saveLine(s: SaveResult) {
@@ -279,7 +302,7 @@ const voteBlocked = computed(() => {
 })
 
 // One dialog for picking who or what
-type Dialog = { kind: 'buy' } | { kind: 'vote' } | { kind: 'cheat', cheat: CheatDef }
+type Dialog = { kind: 'toast' } | { kind: 'buy' } | { kind: 'vote' } | { kind: 'cheat', cheat: CheatDef }
 const dialog = ref<Dialog | null>(null)
 const dialogOpen = ref(false)
 const dialogError = ref('')
@@ -292,11 +315,26 @@ const voteDrinks = computed(() => DRINKS.filter(d => d.id !== props.view.drink).
 
 const dialogTitle = computed(() => {
   const d = dialog.value
+  if (d?.kind === 'toast') return 'Call a toast'
   if (d?.kind === 'buy') return 'Buy a round'
   if (d?.kind === 'vote') return 'Change the drink'
   return d?.kind === 'cheat' ? d.cheat.label : ''
 })
-const dialogGo = computed(() => dialog.value?.kind === 'buy' ? 'Buy it' : dialog.value?.kind === 'vote' ? 'Call the vote' : 'Try it')
+const dialogGo = computed(() => {
+  const d = dialog.value
+  if (d?.kind === 'toast') return `Raise a toast (Performance ${sign(you.value.character.performance)})`
+  if (d?.kind === 'buy') return 'Buy it'
+  return d?.kind === 'vote' ? 'Call the vote' : 'Try it'
+})
+const blockedCheat = (c: CheatDef) =>
+  cheatBlocked(c, props.view.phase, out.value, you.value.cheatsThisRound[c.id] ?? 0, cheatTargets(c, props.view.board, you.value.seat).length)
+const dialogBlocked = computed(() => {
+  const d = dialog.value
+  if (d?.kind === 'toast') return toastBlocked.value
+  if (d?.kind === 'buy') return buyBlocked.value
+  if (d?.kind === 'vote') return voteBlocked.value
+  return d ? blockedCheat(d.cheat) : null
+})
 
 function show(d: Dialog) {
   dialog.value = d
@@ -321,7 +359,8 @@ function openCheat(c: CheatDef) {
 function confirm() {
   const d = dialog.value
   if (!d) return
-  if (d.kind === 'buy') {
+  if (d.kind === 'toast') act({ type: 'toast' })
+  else if (d.kind === 'buy') {
     const targets = Object.keys(buyFor.value).filter(k => buyFor.value[k])
     if (!targets.length) {
       dialogError.value = 'Pick at least one person.'
@@ -354,6 +393,63 @@ function confirm() {
   color: var(--ui-text-highlighted);
 }
 .lights-out { font-size: 2.5rem; }
-.score { font-size: 1.75rem; line-height: 1.2; }
-.name { font-size: 1.25rem; }
+.score { font-size: 1.375rem; line-height: 1.2; }
+.name { font-size: 1.25rem; line-height: 1.2; overflow-wrap: anywhere; }
+
+.player {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.you {
+  display: grid;
+  flex-shrink: 0;
+  gap: 0.375rem;
+  padding: 0.75rem;
+}
+.notice { flex-shrink: 0; }
+.notice-card {
+  max-height: 50dvh;
+  margin: 0.75rem 4px 0;
+  padding: 0.75rem;
+  overflow-y: auto;
+}
+.tabs {
+  flex: 1;
+  min-height: 0;
+}
+.tabs :deep(.tab-list) {
+  flex-shrink: 0;
+  border-top: 4px solid var(--tavern-edge);
+}
+.tabs :deep(.tab-list .icon) {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.tabs :deep(.tab-content) {
+  flex: 1;
+  min-height: 0;
+  padding: 1rem 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tabs :deep(.tab-content:focus-visible) {
+  outline: 3px solid var(--ui-text-highlighted);
+  outline-offset: -3px;
+}
+/* A phone on its side is too short for that: the page scrolls, with notices and tabs still in reach */
+@media (max-height: 30rem) {
+  .notice {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .tabs :deep(.tab-list) {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 1;
+  }
+  .tabs :deep(.tab-content) { padding-bottom: 5rem; }
+}
 </style>

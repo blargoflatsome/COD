@@ -82,6 +82,14 @@ test.describe('Tavern Games pages', () => {
     await page.getByRole('button', { name: 'Start the first round' }).click()
     await expect(phone.getByRole('button', { name: 'Drink the Ale' })).toBeVisible()
     await expectNoViolations(page)
+    await expectNoViolations(phone)
+    // Everything a player needs stays on screen: the page itself never scrolls
+    expect(await phone.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+    // By keyboard: Nuxt DevTools' button (dev only) sits over the tabs
+    await phone.getByRole('tab', { name: 'Moves' }).press('Enter')
+    await expectNoViolations(phone)
+    await phone.getByRole('tab', { name: 'Cheats' }).press('Enter')
+    await expectNoViolations(phone)
     await phone.getByRole('listitem').filter({ hasText: 'Spike a rival' }).getByRole('button').click()
     await expect(phone.getByRole('dialog', { name: 'Spike a rival\'s mug' })).toBeVisible()
     await expectNoViolations(phone)
