@@ -82,6 +82,9 @@ export default defineNuxtConfig({
       partyfinder: { driver: 'fs', base: './.data/partyfinder' },
       tavern: { driver: 'fs', base: './.data/tavern' },
       dmscreen: { driver: 'fs', base: './.data/dmscreen' },
+      // Nitro's own, plus `ignore`. Every build replaces .nuxt/dev, and Node on Windows reports a deleted
+      // folder it's watching forever: 1.5 CPU cores and gigabytes of memory (nodejs/node#61398).
+      build: { driver: 'fs', base: './.nuxt', ignore: ['**/node_modules/**', '**/.git/**', '**/.nuxt/dev'] },
     },
   },
   routeRules: {
