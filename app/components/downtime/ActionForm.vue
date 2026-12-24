@@ -36,7 +36,7 @@
       <UInput v-model.number="form.days" type="number" inputmode="numeric" min="1" :max="left" class="w-full" />
     </UFormField>
 
-    <DowntimeDiceField v-if="rolls" v-model="dice" :labels="['d20']" />
+    <DowntimeDiceField v-if="rolls" v-model="dice" :labels="TWO_ROLLS[action] ? checks.map(c => c.label) : ['d20']" />
     <p v-if="error" class="!my-0 text-error" role="alert">{{ error }}</p>
     <div class="flex flex-wrap gap-2">
       <TavernButton type="submit" color="secondary" :label="asks ? 'Send to the DM' : 'Do it'" :loading="busy" />
@@ -50,7 +50,7 @@ import { signed } from '#shared/characters/changes'
 import type { Sheet } from '#shared/dndbeyond/sheet'
 import { NOTE_MAX, PICK_MAX, type ActionInput, type Progress } from '#shared/downtime/actions'
 import {
-  ACTIONS, CHALLENGES, checksFor, COPY_FROM, copyLevel, GAMBLE, goldText, isTraining, scribable, SCROLLS, subjectsFor, timeText, TRAINING, type ActionId,
+  ACTIONS, CHALLENGES, checksFor, COPY_FROM, copyLevel, GAMBLE, goldText, isTraining, scribable, SCROLLS, subjectsFor, timeText, TRAINING, TWO_ROLLS, type ActionId,
 } from '#shared/downtime/rules'
 
 // Everything one action asks for. The server checks it all again, and its message shows here.
@@ -89,7 +89,7 @@ const rolls = computed(() => ['busk', 'job', 'hustle', 'pickpocket', 'gamble', '
 
 const picks = computed(() => {
   if (action === 'pit') return Object.entries(CHALLENGES).map(([value, c]) => ({ label: `${c.name}: DC ${c.dc}, payout ×${c.multiplier}, Insight ${c.insight}`, value }))
-  if (action === 'robbery') return null // rolled once the DM allows it
+  if (TWO_ROLLS[action]) return null // both are rolled, so there's nothing to pick
   if (action === 'scroll') return scribable(sheet).map(s => ({ label: `${s.name} (${s.level ? `level ${s.level}` : 'cantrip'})`, value: s.name }))
   if (action === 'copy' && form.from === 'own') return (sheet.spells ?? []).filter(s => s.spellbook).map(s => ({ label: `${s.name} (level ${s.level})`, value: s.name }))
   if (checks.length) return checks

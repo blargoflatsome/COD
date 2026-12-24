@@ -141,6 +141,14 @@ function pickCheck(action: ActionId, sheet: Sheet, pick: unknown): Check {
   return checks.find(c => c.id === pick) ?? (checks.length === 1 && !pick ? checks[0]! : fail('Pick what to roll.'))
 }
 
+/** Every roll a crime takes, one or two. The lower one counts, since both have to reach a DC to pass it. */
+function rollBoth(action: ActionId, sheet: Sheet, own: unknown, dice: Dice) {
+  const checks = checksFor(action, sheet)
+  if (!checks.length) fail(whyNot(action, sheet), 409)
+  const rolls = rollAll(checks.map(check => ({ check, dc: null })), own, dice)
+  return { rolls, total: Math.min(...rolls.map(r => r.total)) }
+}
+
 const strikeAt = (d: Downtime) => ({ place: d.place, removed: false })
 
 // ---- Taking an action ----
@@ -247,7 +255,9 @@ export function takeAction(input: ActionInput, c: Context): Entry {
     case 'hustle':
     case 'pickpocket': {
       spend(1)
-      const gp = reached(action === 'hustle' ? HUSTLE : PICKPOCKET, roll(pickCheck(action, sheet, input.pick)))
+      const { rolls, total } = rollBoth(action, sheet, input.dice, c.dice)
+      entry.rolls = rolls
+      const gp = reached(action === 'hustle' ? HUSTLE : PICKPOCKET, total)
       if (gp === null) {
         entry.strike = strikeAt(downtime)
         entry.result = `You failed. That's a Strike in ${downtime.place}.`
@@ -343,8 +353,8 @@ export function finishAction(entry: Entry, input: ActionInput & { back?: unknown
     }
   }
   if (entry.status === 'ready') {
-    const rolls = rollAll([{ check: pickCheck('robbery', c.sheet, input.pick), dc: null }], input.dice, c.dice)
-    const loot = reached(ROBBERY, rolls[0]!.total)
+    const { rolls, total } = rollBoth('robbery', c.sheet, input.dice, c.dice)
+    const loot = reached(ROBBERY, total)
     return {
       ...entry, status: 'done', rolls, strike: loot ? null : strikeAt(c.downtime), gain: loot ? `Add ${loot}` : '',
       result: loot ? `You got away with ${loot}.` : `You failed. That's a Strike in ${c.downtime.place}.`,

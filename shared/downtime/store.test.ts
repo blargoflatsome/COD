@@ -11,7 +11,7 @@ import { createDowntimes, type DowntimeInput } from './store'
 const mods = (...list: [type: string, subType: string, name?: string][]) => ({
   modifiers: { race: list.map(([type, subType, name]) => ({ type, subType, friendlySubtypeName: name ?? subType, ...(name && { entityTypeId: 2103445194 }) })) },
 })
-const rogue = mods(['proficiency', 'sleight-of-hand'], ['proficiency', 'stealth'], ['proficiency', 'arcana'], ['proficiency', 'dice-set', 'Dice Set'], ['proficiency', 'cooks-utensils', 'Cook\'s Utensils'])
+const rogue = mods(['proficiency', 'sleight-of-hand'], ['proficiency', 'performance'], ['proficiency', 'stealth'], ['proficiency', 'arcana'], ['proficiency', 'dice-set', 'Dice Set'], ['proficiency', 'cooks-utensils', 'Cook\'s Utensils'])
 const wizard = {
   ...rogue,
   classes: [{ id: 1, level: 5, definition: { name: 'Wizard', spellCastingAbilityId: 4 } }],
@@ -135,9 +135,11 @@ describe('who qualifies', () => {
   it.each<[ActionId, object, boolean]>([
     ['busk', {}, true],
     ['hustle', {}, false],
-    ['hustle', mods(['proficiency', 'performance']), true],
+    ['hustle', mods(['proficiency', 'performance']), false],
+    ['hustle', mods(['proficiency', 'performance'], ['proficiency', 'sleight-of-hand']), true],
     ['pickpocket', mods(['proficiency', 'performance']), false],
-    ['robbery', mods(['proficiency', 'stealth']), true],
+    ['robbery', mods(['proficiency', 'stealth']), false],
+    ['robbery', rogue, true],
     ['gamble', rogue, true],
     ['gamble', mods(['proficiency', 'cooks-utensils', 'Cook\'s Utensils']), false],
     ['copy', wizard, true],
@@ -163,14 +165,14 @@ describe('who qualifies', () => {
 })
 
 describe('payouts', () => {
-  // Ava: Performance +2; proficient skills and tools +5
+  // Ava's skills and tools here are all +5
   it.each<[string, ActionInput, number]>([
-    ['busking below 10', { action: 'busk', dice: [7] }, 0],
-    ['busking 10', { action: 'busk', dice: [8] }, 0.5],
-    ['busking 21', { action: 'busk', dice: [19] }, 10],
+    ['busking below 10', { action: 'busk', dice: [4] }, 0],
+    ['busking 10', { action: 'busk', dice: [5] }, 0.5],
+    ['busking 21', { action: 'busk', dice: [16] }, 10],
     ['a job below 10', { action: 'job', pick: 'Dice Set', note: 'Dealer', dice: [1] }, 1],
     ['a job 15', { action: 'job', pick: 'stealth', note: 'Scout', dice: [10] }, 10],
-    ['hustling 17', { action: 'hustle', pick: 'sleight-of-hand', dice: [12] }, 10],
+    ['hustling: the lower of the two counts', { action: 'hustle', dice: [20, 12] }, 10],
     ['pick pocket 20', { action: 'pickpocket', dice: [15] }, 30],
     ['gambling won', { action: 'gamble', pick: 'Dice Set', dc: 20, dice: [15] }, 200],
     ['gambling lost', { action: 'gamble', pick: 'Dice Set', dc: 20, dice: [14] }, -200],
@@ -188,8 +190,8 @@ describe('dice', () => {
   it('rolls on the server unless they type their own', async () => {
     const { act } = await start()
     next = [13]
-    expect((await act({ action: 'busk' })).rolls).toEqual([{ name: 'Performance', natural: 13, bonus: 2, total: 15, dc: null, byHand: false }])
-    expect((await act({ action: 'busk', dice: [4] })).rolls[0]).toMatchObject({ natural: 4, total: 6, byHand: true })
+    expect((await act({ action: 'busk' })).rolls).toEqual([{ name: 'Performance', natural: 13, bonus: 5, total: 18, dc: null, byHand: false }])
+    expect((await act({ action: 'busk', dice: [4] })).rolls[0]).toMatchObject({ natural: 4, total: 9, byHand: true })
   })
   it.each([[[21]], [[0]], [[1.5]], [['5']], [[]], [[5, 5]], ['5']])('turns down %j', async (dice) => {
     const { act, view } = await start()
@@ -229,6 +231,11 @@ describe('strikes', () => {
     await dt.removeStrike('Ava', 'Neverwinter')
     expect((await here.view()).strikes.map(s => s.count)).toEqual([1, 1])
   })
+  it.each([[[1, 20]], [[20, 1]], [[1, 1]]])('hustling fails if either roll does, as one strike: %j', async (dice) => {
+    const { act, view } = await start()
+    expect(await act({ action: 'hustle', dice })).toMatchObject({ gp: 0 })
+    expect((await view()).strikes).toEqual([{ place: 'Neverwinter', count: 1 }])
+  })
   it('gambling only counts where it\'s a crime', async () => {
     const lose = { action: 'gamble', pick: 'Dice Set', dc: 30, dice: [1] }
     const legal = await start()
@@ -244,9 +251,9 @@ describe('asking the DM', () => {
   it('a robbery rolls once the DM allows it', async () => {
     const { act, answer, finish } = await start()
     const e = await act({ action: 'robbery', note: 'The crown' })
-    await expect(finish(e.id, { pick: 'stealth', dice: [20] })).rejects.toThrow()
+    await expect(finish(e.id, { dice: [20, 20] })).rejects.toThrow()
     await answer(e.id, { answer: 'It\'s in the vault' })
-    expect(await finish(e.id, { pick: 'stealth', dice: [15] })).toMatchObject({ answer: 'It\'s in the vault', result: 'You got away with an item worth 200 gp.', strike: null })
+    expect(await finish(e.id, { dice: [15, 18] })).toMatchObject({ answer: 'It\'s in the vault', result: 'You got away with an item worth 200 gp.', strike: null })
   })
   it('a no gives the time back', async () => {
     const { act, answer, view } = await start()
@@ -266,7 +273,7 @@ describe('asking the DM', () => {
 
 it('lists what to change on the sheet: net gold, items and finished training', async () => {
   const { act, view } = await start({ days: 40 })
-  await act({ action: 'busk', dice: [8] })
+  await act({ action: 'busk', dice: [5] })
   await act({ action: 'gamble', pick: 'Dice Set', dc: 10, dice: [20] })
   await act({ ...elvish, days: 28 })
   await act({ action: 'scroll', pick: 'Web', days: 1 })

@@ -4,10 +4,10 @@
       {{ entry.pit.known ? `You size up the fight: the DC is ${entry.pit.dc}.` : 'You can\'t tell how hard this fight will be.' }}
       This is your last chance to back out. The week is spent either way.
     </p>
-    <UFormField :label="entry.pit ? 'Attack with' : 'Roll'">
+    <UFormField v-if="entry.pit" label="Attack with">
       <USelect v-model="pick" :items="checks" placeholder="Pick one" class="w-full" />
     </UFormField>
-    <DowntimeDiceField v-model="dice" :labels="entry.pit ? ['Attack 1', 'Attack 2', 'Attack 3'] : ['d20']" />
+    <DowntimeDiceField v-model="dice" :labels="entry.pit ? ['Attack 1', 'Attack 2', 'Attack 3'] : checks.map(c => c.label)" />
     <p v-if="error" class="!my-0 text-error" role="alert">{{ error }}</p>
     <div class="flex flex-wrap gap-2">
       <TavernButton type="submit" color="secondary" :label="entry.pit ? 'Fight' : 'Roll'" :loading="busy" />

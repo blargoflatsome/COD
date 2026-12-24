@@ -45,9 +45,9 @@ export const ACTIONS: Record<ActionId, { name: string, time: string, about: stri
   scene: { name: 'Request a mid-game Scene', time: 'Varies', about: 'Meet with the DM outside of game to talk to an NPC or go after a goal alone. The DM sets the time.' },
   busk: { name: 'Busking/Begging', time: '1 week', about: 'Roll Performance.' },
   job: { name: 'A Day Job', time: '1 week', about: 'Roll a skill or tool you are proficient in that fits the job.' },
-  hustle: { name: 'Hustling', time: '1 day', about: 'Roll Performance or Sleight of Hand. Failing is a Strike.' },
+  hustle: { name: 'Hustling', time: '1 day', about: 'Roll Performance and Sleight of Hand. Both have to pass, or it\'s a Strike.' },
   pickpocket: { name: 'Pick Pocket', time: '1 day', about: 'Roll Sleight of Hand. Failing is a Strike.' },
-  robbery: { name: 'Robbery', time: '1 day', about: 'Tell the DM what you want to steal and where you think it is. If it\'s possible, you roll.' },
+  robbery: { name: 'Robbery', time: '1 day', about: 'Tell the DM what you want to steal and where you think it is. If it\'s possible, you roll Stealth and Sleight of Hand, and both have to pass.' },
   gamble: { name: 'Gambling', time: '1 day', about: 'Set your DC, then roll. Win that much money or lose it.' },
   pit: { name: 'Pit Fight', time: '1 week', about: 'Pick a challenge, size it up with Insight, then make 3 attack rolls.' },
   copy: { name: 'Copy a Spell into a Spellbook', time: '2 hours per spell level', about: `Costs 50 gp per spell level. ${HOURS_IN_DAY} hours is a day, and spells can share one.` },
@@ -131,13 +131,16 @@ const toolChecks = (sheet: Sheet): Check[] => (sheet.tools ?? []).flatMap((t) =>
 })
 const skillsOf = (sheet: Sheet, keep: (p: number) => boolean) => (Object.keys(sheet.skills) as SheetSkill[]).filter(s => keep(sheet.skills[s].proficiency))
 
-/** What this character can roll for an action that lets them pick. */
+/** Crimes that take two rolls. Both have to pass. */
+export const TWO_ROLLS: Partial<Record<ActionId, [SheetSkill, SheetSkill]>> = { hustle: ['performance', 'sleight-of-hand'], robbery: ['stealth', 'sleight-of-hand'] }
+
+/** What this character rolls: one to pick from, or both of a crime's two. Empty if they don't qualify. */
 export function checksFor(action: ActionId, sheet: Sheet): Check[] {
   if (action === 'busk') return [skillCheck(sheet, 'performance')]
   if (action === 'job') return [...skillsOf(sheet, p => p >= 1).map(s => skillCheck(sheet, s)), ...toolChecks(sheet)]
   if (action === 'gamble') return toolChecks(sheet).filter(t => GAMES.test(t.name))
-  const crimes: Partial<Record<ActionId, SheetSkill[]>> = { hustle: ['performance', 'sleight-of-hand'], pickpocket: ['sleight-of-hand'], robbery: ['stealth', 'sleight-of-hand'] }
-  if (crimes[action]) return crimes[action].filter(s => proficient(sheet, s)).map(s => skillCheck(sheet, s))
+  const crime = action === 'pickpocket' ? ['sleight-of-hand'] as const : TWO_ROLLS[action]
+  if (crime) return crime.every(s => proficient(sheet, s)) ? crime.map(s => skillCheck(sheet, s)) : []
   if (action === 'pit') return (sheet.attacks ?? []).map(a => ({ id: a.name, ...a }))
   return []
 }
@@ -161,9 +164,9 @@ export function whyNot(action: ActionId, sheet: Sheet): string {
   // Sheets saved before Downtimes don't have these
   if ((['job', 'gamble', 'expertise', 'scroll'].includes(action) && !sheet.tools) || (action === 'pit' && !sheet.attacks) || (['copy', 'scroll'].includes(action) && !sheet.spells))
     return 'Your sheet needs updating first. Ask your DM to refresh it.'
-  if (action === 'hustle' && !checksFor(action, sheet).length) return 'You need proficiency in Performance or Sleight of Hand.'
+  if (action === 'hustle' && !checksFor(action, sheet).length) return 'You need proficiency in Performance and Sleight of Hand.'
   if (action === 'pickpocket' && !checksFor(action, sheet).length) return 'You need proficiency in Sleight of Hand.'
-  if (action === 'robbery' && !checksFor(action, sheet).length) return 'You need proficiency in Stealth or Sleight of Hand.'
+  if (action === 'robbery' && !checksFor(action, sheet).length) return 'You need proficiency in Stealth and Sleight of Hand.'
   if (action === 'gamble' && !checksFor(action, sheet).length) return 'You need proficiency with a gaming set, like Dice or playing cards.'
   if (action === 'job' && !checksFor(action, sheet).length) return 'You need a skill or tool you\'re proficient in.'
   if ((action === 'skill' || action === 'expertise') && !subjectsFor(action, sheet)?.length) return 'There\'s nothing left for you to train.'

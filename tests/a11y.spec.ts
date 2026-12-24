@@ -98,7 +98,7 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   let ids = 0
   const ava: SavedCharacter = {
     character: { id: 'axe-ava', name: long.slice(0, 40), avatar: { species: 'human', cls: 'bard', skin: 0, hair: 0 }, con: 2, str: 2, sleight: 2, deception: 2, performance: 2, insight: 2, passivePerception: 12, passiveInsight: 12, prof: 3, poisonAdvantage: false, poisonImmune: false },
-    campaign: 'c01', sheet: testSheet(1, 'Axe Ava', { modifiers: { race: [{ type: 'proficiency', subType: 'sleight-of-hand' }] } }), sheetAt: '', changes: null, error: null, addedAt: '',
+    campaign: 'c01', sheet: testSheet(1, 'Axe Ava', { modifiers: { race: [{ type: 'proficiency', subType: 'sleight-of-hand' }, { type: 'proficiency', subType: 'performance' }] } }), sheetAt: '', changes: null, error: null, addedAt: '',
   }
   const dt = createDowntimes({ storage: fakeStorage(new Map()), characters: async () => [ava], newId: () => `axe${++ids}`, dice: () => 1, now: () => new Date(2026, 0, 1, 0, 0, ids).toISOString() })
   const d = await dt.open({ title: long.slice(0, 60), place: long.slice(0, 60), campaign: 'c01', days: 60 })
@@ -135,10 +135,11 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   await form.getByRole('button', { name: 'Send to the DM' }).click()
   await expect(page.getByText('Waiting for the DM.')).toBeVisible()
 
-  // Their own dice: 1 + 5 fails, so it's a Strike
-  await page.getByRole('button', { name: 'Choose Pick Pocket' }).click()
+  // Their own dice: one of the two rolls fails, so it's a Strike
+  await page.getByRole('button', { name: 'Choose Hustling' }).click()
   await form.getByLabel('I\'ll roll my own').click()
-  await form.getByLabel('d20', { exact: true }).fill('1')
+  await form.getByLabel('Performance (+5)').fill('20')
+  await form.getByLabel('Sleight of Hand (+5)').fill('1')
   await fits()
   await form.getByRole('button', { name: 'Do it' }).click()
   await expect(page.getByText('1 Strike.')).toBeVisible()
@@ -163,7 +164,7 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.getByText('Nobody is waiting on you.')).toBeVisible()
   page.on('dialog', x => x.accept())
-  await page.getByRole('button', { name: /^Undo .* Pick Pocket$/ }).click()
+  await page.getByRole('button', { name: /^Undo .* Hustling$/ }).click()
   await expect(page.getByText('1 Strike.')).toBeHidden()
 })
 

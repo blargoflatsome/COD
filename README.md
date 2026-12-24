@@ -146,14 +146,14 @@ Players get a list of gold, items and proficiencies to put on their own sheet, s
 
 - A week is 7 days. Unfinished training and scrolls carry over to the next downtime.
 - Every failed crime roll is one Strike at that place. Strikes carry over until the DM removes them. Places match by name, ignoring capitals.
-- Hustling is one roll, Performance or Sleight of Hand.
+- Hustling is two rolls, Performance and Sleight of Hand. Robbery is two rolls, Stealth and Sleight of Hand. Both rolls have to pass, and they need proficiency in both.
 - Pit fights: the multiplier applies to the final payout, Basic is x1, and attack bonuses come from the sheet.
 - A tool check uses the tool's ability from the 2024 rules (Dice are Wisdom) plus the Proficiency Bonus.
 - Transcribing follows the 2024 rules. Copying a spell: Wizards only, a level they can prepare, 2 hours and 50 gp per level (1 hour and 10 gp from their own book into a spare). From a Spell Scroll it's an Arcana check, DC 10 + the level, and the scroll is destroyed either way. Scribing a scroll: a prepared spell, with Arcana or Calligrapher's Supplies; times and costs are `SCROLLS` in `rules.ts`.
 
 **Not decided yet** (what the site does until Jordan says)
 
-- Robbery is one roll, Stealth or Sleight of Hand.
+- Hustling and robbery: the lower total picks the row in the table, and failing one or both rolls is one Strike.
 - Backing out of a pit fight still spends the week.
 - 8 hours of copying is a day, and spells can share a day. A failed copy from a scroll still costs its time and gold.
 - Crimes are still allowed at 5 Strikes.
