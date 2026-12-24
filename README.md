@@ -145,7 +145,7 @@ Players get a list of gold, items and proficiencies to put on their own sheet, s
 **Rules decided**
 
 - A week is 7 days. Unfinished training and scrolls carry over to the next downtime.
-- Every failed crime roll is one Strike at that place. Strikes carry over until the DM removes them. Places match by name, ignoring capitals.
+- Every failed crime is one Strike at that place. Strikes carry over until the DM removes them. Places match by name, ignoring capitals.
 - Hustling is two rolls, Performance and Sleight of Hand. Robbery is two rolls, Stealth and Sleight of Hand. Both rolls have to pass, and they need proficiency in both.
 - Pit fights: the multiplier applies to the final payout, Basic is x1, and attack bonuses come from the sheet.
 - A tool check uses the tool's ability from the 2024 rules (Dice are Wisdom) plus the Proficiency Bonus.

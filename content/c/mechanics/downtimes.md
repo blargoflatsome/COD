@@ -98,7 +98,7 @@ If you get 5 strikes in two of more locations your reputation may begin to proce
 
 *Strikes*
 
-Every failed crime roll is 1 Strike in that location. Strikes stay until the DM removes them.
+Every failed crime is 1 Strike in that location. Strikes stay until the DM removes them.
 
 The following list is *typically* what happens after each strike. Use it as a general guide. Laws and plot may alter your results.
 
