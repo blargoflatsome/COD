@@ -32,7 +32,6 @@ export interface TavernSetup {
 export interface TavernGame { code: string, setupId: string, title: string, startedAt: string }
 
 export const TITLE_MAX = 80
-export const MAX_PARTY = 30
 export const MAX_NPCS = 15
 
 /** A new setup: everyone in the party, Ale or no stake, and the standard prompts. */

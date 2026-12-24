@@ -52,7 +52,7 @@ The pub games from the Mini-Games page, played live on everyone's phones. The dr
 
 **Game night** (the drinking contest; the other games' differences are below)
 
-1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Str modifier, Sleight of Hand, Deception, Performance, Insight, Passive Perception, Passive Insight and Proficiency Bonus, whether they have advantage on saves against poison or are immune to poison, and their look (species, class, colours). Or paste a character's D&D Beyond link and click **Import** to fill in the numbers; importing them again later updates the character with the same name and keeps their look. Check the numbers, then **Save party**.
+1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Then open **Characters** and add your players (see [Characters](#characters-taverndmcharacters)).
 2. Pick a game to see its setups, and make one ahead of time: the drink, who's playing, NPCs (they roll on their own once every player has drunk, before anyone whose toast went well) and the RP prompts for that scene.
 3. **Start** opens a room with a 4-letter code and turns the device you're signed in on into your DM phone. (To move to another device, sign in there and pick the game under Running games.) On the screen everyone watches, go to `/tavern`, type the code and choose **Shared screen** (`/tavern/<code>/screen`). It shows the bar, the code and a QR code, nothing else, and needs no sign-in. The room never sends it anything secret, so it doesn't matter who opens it. Players scan the QR code (or type the code at `/tavern`), pick their character, check their numbers and pick their look. A party member's look is saved back to the party while your DM phone is open, so it stays the same every game. No accounts.
 4. You start each round. Players drink (or chug once a game), toast, buy rounds, vote to change the drink between rounds, and cheat. A player's phone doesn't show the bar; that's on the shared screen, where everyone drinks when they roll. It fits one screen: name, Drunk Score and whose turn it is at the top, anything needing an answer (alerts, bought rounds, votes, prompts) right under that, one at a time, and Drink, Moves and Cheats tabs at the bottom.
@@ -87,7 +87,7 @@ The pub games from the Mini-Games page, played live on everyone's phones. The dr
 
 - Rules and what each phone sees: plain TS in `shared/tavern/` (`drinking.ts`, `bronze.ts`, `threes.ts`, `arm.ts` and its `bracket.ts` and `armLog.ts`, what they share in `table.ts` and `pot.ts`, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a drinking cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`. To add a game, add it to `shared/tavern/games.ts` (its name, icon and one-line description there fill the DM's game picker).
 - Live rooms: a Cloudflare Worker with one Durable Object per room, in `workers/tavern/`. Every die is rolled there.
-- The site: pages in `app/pages/tavern/`, components in `app/components/tavern/`, the connection in `app/composables/useTavern.ts`, the DM's API in `server/api/tavern/` and `server/utils/tavern.ts`. The party, setups and running games are kept in Netlify Blobs (`.data/tavern` in dev).
+- The site: pages in `app/pages/tavern/`, components in `app/components/tavern/`, the connection in `app/composables/useTavern.ts`, the DM's API in `server/api/tavern/` and `server/utils/tavern.ts`. The characters, setups and running games are kept in Netlify Blobs (`.data/tavern` in dev).
 
 **The look**
 
@@ -110,12 +110,28 @@ The pub games from the Mini-Games page, played live on everyone's phones. The dr
 3. Netlify environment variables: `NUXT_PUBLIC_TAVERN_URL` (that address), `NUXT_TAVERN_CREATE_SECRET` (same value as the Worker secret), `NUXT_SESSION_PASSWORD` (32+ random characters), `NUXT_TAVERN_ADMINS`, `NUXT_OAUTH_GITHUB_CLIENT_ID`, `NUXT_OAUTH_GITHUB_CLIENT_SECRET`.
 4. Redeploy the Worker (`npm run deploy`) whenever `workers/tavern` or `shared/tavern` changes.
 
+## Characters (`/tavern/dm/characters`)
+
+Every player character, grouped by campaign. Only the DM can open it. The tavern games use the same list.
+
+- **Add from D&D Beyond:** paste the character's link and pick a campaign. The link is remembered. If they're already on the list without a link, pick them under **Whose sheet is it?** so they keep their look and their place in your setups. **Add by hand** is for characters with no sheet.
+- **Refresh** one character, a campaign or everyone. Each card shows what changed and when it was last updated. D&D Beyond always wins, so numbers you changed by hand are replaced. The name, look and campaign stay. A game that's already running doesn't change.
+- If a sheet can't be read (set to Private, for example), that character keeps the old numbers and shows why. The rest still update.
+- Characters saved before this page are under **No campaign yet** until you pick one.
+
+How it works:
+
+- `shared/characters/roster.ts` has the rules and `shared/characters/changes.ts` lists what changed. `server/utils/characters.ts` connects them to storage and D&D Beyond, and the routes are `server/api/tavern/characters*`.
+- Each character is saved with their whole sheet (skills, proficiencies, languages, coins, items) under their own key, and their look under another, so saves at the same moment can't overwrite each other.
+- The page refreshes with one request per character, three at a time, to stay inside Netlify's time limit.
+- The old `party` list is copied in the first time the characters are read. The old copy stays in storage and isn't used again.
+
 ## D&D Beyond import
 
 Reads a character sheet from its link. The sheet's Character Privacy has to be **Public**.
 
 - `shared/dndbeyond/sheet.ts` does all of it and has no imports, so another project can copy that one file. `sheetId(link)` gets the id and `fetchSheet(id)` returns the character: abilities, saves, skills, passives, tool, weapon and armour proficiencies, languages, coins and items. Use it on a server or in a Node script; D&D Beyond blocks browsers on other sites.
-- On this site, `GET /api/dndbeyond/<id>` returns the same thing to a signed-in DM. `shared/tavern/fromSheet.ts` turns it into a tavern character.
+- On this site, the Characters page uses it. `shared/tavern/fromSheet.ts` turns a sheet into a tavern character.
 - D&D Beyond has no official API, so this can break when they change something. Start with `sheet.ts`, and run `npm run test:unit` after a fix.
 - Bonuses that only sometimes apply are left out.
 
