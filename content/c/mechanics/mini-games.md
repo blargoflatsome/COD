@@ -8,8 +8,31 @@ If you can find a way to cheat the DM may allow a few different mechanical award
 ---
 
 ## Arm Wrestle
-- Each contestant rolls a d20 and adds their Strength modifier.
-- Highest total wins.
+Objective: Pin your rival's arm 3 notches your way.
+
+**Each clash:**
+- Both wrestlers pick a move in secret, then show them together.
+- Both roll a d20 and add their Strength modifier. The highest total wins the clash. On a tie the arm doesn't move.
+- The winner's move decides how far the arm goes.
+
+| Move | If you win | Grip | Counters |
+| --- | --- | --- | --- |
+| Push | The arm moves 1 | No change | Hold |
+| Slam | The arm moves 2 | Costs 1 | Push |
+| Hold | The arm stays put | Get 1 back | Slam |
+
+**Rules:**
+- If your move counters theirs, you roll with advantage and they roll with disadvantage. If you pick the same move, both roll normally.
+- Win by 10 or more with a Push or a Slam and the arm moves 1 more.
+- If you Slam and lose, the arm moves 1 more against you.
+- You start each match with 3 Grip, and can't have more than 3. Grip changes whether you win or lose. With no Grip you can't Slam.
+
+**Cheats:** at most one a clash, before you pick your move. Each one works once a match.
+- Read their eyes: Insight check against their Deception check. You learn one move they won't pick this clash.
+- Trash talk: Performance check against their Passive Insight. They can't Hold next clash.
+- Elbow off the table: Sleight of Hand check against everyone's Passive Perception. Add your Proficiency Bonus to your roll. If anyone catches you, the arm moves 1 against you.
+
+**More than two players:** play a knockout tournament. Lose once and you're out. If the numbers don't fit, some people get a free pass through the first round. The last winner is the champion.
 
 ---
 

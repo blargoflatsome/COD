@@ -1,4 +1,5 @@
 // A game the DM sets up ahead of game night (Tavern Games spec "Characters", "RP prompts").
+import { cleanStyle, type ArmStyle } from './arm'
 import { cleanBankAt } from './bronze'
 import { cleanCharacter, type Character } from './character'
 import { drinkById, type DrinkId } from './drinking'
@@ -17,6 +18,9 @@ export interface TavernSetup {
   stake: number
   /** Bronze Horde: the total each NPC banks at, by NPC id. */
   bankAt: Record<string, number>
+  /** Arm Wrestle: how each NPC picks, and whether they'd cheat, by NPC id. */
+  style: Record<string, ArmStyle>
+  wouldCheat: Record<string, boolean>
   /** Party members (from the saved party) playing in this game. */
   characterIds: string[]
   npcs: Character[]
@@ -34,7 +38,7 @@ export const MAX_NPCS = 15
 /** A new setup: everyone in the party, Ale or no stake, and the standard prompts. */
 export function newSetup(id: string, party: Character[], game: unknown): TavernSetup {
   const { id: gameId, name } = gameById(game)
-  return { id, game: gameId, title: name, drink: 'ale', stake: 0, bankAt: {}, characterIds: party.map(c => c.id), npcs: [], prompts: [...STANDARD_PROMPTS], updatedAt: new Date().toISOString() }
+  return { id, game: gameId, title: name, drink: 'ale', stake: 0, bankAt: {}, style: {}, wouldCheat: {}, characterIds: party.map(c => c.id), npcs: [], prompts: [...STANDARD_PROMPTS], updatedAt: new Date().toISOString() }
 }
 
 /** Cleans a setup sent from the DM's screen. Character ids must be in the saved party. */
@@ -42,6 +46,8 @@ export function cleanSetup(input: unknown, id: string, party: Character[], newId
   const raw = asRecord(input)
   const game = gameById(raw.game)
   const bankAt = asRecord(raw.bankAt)
+  const style = asRecord(raw.style)
+  const wouldCheat = asRecord(raw.wouldCheat)
   const ids = new Set(Array.isArray(raw.characterIds) ? raw.characterIds : [])
   const npcs = (Array.isArray(raw.npcs) ? raw.npcs : [])
     .map(n => cleanCharacter(n, typeof n?.id === 'string' && /^[\w-]{4,40}$/.test(n.id) ? n.id : newId()))
@@ -54,6 +60,8 @@ export function cleanSetup(input: unknown, id: string, party: Character[], newId
     drink: drinkById(raw.drink).id,
     stake: cleanStake(raw.stake),
     bankAt: Object.fromEntries(npcs.map(n => [n.id, cleanBankAt(bankAt[n.id])])),
+    style: Object.fromEntries(npcs.map(n => [n.id, cleanStyle(style[n.id])])),
+    wouldCheat: Object.fromEntries(npcs.map(n => [n.id, wouldCheat[n.id] === true])),
     characterIds: party.filter(c => ids.has(c.id)).map(c => c.id),
     npcs,
     prompts: cleanPrompts(raw.prompts),
@@ -67,5 +75,7 @@ export const fillSetup = (saved: TavernSetup): TavernSetup => ({
   game: gameById(saved.game).id,
   stake: saved.stake ?? 0,
   bankAt: saved.bankAt ?? {},
+  style: saved.style ?? {},
+  wouldCheat: saved.wouldCheat ?? {},
   npcs: saved.npcs.map(n => cleanCharacter(n, n.id) ?? n),
 })

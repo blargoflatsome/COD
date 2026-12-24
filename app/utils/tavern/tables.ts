@@ -102,11 +102,14 @@ function limb(g: Ctx, colours: { edge: string, skin: string, light: string }, [x
 
 /**
  * Two people sitting `apart` pixels from each other, arm wrestling across (cx, table). They push
- * back and forth, slowly, and neither ever wins.
+ * back and forth, slowly. `lean` tips the arms: 1 is the left one's pin, -1 the right one's.
  */
-export function drawArmWrestle(g: Ctx, cx: number, table: number, apart: number, left: Avatar, right: Avatar, time: number) {
-  const push = Math.round(Math.sin(time / 9) * 3 + Math.sin(time / 23) * 2)
-  const hands: Point = [cx + push, table - 13 + Math.round(Math.abs(push) / 2)]
+export function drawArmWrestle(g: Ctx, cx: number, table: number, apart: number, left: Avatar, right: Avatar, time: number, lean = 0) {
+  // The further over the arms are, the less give there is
+  const give = 1 - Math.abs(lean)
+  const push = Math.round((Math.sin(time / 9) * 3 + Math.sin(time / 23) * 2) * give)
+  const tip = lean * Math.PI * 0.45
+  const hands: Point = [cx + push + Math.round(Math.sin(tip) * 18), table + 5 - Math.round(Math.cos(tip) * 18) + Math.round(Math.abs(push) / 2)]
   for (const [who, side] of [[left, -1], [right, 1]] as const) {
     const ramp = skinsFor(who.species)[who.skin]!.ramp.split(' ').map(hex => `#${hex}`)
     const colours = { edge: ramp[0]!, skin: ramp[3]!, light: ramp[4]! }

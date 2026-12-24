@@ -18,6 +18,10 @@
           <TavernThreesDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
           <TavernThreesPlayer v-else-if="view.kind === 'player'" :view="view" @act="act" />
         </template>
+        <template v-else-if="view.game === 'arm'">
+          <TavernArmDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
+          <TavernArmPlayer v-else-if="view.kind === 'player'" :view="view" @act="act" />
+        </template>
         <template v-else>
           <TavernDm v-if="view.kind === 'dm'" :view="view" :code="code" @act="act" />
           <TavernPlayer v-else-if="view.kind === 'player'" :view="view" @act="act" />
@@ -31,6 +35,7 @@
 import { drinkById } from '#shared/tavern/drinking'
 import { gameById } from '#shared/tavern/games'
 import { potLine } from '#shared/tavern/pot'
+import { armWonText } from '~/utils/tavern/arm'
 import { bronzeWinText } from '~/utils/tavern/bronze'
 
 // One live game: the DM's phone, a player's phone, or the join screen
@@ -67,6 +72,7 @@ const resultText = computed(() => {
   if (v.game === 'threes') return `The DM ended the game.${potLine(v) ? ` Still in the pot: ${potLine(v)}.` : ''}`
   if (r.ended) return 'The DM ended the game.'
   if (v.game === 'bronze') return bronzeWinText(v)
+  if (v.game === 'arm') return v.kind === 'player' && r.winners.includes(v.you?.seat ?? '') ? 'You win! You\'re the champion.' : armWonText(v)
   if ('allLost' in r && r.allLost) return 'Everyone left went down together. They all lose!'
   const names = r.winners.map(id => v.board.find(b => b.id === id)?.name).join(', ')
   return v.kind === 'player' && v.you && r.winners.includes(v.you.seat) ? 'You win! Last one standing.' : `${names} wins!`

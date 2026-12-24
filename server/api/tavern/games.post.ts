@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
         title: setup.title,
         drink: setup.drink,
         characters: party.filter(c => setup.characterIds.includes(c.id)),
-        npcs: setup.npcs.map(n => ({ ...n, bankAt: setup.bankAt[n.id] })),
+        npcs: setup.npcs.map(n => ({ ...n, bankAt: setup.bankAt[n.id], style: setup.style[n.id], wouldCheat: setup.wouldCheat[n.id] })),
         stake: setup.stake,
         prompts: setup.prompts,
       },
