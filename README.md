@@ -52,7 +52,7 @@ The pub games from the Mini-Games page, played live on everyone's phones. The dr
 
 **Game night** (the drinking contest; the other games' differences are below)
 
-1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Str modifier, Sleight of Hand, Deception, Performance, Insight, Passive Perception, Passive Insight and Proficiency Bonus, whether they have advantage on saves against poison or are immune to poison, and their look (species, class, colours).
+1. Go to `/tavern/dm` and sign in with GitHub (only usernames in `NUXT_TAVERN_ADMINS` get in). Add your party once: each character's Con save, Str modifier, Sleight of Hand, Deception, Performance, Insight, Passive Perception, Passive Insight and Proficiency Bonus, whether they have advantage on saves against poison or are immune to poison, and their look (species, class, colours). Or paste a character's D&D Beyond link and click **Import** to fill in the numbers; importing them again later updates the character with the same name and keeps their look. Check the numbers, then **Save party**.
 2. Pick a game to see its setups, and make one ahead of time: the drink, who's playing, NPCs (they roll on their own once every player has drunk, before anyone whose toast went well) and the RP prompts for that scene.
 3. **Start** opens a room with a 4-letter code and turns the device you're signed in on into your DM phone. (To move to another device, sign in there and pick the game under Running games.) On the screen everyone watches, go to `/tavern`, type the code and choose **Shared screen** (`/tavern/<code>/screen`). It shows the bar, the code and a QR code, nothing else, and needs no sign-in. The room never sends it anything secret, so it doesn't matter who opens it. Players scan the QR code (or type the code at `/tavern`), pick their character, check their numbers and pick their look. A party member's look is saved back to the party while your DM phone is open, so it stays the same every game. No accounts.
 4. You start each round. Players drink (or chug once a game), toast, buy rounds, vote to change the drink between rounds, and cheat. A player's phone doesn't show the bar; that's on the shared screen, where everyone drinks when they roll. It fits one screen: name, Drunk Score and whose turn it is at the top, anything needing an answer (alerts, bought rounds, votes, prompts) right under that, one at a time, and Drink, Moves and Cheats tabs at the bottom.
@@ -108,6 +108,15 @@ The pub games from the Mini-Games page, played live on everyone's phones. The dr
 2. In `workers/tavern`: `npx wrangler login`, `npx wrangler secret put ROOM_CREATE_SECRET`, `npm run deploy`. Note the `workers.dev` address it prints.
 3. Netlify environment variables: `NUXT_PUBLIC_TAVERN_URL` (that address), `NUXT_TAVERN_CREATE_SECRET` (same value as the Worker secret), `NUXT_SESSION_PASSWORD` (32+ random characters), `NUXT_TAVERN_ADMINS`, `NUXT_OAUTH_GITHUB_CLIENT_ID`, `NUXT_OAUTH_GITHUB_CLIENT_SECRET`.
 4. Redeploy the Worker (`npm run deploy`) whenever `workers/tavern` or `shared/tavern` changes.
+
+## D&D Beyond import
+
+Reads a character sheet from its link. The sheet's Character Privacy has to be **Public**.
+
+- `shared/dndbeyond/sheet.ts` does all of it and has no imports, so another project can copy that one file. `sheetId(link)` gets the id and `fetchSheet(id)` returns the character: abilities, saves, skills, passives, tool, weapon and armour proficiencies, languages, coins and items. Use it on a server or in a Node script; D&D Beyond blocks browsers on other sites.
+- On this site, `GET /api/dndbeyond/<id>` returns the same thing to a signed-in DM. `shared/tavern/fromSheet.ts` turns it into a tavern character.
+- D&D Beyond has no official API, so this can break when they change something. Start with `sheet.ts`, and run `npm run test:unit` after a fix.
+- Bonuses that only sometimes apply are left out.
 
 ## Hidden pages
 
