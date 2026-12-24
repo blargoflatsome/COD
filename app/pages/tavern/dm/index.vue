@@ -72,6 +72,14 @@
           <p class="!mt-0">Your players' characters by campaign, with their numbers from D&D Beyond.</p>
           <TavernButton to="/tavern/dm/characters" color="neutral" variant="outline" icon="i-lucide-users" label="Open Characters" />
         </TavernPanel>
+
+        <TavernPanel class="my-6">
+          <template #header>
+            <h2 class="!my-0 text-lg">Downtimes</h2>
+          </template>
+          <p class="!mt-0">Time between sessions: give it out, send the players their links and answer what they ask.</p>
+          <TavernButton to="/tavern/dm/downtimes" color="neutral" variant="outline" icon="i-lucide-hourglass" label="Open Downtimes" />
+        </TavernPanel>
       </template>
     </ClientOnly>
   </div>

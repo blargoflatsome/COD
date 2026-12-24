@@ -31,6 +31,22 @@ const SKILLS = {
 } as const satisfies Record<string, [Ability, number]>
 export type SheetSkill = keyof typeof SKILLS
 
+// Tools by D&D Beyond's id: the 2014 list, then the 2024 one. Only needed for a proficiency a player
+// ticked by hand, which comes with no name.
+const TOOL_IDS: Record<number, string> = Object.fromEntries([
+  [102, 'Alchemist\'s Supplies,Brewer\'s Supplies,Calligrapher\'s Supplies,Carpenter\'s Tools,Cartographer\'s Tools,Cobbler\'s Tools,Cook\'s Utensils,Glassblower\'s Tools,Jeweler\'s Tools,Leatherworker\'s Tools,Mason\'s Tools,Painter\'s Supplies,Potter\'s Tools,Smith\'s Tools,Tinker\'s Tools,Weaver\'s Tools,Woodcarver\'s Tools,Disguise Kit,Forgery Kit,Dice Set,Playing Card Set,Herbalism Kit,Navigator\'s Tools,Poisoner\'s Kit,Thieves\' Tools,Bagpipes,Drum,Dulcimer,Flute,Lute,Horn,Pan Flute,Shawm,Lyre,Viol'] as const,
+  [189, 'Three-Dragon Ante Set,Dragonchess Set'] as const,
+].flatMap(([first, names]) => names.split(',').map((name, i) => [first + i, name] as const)).concat([
+  [397, 'Alchemist\'s Supplies'], [402, 'Brewer\'s Supplies'], [404, 'Calligrapher\'s Supplies'], [409, 'Carpenter\'s Tools'],
+  [413, 'Cartographer\'s Tools'], [416, 'Cobbler\'s Tools'], [419, 'Cook\'s Utensils'], [421, 'Glassblower\'s Tools'], [423, 'Jeweler\'s Tools'],
+  [425, 'Leatherworker\'s Tools'], [428, 'Mason\'s Tools'], [432, 'Painter\'s Supplies'], [436, 'Potter\'s Tools'], [438, 'Smith\'s Tools'],
+  [441, 'Tinker\'s Tools'], [443, 'Weaver\'s Tools'], [445, 'Woodcarver\'s Tools'], [449, 'Dice'], [453, 'Dragonchess'], [455, 'Playing Cards'],
+  [458, 'Three-Dragon Ante'], [460, 'Herbalism Kit'], [463, 'Bagpipes'], [464, 'Drum'], [467, 'Dulcimer'], [470, 'Flute'], [473, 'Horn'],
+  [475, 'Lute'], [478, 'Lyre'], [481, 'Pan Flute'], [483, 'Shawm'], [485, 'Viol'], [488, 'Navigator\'s Tools'], [492, 'Poisoner\'s Kit'],
+  [495, 'Thieves\' Tools'], [542, 'Disguise Kit'], [543, 'Forgery Kit'],
+]))
+const TOOL_TYPE = 2103445194
+
 /** 0 none, 0.5 half (Jack of All Trades), 1 proficient, 2 expertise */
 export type Proficiency = 0 | 0.5 | 1 | 2
 
@@ -45,6 +61,12 @@ export interface Sheet {
   skills: Record<SheetSkill, { bonus: number, passive: number, proficiency: Proficiency }>
   /** Tools, instruments, weapons and armour, by the name on the sheet. */
   proficiencies: { name: string, expertise: boolean }[]
+  /** The tools and instruments in `proficiencies`. Missing on sheets saved before this was read. */
+  tools?: { name: string, expertise: boolean }[]
+  /** To-hit bonuses: every weapon carried, unarmed, and spells with an attack roll. Missing on older saves. */
+  attacks?: { name: string, bonus: number }[]
+  /** Spells they know. `spellbook` ones are in a Wizard's book. Missing on older saves. */
+  spells?: { name: string, level: number, prepared: boolean, spellbook: boolean }[]
   languages: string[]
   /** What they always roll with advantage. `when` is the sheet's own words, empty if it always applies. */
   advantages: { on: string, when: string }[]
@@ -62,11 +84,18 @@ interface Modifier {
   statId?: number | null
   restriction?: string | null
   friendlySubtypeName?: string
+  entityTypeId?: number | null
   componentId?: number
   availableToMulticlass?: boolean | null
 }
 interface Stat { id: number, value: number | null }
 interface Feature { id: number, requiredLevel?: number | null }
+interface RawSpell {
+  definition?: { name: string, level: number, requiresAttackRoll?: boolean, attackType?: number | null } | null
+  prepared?: boolean
+  alwaysPrepared?: boolean
+  spellCastingAbilityId?: number | null
+}
 interface RawSheet {
   id: number
   name: string
@@ -75,10 +104,11 @@ interface RawSheet {
   bonusStats?: Stat[]
   overrideStats?: Stat[]
   classes: {
+    id?: number
     level: number
     isStartingClass?: boolean
-    definition: { name: string }
-    subclassDefinition?: { name: string, classFeatures?: Feature[] } | null
+    definition: { name: string, spellCastingAbilityId?: number | null }
+    subclassDefinition?: { name: string, spellCastingAbilityId?: number | null, classFeatures?: Feature[] } | null
     classFeatures?: { definition: Feature }[]
   }[]
   background?: { definition?: { grantedFeats?: { name: string }[] | null } | null } | null
@@ -86,11 +116,28 @@ interface RawSheet {
   optionalClassFeatures?: { affectedClassFeatureId?: number | null }[]
   characterValues?: { typeId: number, valueId: string | number | null, value: unknown }[]
   customProficiencies?: { type: number, name: string, proficiencyLevel?: number | null }[]
+  classSpells?: { characterClassId: number, spells?: RawSpell[] | null }[] | null
+  spells?: Partial<Record<'race' | 'class' | 'background' | 'feat' | 'item', RawSpell[] | null>> | null
   inventory?: {
+    id?: number
     quantity?: number
     equipped?: boolean
     isAttuned?: boolean
-    definition: { name: string, canEquip?: boolean, canAttune?: boolean, isConsumable?: boolean, grantedModifiers?: Modifier[] }
+    definition: {
+      name: string
+      /** The plain weapon, when `name` is a special one. */
+      type?: string | null
+      /** 1 melee, 2 ranged. Only weapons have it. */
+      attackType?: number | null
+      /** 1 simple, 2 martial */
+      categoryId?: number | null
+      properties?: { name: string }[] | null
+      isMonkWeapon?: boolean
+      canEquip?: boolean
+      canAttune?: boolean
+      isConsumable?: boolean
+      grantedModifiers?: Modifier[]
+    }
   }[]
   currencies?: Partial<Sheet['coins']> | null
 }
@@ -129,6 +176,8 @@ export async function fetchSheet(id: number): Promise<Sheet> {
 }
 
 // Ids of the changes a player makes by hand on a sheet. Each skill or save has a run of these.
+const HAND_WEAPON = { bonus: 12, override: 13, proficient: 17 }
+const HAND_TOOL = 34
 const HAND = { skill: { override: 23, bonuses: [24, 25], proficiency: 26, ability: 27 }, save: { override: 38, bonuses: [39, 40], proficiency: 41 } }
 const HAND_PROFICIENCY: Record<number, Proficiency> = { 1: 0, 2: 0.5, 3: 1, 4: 2 }
 
@@ -193,7 +242,47 @@ export function readSheet(input: unknown): Sheet {
     .filter(m => m.type === type && !(m.subType in SKILLS) && !/(?:saving-throws|ability-checks)$/.test(m.subType))
     .map(m => m.friendlySubtypeName ?? m.subType)
     .filter(isChosen)
-  const expert = new Set([...named('expertise'), ...custom.filter(p => p.type === 2 && p.proficiencyLevel === 4).map(p => p.name)])
+  const handTools = (raw.characterValues ?? []).filter(c => c.typeId === HAND_TOOL)
+    .map(c => ({ name: TOOL_IDS[Number(c.valueId)], level: HAND_PROFICIENCY[Number(c.value)] ?? 0 }))
+    .filter((t): t is { name: string, level: Proficiency } => !!t.name && t.level >= 1)
+  const expert = new Set([
+    ...named('expertise'),
+    ...custom.filter(p => p.type === 2 && p.proficiencyLevel === 4).map(p => p.name),
+    ...handTools.filter(t => t.level === 2).map(t => t.name),
+  ])
+  const allTools = [...custom.filter(p => p.type === 2).map(p => p.name), ...handTools.map(t => t.name)]
+  const toolMods = mods.filter(m => m.type === 'proficiency' && m.entityTypeId === TOOL_TYPE).map(m => m.friendlySubtypeName ?? m.subType)
+  const withExpertise = (names: string[]) => unique(names).map(name => ({ name, expertise: expert.has(name) }))
+
+  const modifiers = ABILITIES.map(a => abilities[a].modifier)
+  const spells = knownSpells(raw)
+  const [str, dex] = modifiers as [number, number]
+  const monk = raw.classes.some(c => c.definition.name === 'Monk')
+
+  const weaponAttacks = (raw.inventory ?? []).filter(i => i.definition.attackType).map((i) => {
+    const d = i.definition
+    const ranged = d.attackType === 2
+    const best = d.properties?.some(p => p.name === 'Finesse') || (monk && d.isMonkWeapon)
+    const type = (d.type ?? d.name).toLowerCase().replace(/[^a-z]+/g, '-')
+    const proficient = byHand(HAND_WEAPON.proficient, i.id ?? -1)
+      || has('proficiency', d.categoryId === 2 ? 'martial-weapons' : 'simple-weapons', type)
+    const magic = sum((d.grantedModifiers ?? []).filter(m => m.type === 'bonus' && m.subType === 'magic' && !m.restriction).map(worth))
+    return {
+      name: d.name,
+      bonus: byHand(HAND_WEAPON.override, i.id ?? -1)
+        ?? (ranged ? dex : best ? Math.max(str, dex) : str) + (proficient ? proficiencyBonus : 0) + magic
+        + bonus('weapon-attacks', ranged ? 'ranged-weapon-attacks' : 'melee-weapon-attacks')
+        + (byHand(HAND_WEAPON.bonus, i.id ?? -1) ?? 0),
+    }
+  })
+  const spellAttacks = spells.filter(s => s.attack && s.ability).map(s => ({
+    name: s.name,
+    bonus: modifiers[s.ability! - 1]! + proficiencyBonus + bonus('spell-attacks', s.attack === 2 ? 'ranged-spell-attacks' : 'melee-spell-attacks'),
+  }))
+  // Two of the same weapon, or a spell known twice: keep the better one
+  const attacks = new Map<string, number>()
+  for (const a of [...weaponAttacks, { name: 'Unarmed Strike', bonus: (monk ? Math.max(str, dex) : str) + proficiencyBonus + bonus('unarmed-attacks') }, ...spellAttacks])
+    attacks.set(a.name, Math.max(a.bonus, attacks.get(a.name) ?? -Infinity))
 
   return {
     id: raw.id,
@@ -204,14 +293,45 @@ export function readSheet(input: unknown): Sheet {
     proficiencyBonus,
     abilities,
     skills,
-    proficiencies: unique([...named('proficiency'), ...expert, ...custom.filter(p => p.type === 2).map(p => p.name)])
-      .map(name => ({ name, expertise: expert.has(name) })),
+    proficiencies: withExpertise([...named('proficiency'), ...expert, ...allTools]),
+    tools: withExpertise([...toolMods.filter(isChosen), ...allTools]),
+    attacks: [...attacks].map(([name, bonus]) => ({ name, bonus })),
+    spells: spells.map(({ name, level, prepared, spellbook }) => ({ name, level, prepared, spellbook })),
     languages: unique([...named('language'), ...custom.filter(p => p.type === 3).map(p => p.name)]),
     advantages: mods.filter(m => m.type === 'advantage').map(m => ({ on: m.subType, when: m.restriction ?? '' })),
     immunities: unique(always.filter(m => m.type === 'immunity').map(m => m.subType)),
     coins: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, ...raw.currencies },
     items: (raw.inventory ?? []).map(i => ({ name: i.definition.name, quantity: i.quantity ?? 1, equipped: !!i.equipped, attuned: !!i.isAttuned })),
   }
+}
+
+/** Each spell once, from classes, species and feats. Spells an item casts aren't theirs. */
+function knownSpells(raw: RawSheet) {
+  const list = [
+    ...(raw.classSpells ?? []).flatMap((group) => {
+      const c = raw.classes.find(x => x.id === group.characterClassId)
+      const wizard = c?.definition.name === 'Wizard'
+      const ability = c?.definition.spellCastingAbilityId ?? c?.subclassDefinition?.spellCastingAbilityId
+      return (group.spells ?? []).map(s => ({ s, ability, wizard }))
+    }),
+    ...(['race', 'class', 'background', 'feat'] as const).flatMap(k => (raw.spells?.[k] ?? []).map(s => ({ s, ability: null, wizard: false }))),
+  ]
+  const out = new Map<string, { name: string, level: number, prepared: boolean, spellbook: boolean, attack: number, ability: number | null }>()
+  for (const { s, ability, wizard } of list) {
+    const d = s.definition
+    if (!d) continue
+    const had = out.get(d.name)
+    out.set(d.name, {
+      name: d.name,
+      level: d.level,
+      // Only a Wizard's list also holds spells that aren't prepared
+      prepared: had?.prepared || !wizard || d.level === 0 || !!s.prepared || !!s.alwaysPrepared,
+      spellbook: had?.spellbook || (wizard && d.level > 0),
+      attack: d.requiresAttackRoll ? d.attackType ?? 1 : 0,
+      ability: had?.ability ?? s.spellCastingAbilityId ?? ability ?? null,
+    })
+  }
+  return [...out.values()].sort((a, b) => a.level - b.level || a.name.localeCompare(b.name))
 }
 
 /** Every modifier that counts right now: the sheet also lists ones from higher levels and unworn items. */

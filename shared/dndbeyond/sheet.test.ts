@@ -76,6 +76,58 @@ describe('ability scores', () => {
   ])('%s', (_, more, score) => expect(str(more)).toBe(score))
 })
 
+describe('attacks', () => {
+  // +4 Strength, +2 Dexterity, +3 proficiency
+  const strong = { stats: [18, 14, 14, 14, 14, 14].map((value, i) => ({ id: i + 1, value })) }
+  const armed = (definition: object, more: object = {}, hand: object[] = []) => readSheet(raw({
+    ...strong, inventory: [{ id: 5, definition: { name: 'Thing', attackType: 1, categoryId: 1, ...definition } }], characterValues: hand, ...more,
+  })).attacks!.find(a => a.name === 'Thing')!.bonus
+  const trained = (subType: string) => ({ modifiers: { class: [mod('proficiency', subType)] } })
+
+  it.each<[string, object, object, object[], number]>([
+    ['not proficient', {}, {}, [], 4],
+    ['proficient by category', {}, trained('simple-weapons'), [], 7],
+    ['the other category', { categoryId: 2 }, trained('simple-weapons'), [], 4],
+    ['proficient by weapon', { categoryId: 2, type: 'Crossbow, Hand' }, trained('crossbow-hand'), [], 7],
+    ['ranged uses Dexterity', { attackType: 2 }, trained('simple-weapons'), [], 5],
+    ['magic', { grantedModifiers: [mod('bonus', 'magic', { value: 1 })] }, trained('simple-weapons'), [], 8],
+    ['changed by hand', {}, {}, [{ typeId: 13, valueId: '5', value: 11 }], 11],
+  ])('%s', (_, definition, more, hand, bonus) => expect(armed(definition, more, hand)).toBe(bonus))
+
+  it('uses the better of Strength and Dexterity for finesse, and for a Monk\'s unarmed strikes', () => {
+    const quick = { stats: [10, 18, 14, 14, 14, 14].map((value, i) => ({ id: i + 1, value })) }
+    expect(armed({ properties: [{ name: 'Finesse' }] }, quick)).toBe(4)
+    const unarmed = (name: string) => readSheet(raw({ ...quick, classes: [{ level: 5, definition: { name } }] })).attacks![0]
+    expect([unarmed('Monk'), unarmed('Bard')]).toEqual([{ name: 'Unarmed Strike', bonus: 7 }, { name: 'Unarmed Strike', bonus: 3 }])
+  })
+})
+
+describe('tools and spells', () => {
+  it('tells tools from weapons and armour, with ones ticked by hand', () => {
+    const { tools } = readSheet(raw({
+      modifiers: { class: [mod('proficiency', 'simple-weapons'), mod('proficiency', 'dice-set', { friendlySubtypeName: 'Dice Set', entityTypeId: 2103445194 })] },
+      characterValues: [{ typeId: 34, valueId: '126', value: 4 }, { typeId: 34, valueId: '127', value: 1 }],
+    }))
+    expect(tools).toEqual([{ name: 'Dice Set', expertise: false }, { name: 'Thieves\' Tools', expertise: true }])
+  })
+
+  it('knows what\'s prepared, what\'s in a Wizard\'s book, and the attack for spells that have one', () => {
+    const spell = (name: string, level: number, more: object = {}, definition: object = {}) => ({ definition: { name, level, ...definition }, ...more })
+    const sheet = readSheet(raw({
+      classes: [{ id: 1, level: 3, definition: { name: 'Wizard', spellCastingAbilityId: 4 } }, { id: 2, level: 2, definition: { name: 'Sorcerer', spellCastingAbilityId: 6 } }],
+      classSpells: [
+        { characterClassId: 1, spells: [spell('Fire Bolt', 0, {}, { requiresAttackRoll: true, attackType: 2 }), spell('Identify', 1), spell('Shield', 1, { prepared: true })] },
+        { characterClassId: 2, spells: [spell('Charm Person', 1)] },
+      ],
+      spells: { item: [spell('Fireball', 3)], feat: [spell('Bless', 1)] },
+    }))
+    expect(sheet.spells!.map(s => [s.name, s.prepared, s.spellbook])).toEqual([
+      ['Fire Bolt', true, false], ['Bless', true, false], ['Charm Person', true, false], ['Identify', false, true], ['Shield', true, true],
+    ])
+    expect(sheet.attacks).toContainEqual({ name: 'Fire Bolt', bonus: 5 })
+  })
+})
+
 describe('what counts right now', () => {
   const belt = mod('set', 'strength-score', { value: 21 })
   it.each([
