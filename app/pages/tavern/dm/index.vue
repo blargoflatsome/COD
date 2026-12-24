@@ -3,13 +3,7 @@
     <h1 class="tavern-sign">Tavern Games: DM</h1>
 
     <ClientOnly>
-      <TavernPanel v-if="!loggedIn" class="my-6">
-        <p class="!mt-0">Sign in to set up and start games. Players don't need to sign in.</p>
-        <div class="flex flex-wrap gap-2">
-          <TavernButton to="/auth/github" external color="secondary" size="lg" icon="i-lucide-github" label="Sign in with GitHub" />
-          <TavernButton v-if="dev" to="/auth/dev" external color="neutral" variant="outline" size="lg" label="Dev sign-in" />
-        </div>
-      </TavernPanel>
+      <TavernSignIn v-if="!loggedIn" text="Sign in to set up and start games. Players don't need to sign in." />
 
       <template v-else>
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -73,26 +67,10 @@
 
         <TavernPanel class="my-6">
           <template #header>
-            <h2 class="!my-0 text-lg">Your party</h2>
+            <h2 class="!my-0 text-lg">Characters</h2>
           </template>
-          <TavernSheetImport class="mb-6" @sheet="importSheet" />
-          <form class="space-y-4" novalidate @submit.prevent="saveParty">
-            <p class="!mt-0 text-sm text-muted">Saved for every game. Players can fix their own numbers when they join.</p>
-            <TavernCharacterForm
-              v-for="(c, i) in party"
-              :key="c.id"
-              v-model="party[i]!"
-              :legend="c.name || 'New character'"
-              :name-error="badName === c.id ? 'Give this character a name.' : undefined"
-              :id-base="`party-${c.id}`"
-            >
-              <TavernButton color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2" :label="`Remove ${c.name || 'this character'}`" @click="remove(i)" />
-            </TavernCharacterForm>
-            <div class="flex flex-wrap gap-2">
-              <TavernButton color="neutral" variant="outline" icon="i-lucide-user-plus" label="Add a character" @click="party.push(blankCharacter(crypto.randomUUID()))" />
-              <TavernButton type="submit" color="secondary" label="Save party" :loading="busy" />
-            </div>
-          </form>
+          <p class="!mt-0">Your players' characters by campaign, with their numbers from D&D Beyond.</p>
+          <TavernButton to="/tavern/dm/characters" color="neutral" variant="outline" icon="i-lucide-users" label="Open Characters" />
         </TavernPanel>
       </template>
     </ClientOnly>
@@ -100,38 +78,29 @@
 </template>
 
 <script setup lang="ts">
-import { blankCharacter, type Character } from '#shared/tavern/character'
-import type { Sheet } from '#shared/dndbeyond/sheet'
 import { drinkById } from '#shared/tavern/drinking'
 import { gameById, GAMES, type GameId } from '#shared/tavern/games'
-import { fromSheet } from '#shared/tavern/fromSheet'
 import type { TavernGame, TavernSetup } from '#shared/tavern/setup'
 
-// The DM's home for Tavern Games: running games, saved setups and the party
+// The DM's home for Tavern Games: running games and saved setups
 definePageMeta({ navigation: false, layout: 'tavern' })
 useSeoMeta({ title: 'Tavern Games: DM', robots: 'noindex, nofollow' })
 
-const dev = import.meta.dev
 const { loggedIn, user, clear } = useUserSession()
 const { say } = useScheduleActions()
-const crypto = globalThis.crypto
 
-const party = ref<Character[]>([])
 const setups = ref<TavernSetup[]>([])
 const games = ref<TavernGame[]>([])
 // Starts on the game the DM set up last
 const picked = ref<GameId>(GAMES[0].id)
 const game = computed(() => gameById(picked.value))
 const shown = computed(() => setups.value.filter(s => s.game === picked.value))
-const busy = ref(false)
 const starting = ref('')
-const badName = ref('')
 
 async function load() {
   if (!loggedIn.value) return
   try {
-    [party.value, setups.value, games.value] = await Promise.all([
-      $fetch<Character[]>('/api/tavern/party'),
+    [setups.value, games.value] = await Promise.all([
       $fetch<TavernSetup[]>('/api/tavern/setups'),
       $fetch<TavernGame[]>('/api/tavern/games'),
     ])
@@ -154,37 +123,6 @@ function summary(s: TavernSetup) {
 async function signOut() {
   await clear()
   await navigateTo('/tavern')
-}
-
-function remove(i: number) {
-  const c = party.value[i]!
-  if (!c.name || window.confirm(`Take ${c.name} off your party? Click Save party to keep the change.`)) party.value.splice(i, 1)
-}
-
-/** Updates the party member with the sheet's name, or adds them. Nothing is kept until Save party. */
-function importSheet(sheet: Sheet) {
-  const fresh = fromSheet(sheet, crypto.randomUUID())
-  if (!fresh) return
-  const i = party.value.findIndex(c => c.name.trim().toLowerCase() === fresh.name.toLowerCase())
-  if (i < 0) party.value.push(fresh)
-  else party.value[i] = fromSheet(sheet, fresh.id, party.value[i])!
-  say(`${fresh.name} ${i < 0 ? 'added' : 'updated'}. Check the numbers, then Save party.`, 'success')
-}
-
-async function saveParty() {
-  const nameless = party.value.find(c => !c.name.trim())
-  badName.value = nameless?.id ?? ''
-  if (nameless) {
-    document.getElementById(`party-${nameless.id}-name`)?.focus()
-    return
-  }
-  busy.value = true
-  try {
-    party.value = await $fetch<Character[]>('/api/tavern/party', { method: 'PUT', body: party.value })
-    say('Party saved', 'success')
-  }
-  catch (e) { say(errorText(e), 'error') }
-  busy.value = false
 }
 
 // Clearing only tidies the list: a room still closes itself an hour after the last action

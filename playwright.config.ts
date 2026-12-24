@@ -17,5 +17,7 @@ export default defineConfig({
     url: 'http://localhost:3000',
     reuseExistingServer: !process.env.CI,
     timeout: 300_000,
+    // Lets the DM pages be tested signed in (/auth/dev). Locally .env has it.
+    env: process.env.CI ? { NUXT_TAVERN_ADMINS: 'axe' } : {},
   },
 })

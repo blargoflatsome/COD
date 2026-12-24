@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import type { SavedCharacter } from '../shared/characters/roster'
+import { testSheet } from './testSheet'
 
 // WCAG 2.2 Level AA (CLAUDE.md, Mentok rules/coding.md)
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
@@ -15,7 +17,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/tavern/credits']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/tavern/dm/characters', '/tavern/credits']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -46,6 +48,45 @@ test.describe('Party Finder event pages', () => {
     await expect(page.getByRole('heading', { name: 'Hey Alex!' })).toBeVisible()
     await expectNoViolations(page)
   })
+})
+
+// Signed in as the DM, with made-up characters: nothing saved is touched, and D&D Beyond isn't asked
+test('Characters page refreshes, marks a failure and fits a small phone', async ({ page }) => {
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'
+  const person = (id: number, name: string, campaign: string | null, more: Partial<SavedCharacter> = {}): SavedCharacter => ({
+    character: { id: `axe-${id}`, name, avatar: { species: 'human', cls: 'bard', skin: 0, hair: 0 }, con: 2, str: 2, sleight: 2, deception: 2, performance: 2, insight: 2, passivePerception: 12, passiveInsight: 12, prof: 3, poisonAdvantage: true, poisonImmune: false },
+    campaign,
+    sheet: testSheet(id, name, { inventory: [{ quantity: 2, equipped: true, definition: { name: long } }], currencies: { gp: 5 } }),
+    sheetAt: '2026-01-01T12:00:00.000Z',
+    changes: null,
+    error: null,
+    addedAt: '2026-01-01T12:00:00.000Z',
+    ...more,
+  })
+  const ava = person(1, 'Axe Ava', 'c01')
+  const ben = person(2, long.slice(0, 40), 'c02')
+  await page.route('**/api/tavern/characters', r => r.fulfill({ json: [ava, ben, person(3, 'Axe Cy', null, { sheet: null, sheetAt: null })] }))
+  await page.route('**/api/tavern/characters/axe-1/refresh', r => r.fulfill({ json: { ...ava, changes: ['level 2 → 3', `gained ${long}`] } }))
+  await page.route('**/api/tavern/characters/axe-2/refresh', r => r.fulfill({ json: { ...ben, error: 'Set it to Public.' } }))
+
+  // Not a page visit: leaving that page while it loads can keep the network from ever counting as idle
+  await page.request.get('/auth/dev')
+  await page.goto('/tavern/dm/characters')
+  await expect(page.getByRole('heading', { name: 'No campaign yet' })).toBeVisible()
+  await page.getByRole('button', { name: 'Refresh everyone' }).click()
+  await expect(page.getByText('level 2 → 3')).toBeVisible()
+  await expect(page.getByText('Set it to Public.')).toBeVisible()
+  await expect(page.getByRole('status').filter({ hasText: '1 updated. Not updated:' })).toBeVisible()
+
+  // An empty link says so and takes the focus
+  await page.getByRole('button', { name: 'Add from D&D Beyond' }).click()
+  await expect(page.getByLabel('D&D Beyond character link')).toBeFocused()
+  for (const s of await page.getByText('Full sheet').all()) await s.click()
+  await page.getByRole('button', { name: 'Edit Axe Cy' }).click()
+  await expect(page.getByRole('group', { name: 'Edit Axe Cy' }).getByLabel('Name')).toBeFocused()
+  await expectNoViolations(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, article, details, form')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
 })
 
 // Needs the Worker running locally (`npm run dev` in workers/tavern) and dev sign-in, so CI skips it

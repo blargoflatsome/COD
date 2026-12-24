@@ -1,7 +1,7 @@
-// Tavern Games: the DM's saved party, game setups and live rooms (Netlify Blobs, .data/tavern in dev).
+// Tavern Games: the DM's game setups and live rooms (Netlify Blobs, .data/tavern in dev).
+// The party is in characters.ts.
 // Only the DM reaches these, through requireAdmin. Live games themselves run on the Cloudflare Worker.
 import type { H3Event } from 'h3'
-import { cleanCharacter, type Character } from '#shared/tavern/character'
 import { fillSetup, type TavernGame, type TavernSetup } from '#shared/tavern/setup'
 
 const store = () => useStorage('tavern')
@@ -17,18 +17,6 @@ export function isAdmin(event: H3Event, login: string) {
   const admins = useRuntimeConfig(event).tavernAdmins.split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
   return admins.includes(login.toLowerCase())
 }
-
-// A list that's missing, or half-written when two saves meet, reads as empty rather than failing
-async function getList<T>(key: string): Promise<T[]> {
-  const v = await store().getItem<T[]>(key)
-  return Array.isArray(v) ? v : []
-}
-
-/** The saved party, cleaned so characters saved before looks existed get a starting look. */
-export const getParty = async () => (await getList<Character>('party'))
-  .map(c => cleanCharacter(c, c.id))
-  .filter((c): c is Character => !!c)
-export const saveParty = (party: Character[]) => store().setItem('party', party)
 
 export async function getSetups() {
   const s = store()
