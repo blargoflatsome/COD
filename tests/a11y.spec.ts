@@ -21,7 +21,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -237,6 +237,53 @@ test('DM Screen: the fire tracker starts fires, rolls a round, survives a reload
   await page.reload()
   await page.getByRole('button', { name: `Put out ${long}` }).click()
   await expect(page.getByRole('heading', { name: 'Fires (1)' })).toBeFocused()
+})
+
+test('DM Screen: the arena tracker moves Favor, undoes, survives a reload and fits a small phone', async ({ page }) => {
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'.slice(0, 60)
+  // Not a page visit: leaving that page while it loads can keep the network from ever counting as idle
+  await page.request.get('/auth/dev')
+  await page.goto('/dm')
+  await page.getByRole('link', { name: 'Arena tracker' }).click()
+
+  const name = page.getByLabel('Name')
+  await page.getByRole('button', { name: 'Add fighter' }).click()
+  await expect(name).toBeFocused()
+  await expectNoViolations(page)
+  await name.fill('Axe Ava')
+  await page.getByRole('button', { name: 'Add fighter' }).click()
+  await name.fill(long)
+  await page.getByRole('button', { name: 'Add fighter' }).click()
+
+  const ava = page.getByRole('region', { name: 'Axe Ava' })
+  const ben = page.getByRole('region', { name: long })
+  await ben.getByRole('button', { name: 'Critical hit', exact: true }).click()
+  await expect(ben.getByText('Has Favor')).toBeVisible()
+  // Earning Favor again changes nothing, so it isn't a step to undo
+  await ben.getByRole('button', { name: 'Critical hit', exact: true }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(ben.getByText('Has Favor')).toHaveCount(0)
+  await ben.getByRole('button', { name: 'Critical hit', exact: true }).click()
+  await ava.getByRole('button', { name: 'Dropped a foe' }).click()
+  await expect(ben.getByText('Has Favor')).toHaveCount(0)
+  // Scrolled, the sticky header can cover part of a button, which axe reads as a small target
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expectNoViolations(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, section, form, li')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
+
+  // The focus isn't lost with a button that goes away
+  await ava.getByRole('group', { name: /Sway to Hostile/ }).getByRole('button', { name: 'Pass' }).click()
+  await expect(ava.getByText('The crowd is Hostile')).toBeVisible()
+  await ava.getByRole('button', { name: /Excite the crowd/ }).press('Enter')
+  await expect(ava.getByText('The crowd is Friendly')).toBeVisible()
+  await expect(ava.getByRole('heading', { name: 'Axe Ava' })).toBeFocused()
+
+  await page.reload()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(ava.getByText('Has Favor')).toBeVisible()
+  await page.getByRole('button', { name: 'Remove Axe Ava' }).click()
+  await expect(page.getByRole('heading', { name: 'Fighters (1)' })).toBeFocused()
 })
 
 // The real rules behind a made-up route, so nothing saved is touched

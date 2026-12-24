@@ -33,6 +33,12 @@ export const DM_TOOLS: DmTool[] = [
     to: '/dm/fire',
   },
   {
+    name: 'Arena tracker',
+    about: 'Who has the Favor of the Crowd, how the crowd feels about each fighter and the DCs.',
+    icon: 'i-lucide-swords',
+    to: '/dm/arena',
+  },
+  {
     name: 'Grid Explorer',
     about: 'Travel and hunting maps. Runs on your laptop, so start it there first.',
     icon: 'i-lucide-map',
