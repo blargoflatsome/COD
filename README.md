@@ -122,15 +122,55 @@ Every player character, grouped by campaign. Only the DM can open it. The tavern
 How it works:
 
 - `shared/characters/roster.ts` has the rules and `shared/characters/changes.ts` lists what changed. `server/utils/characters.ts` connects them to storage and D&D Beyond, and the routes are `server/api/tavern/characters*`.
-- Each character is saved with their whole sheet (skills, proficiencies, languages, coins, items) under their own key, and their look under another, so saves at the same moment can't overwrite each other.
+- Each character is saved with their whole sheet (skills, proficiencies, attacks, spells, languages, coins, items) under their own key, and their look under another, so saves at the same moment can't overwrite each other.
 - The page refreshes with one request per character, three at a time, to stay inside Netlify's time limit.
 - The old `party` list is copied in the first time the characters are read. The old copy stays in storage and isn't used again.
+
+## Downtimes (`/tavern/dm/downtimes`)
+
+Players spend the time between sessions on the actions in `content/c/mechanics/downtimes.md`. That page is the source of the rules; the decisions below fill in what it leaves open.
+
+**Using it**
+
+1. On the DM tools page, open **Downtimes** and make one: campaign, title, place and how much time everyone gets. Tick **Gambling is a crime here** if losing should be a Strike.
+2. Open each player in the list and copy or share their private link (`/downtime/<id>/<token>`). No account. They only ever see their own character. **Edit** and save to make links for characters added to the campaign later.
+3. Players see what they qualify for from their saved sheet, and why not for the rest. Refresh the characters first if a sheet was saved before Downtimes existed.
+4. Every roll is the site's (on the server) or the player's own dice, typed in and marked as such.
+5. Gathering information, robbery targets, mid-game scenes and raising an attribute wait in your **Inbox**. Answer, or say no and they get the time back. A robbery is rolled after you allow it. You set how long a scene takes.
+6. **Undo** takes back an action with its time, gold, training and Strike. **Remove a Strike** takes one off at that place.
+7. **Close** stops new actions. The links still show results and answers. Only a downtime nobody has used can be deleted.
+
+Players get a list of gold, items and proficiencies to put on their own sheet, since D&D Beyond can't be written to.
+
+**Rules decided**
+
+- A week is 7 days. Unfinished training and scrolls carry over to the next downtime.
+- Every failed crime roll is one Strike at that place. Strikes carry over until the DM removes them. Places match by name, ignoring capitals.
+- Hustling is one roll, Performance or Sleight of Hand.
+- Pit fights: the multiplier applies to the final payout, Basic is x1, and attack bonuses come from the sheet.
+- A tool check uses the tool's ability from the 2024 rules (Dice are Wisdom) plus the Proficiency Bonus.
+- Transcribing follows the 2024 rules. Copying a spell: Wizards only, a level they can prepare, 2 hours and 50 gp per level (1 hour and 10 gp from their own book into a spare). From a Spell Scroll it's an Arcana check, DC 10 + the level, and the scroll is destroyed either way. Scribing a scroll: a prepared spell, with Arcana or Calligrapher's Supplies; times and costs are `SCROLLS` in `rules.ts`.
+
+**Not decided yet** (what the site does until Jordan says)
+
+- Robbery is one roll, Stealth or Sleight of Hand.
+- Backing out of a pit fight still spends the week.
+- 8 hours of copying is a day, and spells can share a day. A failed copy from a scroll still costs its time and gold.
+- Crimes are still allowed at 5 Strikes.
+- How much raising an attribute gives is up to the DM's answer.
+
+**How it works**
+
+- `shared/downtime/rules.ts` has the tables and who qualifies, `actions.ts` what each action does, `store.ts` the saving. All tested in `store.test.ts`.
+- Each action is its own key in the character's log. Time left, training and Strikes are counted from the log, so undoing is deleting one entry, and saves at the same moment can't overwrite each other.
+- Routes: `server/api/tavern/downtimes*` for the DM, `server/api/downtime/` for players, both through `server/utils/downtimes.ts`. A pit fight's DC isn't sent to the player until they know it.
+- Pages: `app/pages/tavern/dm/downtimes.vue` and `app/pages/downtime/`, with parts in `app/components/downtime/`.
 
 ## D&D Beyond import
 
 Reads a character sheet from its link. The sheet's Character Privacy has to be **Public**.
 
-- `shared/dndbeyond/sheet.ts` does all of it and has no imports, so another project can copy that one file. `sheetId(link)` gets the id and `fetchSheet(id)` returns the character: abilities, saves, skills, passives, tool, weapon and armour proficiencies, languages, coins and items. Use it on a server or in a Node script; D&D Beyond blocks browsers on other sites.
+- `shared/dndbeyond/sheet.ts` does all of it and has no imports, so another project can copy that one file. `sheetId(link)` gets the id and `fetchSheet(id)` returns the character: abilities, saves, skills, passives, tool, weapon and armour proficiencies, attacks, spells, languages, coins and items. `tools`, `attacks` and `spells` are missing on sheets saved before they were added, until a refresh. Use it on a server or in a Node script; D&D Beyond blocks browsers on other sites.
 - On this site, the Characters page uses it. `shared/tavern/fromSheet.ts` turns a sheet into a tavern character.
 - D&D Beyond has no official API, so this can break when they change something. Start with `sheet.ts`, and run `npm run test:unit` after a fix.
 - Bonuses that only sometimes apply are left out.

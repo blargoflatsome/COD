@@ -45,8 +45,8 @@
               <summary class="min-h-11 cursor-pointer px-3 py-2 wrap-anywhere"><strong>{{ p.name }}</strong>: {{ timeText(p.left) }} left</summary>
               <div class="space-y-4 px-3 pb-3">
                 <div class="flex flex-wrap gap-2">
-                  <TavernButton color="secondary" icon="i-lucide-copy" label="Copy link" :aria-label="`Copy ${p.name}'s link`" @click="copy(link(d, p.token))" />
-                  <TavernButton color="neutral" variant="outline" icon="i-lucide-share-2" label="Share" :aria-label="`Share ${p.name}'s link`" @click="share(link(d, p.token), d.title)" />
+                  <TavernButton color="secondary" icon="i-lucide-copy" label="Copy link" :aria-label="`Copy link for ${p.name}`" @click="copy(link(d, p.token))" />
+                  <TavernButton color="neutral" variant="outline" icon="i-lucide-share-2" label="Share" :aria-label="`Share link for ${p.name}`" @click="share(link(d, p.token), d.title)" />
                 </div>
                 <p v-if="p.needsSheet" class="!my-0 text-warning">Their sheet needs a refresh or a D&amp;D Beyond link. Do that on the <NuxtLink to="/tavern/dm/characters">Characters page</NuxtLink>.</p>
                 <DowntimeStrikes v-slot="{ place }" :strikes="p.strikes">

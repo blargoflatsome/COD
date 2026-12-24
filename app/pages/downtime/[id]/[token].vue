@@ -23,7 +23,7 @@
       </TavernPanel>
 
       <section v-if="view.entries.length" class="my-6" aria-labelledby="done-heading">
-        <h2 id="done-heading" class="text-lg">What you've done</h2>
+        <h2 id="done-heading" tabindex="-1" class="scroll-mt-4 text-lg">What you've done</h2>
         <div class="space-y-4">
           <DowntimeEntry v-for="e in view.entries" :key="e.id" :entry="e">
             <DowntimeFinishForm v-if="view.open && view.sheet && (e.status === 'fight' || e.status === 'ready')" :entry="e" :sheet="view.sheet" :error="finishing === e.id ? error : ''" :busy="busy" @finish="finish(e.id, $event)" />
@@ -38,6 +38,7 @@
             <li v-for="p in view.projects" :key="p.id" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-2">
               <span class="min-w-0 wrap-anywhere"><strong>{{ p.name }}</strong><br>{{ p.waiting ? 'Waiting for the DM.' : `${timeText(p.done)} of ${timeText(p.need)} done.` }}</span>
               <TavernButton v-if="!p.waiting" color="secondary" label="Carry on" :aria-label="`Carry on with ${p.name}`" :disabled="view.left < 1" @click="pick(p.action, p)" />
+              <DowntimeActionForm v-if="picked?.project?.id === p.id" :key="opened" class="basis-full border-2 border-default bg-default p-3" :action="picked!.action" :project="p" :sheet="view.sheet" :left="view.left" :error="error" :busy="busy" @act="act" @cancel="picked = undefined" />
             </li>
           </ul>
         </TavernPanel>
@@ -51,16 +52,10 @@
                 <span v-if="blocked[a]" class="block text-sm text-warning">{{ blocked[a] }}</span>
               </span>
               <TavernButton v-if="!blocked[a]" color="neutral" variant="outline" label="Choose" :aria-label="`Choose ${ACTIONS[a].name}`" @click="pick(a)" />
+              <DowntimeActionForm v-if="picked?.action === a && !picked.project" :key="opened" class="basis-full border-2 border-default bg-default p-3" :action="picked!.action" :sheet="view.sheet" :left="view.left" :error="error" :busy="busy" @act="act" @cancel="picked = undefined" />
             </li>
           </ul>
         </TavernPanel>
-
-        <TavernDialog v-model="open" :title="picked ? ACTIONS[picked.action].name : ''">
-          <DowntimeActionForm v-if="picked" :id="formId" :key="opened" :action="picked.action" :project="picked.project" :sheet="view.sheet" :left="view.left" :error="error" @act="act" />
-          <template #actions>
-            <TavernButton type="submit" :form="formId" color="secondary" :label="asks ? 'Send to the DM' : 'Do it'" :loading="busy" />
-          </template>
-        </TavernDialog>
       </template>
     </template>
   </div>
@@ -77,24 +72,20 @@ useSeoMeta({ title: 'Downtime', robots: 'noindex, nofollow' })
 
 const route = useRoute()
 const api = `/api/downtime/${route.params.id}/${route.params.token}`
-const { say } = useScheduleActions()
 
 const view = ref<PlayerView | null>(null)
 const loadError = ref('')
 const error = ref('')
 const busy = ref(false)
-const open = ref(false)
+/** Counts forms opened, so each starts empty. */
 const opened = ref(0)
 const picked = ref<{ action: ActionId, project?: Progress }>()
 const finishing = ref('')
-const formId = useId()
 
 onMounted(async () => {
   try { view.value = await $fetch<PlayerView>(api) }
   catch (e) { loadError.value = errorText(e) }
 })
-
-const asks = computed(() => !picked.value?.project && ['gather', 'scene', 'robbery', 'attribute'].includes(picked.value?.action ?? ''))
 
 /** Why each action can't be taken, if it can't. */
 const blocked = computed(() => Object.fromEntries((Object.keys(ACTIONS) as ActionId[]).map((a) => {
@@ -110,7 +101,6 @@ function pick(action: ActionId, project?: Progress) {
   picked.value = { action, project }
   error.value = ''
   opened.value++
-  open.value = true
 }
 
 async function send(url: string, body: object) {
@@ -118,9 +108,9 @@ async function send(url: string, body: object) {
   error.value = ''
   try {
     view.value = await $fetch<PlayerView>(url, { method: 'POST', body })
-    const [latest] = view.value.entries
-    open.value = false
-    say(latest?.status === 'waiting' ? 'Sent to your DM' : 'Done', 'success')
+    picked.value = undefined
+    await nextTick()
+    document.getElementById('done-heading')?.focus()
   }
   catch (e) { error.value = errorText(e) }
   busy.value = false

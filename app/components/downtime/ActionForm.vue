@@ -1,5 +1,5 @@
 <template>
-  <form :id="id" class="space-y-4" novalidate @submit.prevent="emit('act', input())">
+  <form ref="el" class="space-y-4" tabindex="-1" :aria-label="ACTIONS[action].name" novalidate @submit.prevent="emit('act', input())">
     <p class="!my-0 text-muted">{{ ACTIONS[action].about }} Time: {{ ACTIONS[action].time }}.</p>
 
     <template v-if="project">
@@ -38,6 +38,10 @@
 
     <DowntimeDiceField v-if="rolls" v-model="dice" :labels="['d20']" />
     <p v-if="error" class="!my-0 text-error" role="alert">{{ error }}</p>
+    <div class="flex flex-wrap gap-2">
+      <TavernButton type="submit" color="secondary" :label="asks ? 'Send to the DM' : 'Do it'" :loading="busy" />
+      <TavernButton color="neutral" variant="ghost" label="Cancel" @click="emit('cancel')" />
+    </div>
   </form>
 </template>
 
@@ -50,8 +54,10 @@ import {
 } from '#shared/downtime/rules'
 
 // Everything one action asks for. The server checks it all again, and its message shows here.
-const props = defineProps<{ id: string, action: ActionId, sheet: Sheet, left: number, /** Unfinished, to carry on with. */ project?: Progress, error: string }>()
-const emit = defineEmits<{ act: [input: ActionInput] }>()
+const props = defineProps<{ action: ActionId, sheet: Sheet, left: number, /** Unfinished, to carry on with. */ project?: Progress, error: string, busy: boolean }>()
+const emit = defineEmits<{ act: [input: ActionInput], cancel: [] }>()
+const el = useTemplateRef<HTMLFormElement>('el')
+onMounted(() => el.value?.focus())
 
 const { action, sheet, project } = props
 const training = isTraining(action)
@@ -78,6 +84,7 @@ const scroll = computed(() => {
   return spell && SCROLLS[spell.level]
 })
 const takesDays = training || action === 'gather' || action === 'scroll'
+const asks = !project && ['gather', 'scene', 'robbery', 'attribute'].includes(action)
 const rolls = computed(() => ['busk', 'job', 'hustle', 'pickpocket', 'gamble', 'pit'].includes(action) || (action === 'copy' && form.from === 'scroll'))
 
 const picks = computed(() => {
