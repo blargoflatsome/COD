@@ -1,7 +1,7 @@
 // The games on the tavern's homepage, drawn pixel by pixel: darts on the wall, dice and little
 // Bronze Horde ships on the table, and an arm wrestle. Colours here are paint, like the sprites.
 import { skinsFor, type Avatar } from '#shared/tavern/avatar'
-import { sitsAt } from '#shared/tavern/looks'
+import { layersFor, sitsAt } from '#shared/tavern/looks'
 import { drawCandle, drawWall, px, SAILS, type Patron } from './scene'
 import { SPRITE } from './sprites'
 
@@ -91,11 +91,17 @@ export function drawFleet(g: Ctx, x: number, y: number) {
   toyShip(g, x + 14, y + 9, SAILS[2]!)
 }
 
-/** A bare arm, outlined, from one point to another. */
-function limb(g: Ctx, colours: { edge: string, skin: string, light: string }, [x1, y1]: Point, [x2, y2]: Point) {
+/** An arm, outlined, from one point to another. `slim`: as thin as the sprites' own arms. */
+function limb(g: Ctx, colours: { edge: string, skin: string, light: string }, [x1, y1]: Point, [x2, y2]: Point, slim = false) {
   const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1)
   const along = (paint: (x: number, y: number) => void) => {
     for (let i = 0; i <= steps; i++) paint(Math.round(x1 + (x2 - x1) * i / steps), Math.round(y1 + (y2 - y1) * i / steps))
+  }
+  if (slim) {
+    along((x, y) => px(g, colours.edge, x - 2, y - 2, 5, 5))
+    along((x, y) => px(g, colours.skin, x - 1, y - 1, 3, 3))
+    along((x, y) => px(g, colours.light, x - 1, y - 1))
+    return
   }
   along((x, y) => px(g, colours.edge, x - 3, y - 3, 7, 7))
   along((x, y) => px(g, colours.skin, x - 2, y - 2, 5, 5))
@@ -104,27 +110,32 @@ function limb(g: Ctx, colours: { edge: string, skin: string, light: string }, [x
 
 type Limb = Parameters<typeof limb>[1]
 
+/** An arm's paint from a ramp of six shades. */
+function paintOf(ramp: string): Limb {
+  const shades = ramp.split(' ').map(hex => `#${hex}`)
+  return { edge: shades[0]!, skin: shades[3]!, light: shades[4]! }
+}
 /** A character's bare skin, for drawing their arm. */
-function skinOf({ species, skin }: Avatar): Limb {
-  const ramp = skinsFor(species)[skin]!.ramp.split(' ').map(hex => `#${hex}`)
-  return { edge: ramp[0]!, skin: ramp[3]!, light: ramp[4]! }
+const skinOf = ({ species, skin }: Avatar) => paintOf(skinsFor(species)[skin]!.ramp)
+/** What covers their upper arm: a sleeve, or nothing. */
+function sleeveOf(avatar: Avatar) {
+  const dye = layersFor(avatar, 0).find(l => l.name === 'sleeves')?.to
+  return dye ? paintOf(dye) : skinOf(avatar)
 }
 
 /** Two hands locked together around (x, y): the left one's fingers wrap over the right one's. */
 function clasp(g: Ctx, [x, y]: Point, left: Limb, right: Limb) {
-  px(g, INK, x - 4, y - 6, 9, 10)
-  px(g, INK, x - 5, y - 5, 11, 8)
-  px(g, left.skin, x - 4, y - 5, 5, 8)
-  px(g, left.light, x - 4, y - 5, 3, 1)
-  px(g, right.skin, x + 1, y - 5, 4, 8)
-  px(g, right.light, x + 1, y - 5, 4, 1)
-  // Fingers, with a gap between each
-  for (const dy of [-3, -1, 1]) {
-    px(g, left.skin, x, y + dy, 4, 1)
-    px(g, left.edge, x + 1, y + dy + 1, 3, 1)
+  px(g, INK, x - 3, y - 4, 7, 8)
+  px(g, INK, x - 4, y - 3, 9, 6)
+  px(g, left.skin, x - 3, y - 3, 4, 6)
+  px(g, right.skin, x + 1, y - 3, 3, 6)
+  px(g, left.light, x - 3, y - 3, 2, 1)
+  px(g, right.light, x, y - 3, 3, 1)
+  // Fingers
+  for (const dy of [-1, 1]) {
+    px(g, left.skin, x, y + dy, 3, 1)
+    px(g, left.edge, x + 1, y + dy + 1, 2, 1)
   }
-  px(g, right.skin, x - 2, y - 5, 4, 2)
-  px(g, right.edge, x - 2, y - 3, 3, 1)
 }
 
 /** How hard they push each other just now, in pixels. */
@@ -138,11 +149,15 @@ export function drawArmWrestle(g: Ctx, cx: number, table: number, apart: number,
   const push = Math.round(strain(time))
   const hands: Point = [cx + push, table - 13 + Math.round(Math.abs(push) / 2)]
   for (const [who, side] of [[left, -1], [right, 1]] as const) {
+    const colours = skinOf(who)
     const elbow: Point = [cx + side * 12, table + 4]
-    limb(g, skinOf(who), [cx + side * (apart / 2 - 9), table - 8], elbow)
-    limb(g, skinOf(who), elbow, hands)
+    limb(g, colours, [cx + side * (apart / 2 - 9), table - 8], elbow)
+    limb(g, colours, elbow, hands)
+    // Their half of the grip
+    px(g, colours.edge, hands[0] + (side < 0 ? -5 : 0), hands[1] - 5, 6, 9)
+    px(g, colours.skin, hands[0] + (side < 0 ? -4 : 0), hands[1] - 4, 5, 7)
+    for (const y of [-2, 0]) px(g, colours.edge, hands[0] + (side < 0 ? -3 : 1), hands[1] + y, 3, 1)
   }
-  clasp(g, hands, skinOf(left), skinOf(right))
 }
 
 /** A plain wooden chair, side-on, its seat at (cx, seat). `back`: which way its back is, -1 for left. */
@@ -182,15 +197,16 @@ function drawBarrel(g: Ctx, cx: number, floor: number) {
 }
 
 /** Half the small table's width, and how far each step of the arm is marked along its edge. */
-const TABLE_HALF = 21
-const NOTCH = 6
+const TABLE_HALF = 15
+const NOTCH = 4
 
 /**
  * The small table between two wrestlers sitting face to face, and their locked arms, elbows down on
  * it. `lean` tips the arms: 1 is the left one's pin, -1 the right one's. The edge of the table has a
  * stud for each notch, and the one the arms are at is lit. `chests`: where each one's shoulder is.
+ * Arms are kept to the length of the sprites' own: elbows slide with the lean instead of stretching.
  */
-function drawDuelTable(g: Ctx, cx: number, top: number, floor: number, chests: [Point, Point], left: Avatar, right: Avatar, time: number, lean: number, pin: number) {
+function drawDuelTable(g: Ctx, cx: number, top: number, floor: number, chests: [Point, Point], pair: [Avatar, Avatar], time: number, lean: number, pin: number) {
   // Behind the arms: the leg, then the top seen a little from above
   px(g, INK, cx - 4, top + 8, 9, floor - top - 8)
   px(g, '#744b30', cx - 3, top + 8, 7, floor - top - 9)
@@ -199,7 +215,7 @@ function drawDuelTable(g: Ctx, cx: number, top: number, floor: number, chests: [
   px(g, '#744b30', cx - 8, floor - 2, 17, 3)
   px(g, INK, cx - TABLE_HALF, top - 3, TABLE_HALF * 2 + 1, 13)
   px(g, '#a87246', cx - TABLE_HALF + 1, top - 2, TABLE_HALF * 2 - 1, 7)
-  for (const [x, y, w] of [[-18, 0, 9], [4, -1, 11], [-6, 3, 12]] as const) px(g, '#8a5a35', cx + x, top + y, w, 1)
+  for (const [x, y, w] of [[-12, 0, 6], [4, -1, 8], [-5, 3, 8]] as const) px(g, '#8a5a35', cx + x, top + y, w, 1)
   px(g, '#c4935f', cx - TABLE_HALF + 1, top - 2, TABLE_HALF * 2 - 1, 1)
   px(g, '#744b30', cx - TABLE_HALF + 1, top + 5, TABLE_HALF * 2 - 1, 4)
   const at = Math.round(lean * pin)
@@ -212,14 +228,14 @@ function drawDuelTable(g: Ctx, cx: number, top: number, floor: number, chests: [
   // The further over the arms are, the less give there is
   const give = 1 - Math.abs(lean)
   const tip = lean * Math.PI * 0.5 + strain(time) * 0.03 * give
-  const hands: Point = [cx + Math.round(Math.sin(tip) * 15), top - Math.round(Math.cos(tip) * 16)]
-  const arms = [[left, -1, chests[0]], [right, 1, chests[1]]] as const
-  for (const [who, side, shoulder] of arms) {
-    const elbow: Point = [cx + side * 9, top + 1]
-    limb(g, skinOf(who), shoulder, elbow)
-    limb(g, skinOf(who), elbow, hands)
-  }
-  clasp(g, hands, skinOf(left), skinOf(right))
+  const hands: Point = [cx + Math.round(Math.sin(tip) * 8), top - Math.round(Math.cos(tip) * 10)]
+  const skins = pair.map(skinOf) as [Limb, Limb]
+  chests.forEach((shoulder, i) => {
+    const elbow: Point = [cx + (i ? 6 : -6) + Math.round(lean * 3), top + 1]
+    limb(g, skins[i]!, elbow, hands, true)
+    limb(g, sleeveOf(pair[i]!), shoulder, elbow, true)
+  })
+  clasp(g, hands, ...skins)
 }
 
 /** The arm wrestling scene's height, and the narrowest it can be, in sprite pixels. */
@@ -228,9 +244,9 @@ const FLOOR = 83
 const TABLE_TOP = 63
 /** Top of the seated sprites, and from the middle of the table to the middle of each wrestler. */
 const SEATED_TOP = 23
-const REACH = 24
+const REACH = 19
 // Where the seated sprite's own middle, seat and shoulder are
-const BODY = { middle: 34, seat: 50, shoulder: 39 }
+const BODY = { middle: 34, seat: 50, shoulder: 38 }
 
 /** Two wrestlers face to face at a small table by the tavern wall, `w` pixels wide. */
 export function drawDuel(g: Ctx, w: number, patrons: Patron[], pair: [Avatar, Avatar], time: number, lean: number, pin: number) {
@@ -248,12 +264,12 @@ export function drawDuel(g: Ctx, w: number, patrons: Patron[], pair: [Avatar, Av
   const shoulders = patrons.map((p, i): Point => {
     const side = i ? 1 : -1
     // The one winning leans in and the other is pushed back
-    const x = middle + side * REACH + Math.round(lean * 2)
+    const x = middle + side * REACH + Math.round(lean * 3)
     // Short folk sit a little lower and tall ones higher, but every elbow has to reach the table
     const y = SEATED_TOP + Math.round(sitsAt(pair[i]!.species) / 3)
     drawChair(g, middle + side * REACH, SEATED_TOP + BODY.seat, FLOOR, side)
     p.drawSeated(g, x - (i ? SPRITE - BODY.middle : BODY.middle), y, !!i)
-    return [x, y + BODY.shoulder]
+    return [x - side * 3, y + BODY.shoulder]
   }) as [Point, Point]
-  drawDuelTable(g, middle, TABLE_TOP, FLOOR, shoulders, ...pair, time, lean, pin)
+  drawDuelTable(g, middle, TABLE_TOP, FLOOR, shoulders, pair, time, lean, pin)
 }
