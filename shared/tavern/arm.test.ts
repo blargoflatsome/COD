@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyArm, joinArm, startArm, type ArmState, type Move } from './arm'
 import { armDmView, armPlayerView, armScreenView } from './armViews'
-import { hasFreePass, makeBracket, matchName, nextMatch, winMatch } from './bracket'
+import { hasFreePass, makeBracket, matchName, nextMatch, stillIn, winMatch } from './bracket'
 import type { Dice } from './dice'
 import { cleanSetup, fillSetup, type TavernSetup } from './setup'
 import type { Actor } from './table'
@@ -274,6 +274,16 @@ describe('the bracket', () => {
     const s = play(start(lobby([{ name: 'Ollie' }])), DM, { type: 'skip', seat: 's1' })
     expect([s.phase, s.match!.winner, s.bracket![1]![0]]).toEqual(['between', 1, { a: 's2', b: 's3', winner: null }])
     expect(refused(s, DM, { type: 'skip', seat: 's3' })).toBeTruthy()
+  })
+
+  it('counts someone in until they lose, free pass or not, and never someone watching', () => {
+    const b = makeBracket(['a', 'b', 'c'])
+    const left = () => ['a', 'b', 'c', 'watcher'].filter(id => stillIn(b, id))
+    expect(left()).toEqual(['a', 'b', 'c'])
+    winMatch(b, nextMatch(b)!, 'a')
+    expect(left()).toEqual(['a', 'c'])
+    winMatch(b, nextMatch(b)!, 'a')
+    expect(left()).toEqual(['a'])
   })
 
   it('puts a late joiner opposite a free pass until the second round starts, then they watch', () => {

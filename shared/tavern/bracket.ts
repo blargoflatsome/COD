@@ -69,6 +69,12 @@ export function fillFreePass(bracket: Bracket, id: string) {
   return true
 }
 
+/** Whether someone has a place in the bracket and hasn't lost. */
+export function stillIn(bracket: Bracket, id: string) {
+  const theirs = bracket.flat().filter(m => m.a === id || m.b === id)
+  return theirs.length > 0 && theirs.every(m => !m.winner || m.winner === id)
+}
+
 /** "Quarter-finals", "Final" */
 export function levelName(levels: number, level: number) {
   const left = levels - level

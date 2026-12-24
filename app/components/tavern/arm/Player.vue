@@ -45,7 +45,7 @@
           <p class="!my-0 text-sm">Your roll: {{ rollText(you.last) }}</p>
           <p class="!my-0">{{ armClashText(view, last) }}</p>
         </section>
-        <p v-if="!w && !last" class="!my-0 text-muted">Watch the shared screen. Your moves show here when it's your match.</p>
+        <p v-if="!w && !last" class="!my-0 text-muted">Watch the shared screen.{{ canPlay ? ' Your moves show here when it\'s your match.' : '' }}</p>
       </div>
     </template>
 
@@ -76,6 +76,7 @@
 <script setup lang="ts">
 import { ARM_CHEATS, armCheatBlocked, MOVE_IDS, moveBlocked, MOVES, type ArmCheat, type ClashSide } from '#shared/tavern/arm'
 import type { ArmPlayerView, ArmYou } from '#shared/tavern/armViews'
+import { stillIn } from '#shared/tavern/bracket'
 import { armClashText, armLeanText, armMovesText, armName, armNextText, armWonText } from '~/utils/tavern/arm'
 
 // A player's phone during Arm Wrestle: their secret move, their cheats and the bracket. The arms are
@@ -95,6 +96,9 @@ const rival = computed(() => {
 /** Sent with every tap, so a double tap can't pick for the clash after. */
 const clash = computed(() => (props.view.match?.clashes.length ?? 0) + 1)
 const last = computed(() => props.view.match?.clashes.at(-1) ?? null)
+
+/** False for someone watching, knocked out, or once the game ends. */
+const canPlay = computed(() => props.view.phase !== 'over' && (!props.view.bracket || stillIn(props.view.bracket, you.value.seat)))
 
 const turnText = computed(() => {
   const v = props.view
