@@ -106,9 +106,9 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   const token = d.players[0]!.token
   await page.route(`**/api/downtime/${d.id}/${token}**`, async (r) => {
     const entry = new URL(r.request().url()).pathname.split('/')[5]
-    if (entry) await dt.finish(d.id, token, entry, r.request().postDataJSON())
-    else if (r.request().method() === 'POST') {
-      const failed = await dt.act(d.id, token, r.request().postDataJSON()).then(() => '', (e: Error) => e.message)
+    if (r.request().method() === 'POST') {
+      const body = r.request().postDataJSON()
+      const failed = await (entry ? dt.finish(d.id, token, entry, body) : dt.act(d.id, token, body)).then(() => '', (e: Error) => e.message)
       if (failed) return r.fulfill({ status: 400, json: { statusMessage: failed } })
     }
     await r.fulfill({ json: await dt.view(d.id, token) })
@@ -145,6 +145,18 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   await form.getByRole('button', { name: 'Do it' }).click()
   await expect(page.getByText('1 Strike.')).toBeVisible()
 
+  // 14 days of picking pockets, with their own dice for each
+  await page.getByRole('button', { name: 'Choose Pick Pocket' }).click()
+  await form.getByLabel('How many times?').fill('14')
+  await form.getByLabel('I\'ll roll my own').click()
+  await expect(form.getByLabel(/d20$/)).toHaveCount(14)
+  for (const box of await form.getByLabel(/d20$/).all()) await box.fill('15')
+  await fits()
+  await expectNoViolations(page)
+  await form.getByRole('button', { name: 'Do it' }).click()
+  await expect(page.getByRole('heading', { name: 'Pick Pocket × 14' })).toBeVisible()
+  await expect(page.getByRole('article').first().getByRole('listitem')).toHaveCount(14)
+
   await page.getByRole('button', { name: 'Choose Pit Fight' }).click()
   await form.getByRole('combobox', { name: 'Challenge' }).click()
   await page.getByRole('option', { name: /Basic/ }).click()
@@ -153,6 +165,17 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   await fits()
   await page.setViewportSize(size)
   await expectNoViolations(page)
+  // Typing their own dice updates the form once, not in an endless loop
+  const loops: string[] = []
+  page.on('pageerror', e => loops.push(e.message))
+  await page.getByLabel('I\'ll roll my own').click()
+  await page.getByLabel('Attack 1').fill('12')
+  await expect(page.getByLabel('Attack 1')).toHaveValue('12')
+  expect(loops).toEqual([])
+  // Two dice are missing. The error shows on the fight, not in the open action form too
+  await page.getByRole('button', { name: 'Choose Relax and Heal' }).click()
+  await page.getByRole('button', { name: 'Fight', exact: true }).click()
+  await expect(form.getByRole('alert')).toHaveCount(1)
   await page.getByRole('button', { name: 'Back out' }).click()
   await expect(page.getByText('You backed out of the fight.')).toBeVisible()
 

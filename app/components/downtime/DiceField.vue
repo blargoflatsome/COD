@@ -17,7 +17,8 @@ const props = defineProps<{ /** One for each d20. */ labels: string[] }>()
 const dice = defineModel<unknown[] | undefined>({ required: true })
 const who = ref('site')
 const own = ref<(number | string)[]>([])
-watch([who, own, () => props.labels.length], () => {
+// Joined, so a parent's re-render with the same labels isn't a change. It would update the parent again, for ever.
+watch(() => [who.value, props.labels.length, ...own.value].join(), () => {
   dice.value = who.value === 'me' ? props.labels.map((_, i) => own.value[i] ?? null) : undefined
-}, { deep: true, immediate: true })
+}, { immediate: true })
 </script>

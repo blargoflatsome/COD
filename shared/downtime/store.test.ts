@@ -23,6 +23,7 @@ const saved = (id: string, campaign: string, more: object): SavedCharacter => ({
 
 let party: SavedCharacter[]
 let dt: ReturnType<typeof createDowntimes>
+let storage: ReturnType<typeof fakeStorage>
 let ids: number
 /** What the site's dice show next. */
 let next: number[]
@@ -30,8 +31,9 @@ beforeEach(() => {
   ids = 0
   next = []
   party = [saved('Ava', 'c01', wizard), saved('Ben', 'c01', {}), saved('Cy', 'c02', {})]
+  storage = fakeStorage(new Map())
   dt = createDowntimes({
-    storage: fakeStorage(new Map()),
+    storage,
     characters: async () => party,
     newId: () => `id${String(++ids).padStart(4, '0')}`,
     dice: () => next.shift() ?? 1,
@@ -87,6 +89,39 @@ describe('time', () => {
     const { act, view } = await start({ days: 1 })
     await Promise.allSettled([act({ action: 'relax' }), act({ action: 'relax' })])
     expect((await view()).left).toBeGreaterThanOrEqual(0)
+  })
+
+  it('two taps can\'t overspend, even when the earlier one saves last', async () => {
+    const { id, ava, view } = await start({ days: 1 })
+    // The first tap gets its time stamp, then its save hangs until the second tap is finished
+    const setItem = storage.setItem
+    let release = () => {}
+    const held = new Promise<void>((r) => { release = r })
+    let first = true
+    storage.setItem = async (key, value) => {
+      if (first) {
+        first = false
+        await held
+      }
+      return setItem(key, value)
+    }
+    const slow = dt.act(id, ava.token, { action: 'relax' })
+    while (first) await Promise.resolve()
+    await dt.act(id, ava.token, { action: 'relax' })
+    release()
+    await expect(slow).rejects.toThrow('same moment')
+    expect((await view()).entries).toHaveLength(1)
+  })
+
+  it('shortened by the DM below what\'s used, it shows none left and still takes a scene', async () => {
+    const { id, act, answer, view } = await start()
+    await act({ action: 'busk' })
+    await dt.edit(id, { days: 4 })
+    expect((await view()).left).toBe(0)
+    await expect(act({ action: 'relax' })).rejects.toThrow('You have no time left.')
+    const scene = await act({ action: 'scene', note: 'Silas' })
+    await answer(scene.id, { days: 0 })
+    expect((await view()).entries[0]!.status).toBe('done')
   })
 
   it('stops when the DM closes it', async () => {
@@ -183,6 +218,59 @@ describe('payouts', () => {
 
   it('pit fights multiply the final payout', () => {
     expect([pitPayout(3, 'basic'), pitPayout(1, 'medium'), pitPayout(3, 'advanced'), pitPayout(0, 'advanced')]).toEqual([200, 100, 600, 0])
+  })
+})
+
+describe('doing it several times', () => {
+  it('spends each day, with its own roll, gold and Strike', async () => {
+    const { act, view, undo } = await start()
+    // 1 + 5 fails; 15 + 5 is 30 gp
+    const e = await act({ action: 'pickpocket', times: 14, dice: [1, 1, ...Array(12).fill(15)] })
+    expect(e).toMatchObject({ title: 'Pick Pocket × 14', days: 14, gp: 360, rolls: [] })
+    expect(e.tries!.map(t => [t.gp, t.strike])).toEqual([[0, true], [0, true], ...Array(12).fill([30, false])])
+    expect(await view()).toMatchObject({ left: 0, strikes: [{ place: 'Neverwinter', count: 2 }] })
+    await undo(e.id)
+    expect(await view()).toMatchObject({ left: 14, strikes: [], entries: [] })
+  })
+
+  it('pairs up a crime\'s two rolls', async () => {
+    const { act } = await start()
+    const e = await act({ action: 'hustle', times: 3, dice: [20, 1, 12, 20, 20, 20] })
+    expect(e.tries!.map(t => [t.gp, t.strike])).toEqual([[0, true], [10, false], [15, false]])
+  })
+
+  it.each<[string, ActionInput, object]>([
+    ['busking takes a week each', { action: 'busk', times: 2, dice: [5, 16] }, { days: 14, gp: 10.5, strike: null }],
+    ['a day job', { action: 'job', pick: 'stealth', note: 'Scout', times: 2, dice: [1, 10] }, { days: 14, gp: 11 }],
+    ['gambling adds up wins and losses', { action: 'gamble', pick: 'Dice Set', dc: 20, times: 3, dice: [15, 14, 14] }, { days: 3, gp: -200, strike: null }],
+    ['relaxing', { action: 'relax', times: 3 }, { days: 3, gain: 'Take 3 Long Rests and remove 3 additional Exhaustion' }],
+    ['a robbery is always one', { action: 'robbery', note: 'The crown', times: 3 }, { days: 1, title: 'Robbery' }],
+  ])('%s', async (_, input, entry) => {
+    const { act } = await start()
+    expect(await act(input)).toMatchObject(entry)
+  })
+
+  it.each<[unknown, string]>([
+    [15, 'That takes 2 weeks, 1 day, and you have 2 weeks left.'], [1e12, 'you have 2 weeks left'],
+    [0, '1 or more'], [-1, '1 or more'], [1.5, '1 or more'], ['', '1 or more'], ['x', '1 or more'],
+  ])('turns down %j times', async (times, message) => {
+    const { act, view } = await start()
+    await expect(act({ action: 'pickpocket', times })).rejects.toThrow(message)
+    expect((await view()).entries).toEqual([])
+  })
+
+  it('needs a die for every roll when they use their own', async () => {
+    const { act } = await start()
+    await expect(act({ action: 'hustle', times: 2, dice: [10, 10, 10] })).rejects.toThrow('from 1 to 20')
+  })
+
+  it('the DM takes its Strikes off one at a time', async () => {
+    const { act, view } = await start()
+    await act({ action: 'pickpocket', times: 2, dice: [1, 1] })
+    await dt.removeStrike('Ava', 'Neverwinter')
+    expect((await view()).strikes).toEqual([{ place: 'Neverwinter', count: 1 }])
+    await dt.removeStrike('Ava', 'Neverwinter')
+    expect((await view()).strikes).toEqual([])
   })
 })
 
@@ -309,6 +397,11 @@ describe('transcribing', () => {
     expect((await view()).left).toBe(12)
     await expect(act({ action: 'copy', from: 'spellbook', pick: 'Polymorph', level: 4 })).rejects.toThrow('1 to 3')
     await expect(act({ action: 'copy', from: 'spellbook', pick: 'Shield', level: 1 })).rejects.toThrow('already in your spellbook')
+  })
+  it('one hour is "1 hour"', async () => {
+    const { act } = await start({ days: 1 })
+    await act({ action: 'relax' })
+    await expect(act({ action: 'copy', from: 'own', pick: 'Shield' })).rejects.toThrow('That takes 1 hour, and')
   })
   it('copying from a scroll is an Arcana check, DC 10 + the level', async () => {
     const { act } = await start()

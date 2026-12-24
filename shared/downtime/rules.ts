@@ -55,6 +55,9 @@ export const ACTIONS: Record<ActionId, { name: string, time: string, about: stri
 }
 export const isAction = (v: unknown): v is ActionId => typeof v === 'string' && Object.hasOwn(ACTIONS, v)
 
+/** Actions a player can do several times in one go, and the days each time takes. */
+export const REPEATS: Partial<Record<ActionId, number>> = { relax: 1, busk: WEEK, job: WEEK, hustle: 1, pickpocket: 1, gamble: 1 }
+
 /** Days each kind of training takes, and the ways to meet its requirement. */
 export const TRAINING = {
   language: { days: 4 * WEEK, how: ['1 trainer', '1 book'] },
@@ -178,7 +181,8 @@ export function whyNot(action: ActionId, sheet: Sheet): string {
   return ''
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+/** 1, 'hour' → "1 hour" */
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 /** 10 → "1 week, 3 days" */
 export function timeText(days: number) {
   const [w, d] = [Math.floor(days / WEEK), days % WEEK]

@@ -4,7 +4,7 @@ import type { Sheet } from '../dndbeyond/sheet'
 import { rollMany, sum, type Dice } from '../tavern/dice'
 import {
   ACTIONS, BUSK, CHALLENGES, checksFor, COPY_FROM, copyLevel, DowntimeError, GAMBLE, goldText, HOURS_IN_DAY, HUSTLE, isAction, isTraining, JOB,
-  PICKPOCKET, pitPayout, reached, ROBBERY, scribable, SCROLLS, skillCheck, subjectsFor, timeText, TRAINING, WEEK, whyNot,
+  PICKPOCKET, pitPayout, plural, reached, REPEATS, ROBBERY, scribable, SCROLLS, skillCheck, subjectsFor, timeText, TRAINING, WEEK, whyNot,
   type ActionId, type ChallengeId, type Check, type CopySource,
 } from './rules'
 
@@ -24,6 +24,9 @@ export interface Downtime {
 }
 
 export interface Roll { name: string, natural: number, bonus: number, total: number, dc: number | null, byHand: boolean }
+
+/** One time of an action done several times in one go. */
+export interface Try { rolls: Roll[], gp: number, strike: boolean }
 
 /** Something that takes more than one sitting: training or a scroll. Its entries share this. */
 export interface Project { id: string, action: ActionId, name: string, need: number }
@@ -48,13 +51,15 @@ export interface Entry {
   answer: string
   refused: boolean
   rolls: Roll[]
+  /** Each time, when they did it more than once. `rolls` is empty then. */
+  tries?: Try[]
   result: string
   /** Gold won, or lost when it's below 0. */
   gp: number
   /** Anything else to change on the character's sheet. */
   gain: string
-  /** The place a strike counts at. */
-  strike: { place: string, removed: boolean } | null
+  /** The place strikes count at. `count` is how many are left, 1 if missing. */
+  strike: { place: string, removed: boolean, count?: number } | null
   project: Project | null
   /** `dc` is the DM's secret until `known` or the fight is over. */
   pit: { challenge: ChallengeId, dc: number, known: boolean } | null
@@ -69,6 +74,8 @@ export interface ActionInput {
   how?: unknown
   note?: unknown
   days?: unknown
+  /** How many times to do it, for `REPEATS`. Once if missing. */
+  times?: unknown
   dc?: unknown
   level?: unknown
   from?: unknown
@@ -96,6 +103,9 @@ export function daysUsed(log: Entry[], downtimeId: string) {
   return sum(mine.map(e => e.days)) + Math.ceil(sum(mine.map(e => e.hours)) / HOURS_IN_DAY)
 }
 
+/** Days left to spend. Never below 0, even if the DM shortened the downtime after they were used. */
+export const daysLeft = (downtime: Downtime, log: Entry[]) => Math.max(0, downtime.days - daysUsed(log, downtime.id))
+
 export interface Progress extends Project { done: number, waiting: boolean, finished: boolean }
 /** Every project this character has worked on, in any downtime. */
 export function projects(log: Entry[]): Progress[] {
@@ -117,8 +127,9 @@ export function strikes(log: Entry[]) {
   for (const { strike } of log) {
     if (!strike || strike.removed) continue
     const at = out.find(s => same(s.place, strike.place))
-    if (at) at.count++
-    else out.push({ place: strike.place, count: 1 })
+    const count = strike.count ?? 1
+    if (at) at.count += count
+    else out.push({ place: strike.place, count })
   }
   return out
 }
@@ -149,7 +160,7 @@ function rollBoth(action: ActionId, sheet: Sheet, own: unknown, dice: Dice) {
   return { rolls, total: Math.min(...rolls.map(r => r.total)) }
 }
 
-const strikeAt = (d: Downtime) => ({ place: d.place, removed: false })
+const strikeAt = (d: Downtime, count = 1) => ({ place: d.place, removed: false, count })
 
 // ---- Taking an action ----
 
@@ -158,7 +169,7 @@ export function takeAction(input: ActionInput, c: Context): Entry {
   const { downtime, sheet, log } = c
   if (!downtime.open) fail('This downtime is over.', 409)
   const action = isAction(input.action) ? input.action : fail('Pick an action.')
-  const left = downtime.days - daysUsed(log, downtime.id)
+  const left = daysLeft(downtime, log)
   const note = text(input.note, NOTE_MAX)
   const entry: Entry = {
     id: c.id, downtimeId: downtime.id, characterId: c.characterId, at: c.now, action, title: ACTIONS[action].name, days: 0, hours: 0, status: 'done',
@@ -178,6 +189,25 @@ export function takeAction(input: ActionInput, c: Context): Entry {
     entry.rolls = rollAll([{ check, dc }], input.dice, c.dice)
     return entry.rolls[0]!.total
   }
+  const times = REPEATS[action] ? Number(input.times ?? 1) : 1
+  if (!Number.isInteger(times) || times < 1) fail('Pick how many times, 1 or more.')
+  /** Takes the time for every repeat, before anything is rolled. */
+  const spendEach = () => spend(REPEATS[action]! * times)
+  /** Rolls these checks each time. `score` gets the lower total, since both of a crime's rolls have to pass. */
+  const rollEach = (checks: Check[], dc: number | null, score: (total: number) => Omit<Try, 'rolls'>) => {
+    const all = rollAll(Array.from({ length: times }, () => checks.map(check => ({ check, dc }))).flat(), input.dice, c.dice)
+    const tries = Array.from({ length: times }, (_, i) => {
+      const rolls = all.slice(i * checks.length, (i + 1) * checks.length)
+      return { rolls, ...score(Math.min(...rolls.map(r => r.total))) }
+    })
+    if (times > 1) entry.tries = tries
+    else entry.rolls = all
+    const strikes = tries.filter(t => t.strike).length
+    if (strikes) entry.strike = strikeAt(downtime, strikes)
+    entry.gp = sum(tries.map(t => t.gp))
+    return { tries, strikes }
+  }
+  const made = () => entry.gp ? `You made ${goldText(entry.gp)}.` : 'You made nothing.'
   const work = (project: Project, done: number) => {
     entry.project = project
     entry.title = project.name
@@ -237,44 +267,39 @@ export function takeAction(input: ActionInput, c: Context): Entry {
       entry.status = 'waiting'
       break
     case 'relax':
-      spend(1)
-      entry.result = ACTIONS.relax.about
-      entry.gain = 'Take a Long Rest and remove 1 additional Exhaustion'
+      spendEach()
+      entry.result = times > 1 ? `All the benefits of ${times} Long Rests, and you remove ${times} additional levels of Exhaustion.` : ACTIONS.relax.about
+      entry.gain = `Take ${times > 1 ? `${times} Long Rests` : 'a Long Rest'} and remove ${times} additional Exhaustion`
       break
-    case 'busk': {
-      spend(WEEK)
-      const gp = reached(BUSK, roll(pickCheck(action, sheet, input.pick)))
-      earn(entry, gp ?? 0)
+    case 'busk':
+      spendEach()
+      rollEach([pickCheck(action, sheet, input.pick)], null, total => ({ gp: reached(BUSK, total) ?? 0, strike: false }))
+      entry.result = made()
       break
-    }
     case 'job':
       if (!note) fail('Say what the job is.')
-      spend(WEEK)
-      earn(entry, reached(JOB, roll(pickCheck(action, sheet, input.pick)))!)
+      spendEach()
+      rollEach([pickCheck(action, sheet, input.pick)], null, total => ({ gp: reached(JOB, total)!, strike: false }))
+      entry.result = made()
       break
     case 'hustle':
     case 'pickpocket': {
-      spend(1)
-      const { rolls, total } = rollBoth(action, sheet, input.dice, c.dice)
-      entry.rolls = rolls
-      const gp = reached(action === 'hustle' ? HUSTLE : PICKPOCKET, total)
-      if (gp === null) {
-        entry.strike = strikeAt(downtime)
-        entry.result = `You failed. That's a Strike in ${downtime.place}.`
-      }
-      else earn(entry, gp)
+      spendEach()
+      const { strikes } = rollEach(checksFor(action, sheet), null, (total) => {
+        const gp = reached(action === 'hustle' ? HUSTLE : PICKPOCKET, total)
+        return { gp: gp ?? 0, strike: gp === null }
+      })
+      if (times === 1) entry.result = strikes ? `You failed. That's a Strike in ${downtime.place}.` : made()
+      else entry.result = made() + (strikes ? ` You failed ${strikes} of ${times} times. That's ${plural(strikes, 'Strike')} in ${downtime.place}.` : '')
       break
     }
     case 'gamble': {
       const [dc, gp] = GAMBLE.find(([dc]) => dc === input.dc) ?? fail('Pick your DC.')
-      spend(1)
-      const won = roll(pickCheck(action, sheet, input.pick), dc) >= dc
-      entry.gp = won ? gp : -gp
-      entry.result = `You ${won ? 'won' : 'lost'} ${goldText(gp)}.`
-      if (!won && downtime.gamblingIsCrime) {
-        entry.strike = strikeAt(downtime)
-        entry.result += ` Gambling is a crime here, so that's a Strike in ${downtime.place}.`
-      }
+      spendEach()
+      const { tries, strikes } = rollEach([pickCheck(action, sheet, input.pick)], dc, total => ({ gp: total >= dc ? gp : -gp, strike: total < dc && downtime.gamblingIsCrime }))
+      const change = entry.gp ? `${entry.gp > 0 ? 'won' : 'lost'} ${goldText(Math.abs(entry.gp))}` : 'broke even'
+      entry.result = times === 1 ? `You ${change}.` : `You won ${tries.filter(t => t.gp > 0).length} of ${times} times. In total you ${change}.`
+      if (strikes) entry.result += ` Gambling is a crime here, so that's ${times === 1 ? 'a Strike' : plural(strikes, 'Strike')} in ${downtime.place}.`
       break
     }
     case 'pit': {
@@ -298,12 +323,8 @@ export function takeAction(input: ActionInput, c: Context): Entry {
       break
     }
   }
+  if (times > 1) entry.title += ` × ${times}`
   return entry
-}
-
-function earn(entry: Entry, gp: number) {
-  entry.gp = gp
-  entry.result = gp ? `You made ${goldText(gp)}.` : 'You made nothing.'
 }
 
 /** What an entry says about its project, and what to write down once it's finished. */
@@ -325,7 +346,7 @@ function copySpell(entry: Entry, input: ActionInput, { sheet, downtime, log, dic
 
   entry.title = `Copy ${spell}`
   entry.hours = COPY_FROM[from].hours * level
-  if (daysUsed([...log, entry], downtime.id) > downtime.days) fail(`That takes ${entry.hours} hours, and you have ${left ? timeText(left) : 'no time'} left.`, 409)
+  if (daysUsed([...log, entry], downtime.id) > downtime.days) fail(`That takes ${plural(entry.hours, 'hour')}, and you have ${left ? timeText(left) : 'no time'} left.`, 409)
   entry.gp = -COPY_FROM[from].gp * level
   entry.result = `${spell} is copied into your ${own ? 'spare' : 'spellbook'}.`
   if (!own) entry.gain = `Add ${spell} to your spellbook`
@@ -377,7 +398,7 @@ export function answerRequest(entry: Entry, input: AnswerInput, downtime: Downti
   if (entry.action === 'scene') {
     days = Number(input.days ?? 0)
     if (!Number.isInteger(days) || days < 0) fail('Days is a whole number, 0 or more.')
-    const left = downtime.days - daysUsed(log, downtime.id)
+    const left = daysLeft(downtime, log)
     if (days > left) fail(`They only have ${timeText(left)} left.`, 409)
   }
   return { ...entry, status: entry.action === 'robbery' ? 'ready' : 'done', answer, days, ...(entry.project && progress(entry.project, days)) }
