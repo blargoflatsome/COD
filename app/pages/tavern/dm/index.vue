@@ -75,6 +75,7 @@
           <template #header>
             <h2 class="!my-0 text-lg">Your party</h2>
           </template>
+          <TavernSheetImport class="mb-6" @sheet="importSheet" />
           <form class="space-y-4" novalidate @submit.prevent="saveParty">
             <p class="!mt-0 text-sm text-muted">Saved for every game. Players can fix their own numbers when they join.</p>
             <TavernCharacterForm
@@ -100,8 +101,10 @@
 
 <script setup lang="ts">
 import { blankCharacter, type Character } from '#shared/tavern/character'
+import type { Sheet } from '#shared/dndbeyond/sheet'
 import { drinkById } from '#shared/tavern/drinking'
 import { gameById, GAMES, type GameId } from '#shared/tavern/games'
+import { fromSheet } from '#shared/tavern/fromSheet'
 import type { TavernGame, TavernSetup } from '#shared/tavern/setup'
 
 // The DM's home for Tavern Games: running games, saved setups and the party
@@ -156,6 +159,16 @@ async function signOut() {
 function remove(i: number) {
   const c = party.value[i]!
   if (!c.name || window.confirm(`Take ${c.name} off your party? Click Save party to keep the change.`)) party.value.splice(i, 1)
+}
+
+/** Updates the party member with the sheet's name, or adds them. Nothing is kept until Save party. */
+function importSheet(sheet: Sheet) {
+  const fresh = fromSheet(sheet, crypto.randomUUID())
+  if (!fresh) return
+  const i = party.value.findIndex(c => c.name.trim().toLowerCase() === fresh.name.toLowerCase())
+  if (i < 0) party.value.push(fresh)
+  else party.value[i] = fromSheet(sheet, fresh.id, party.value[i])!
+  say(`${fresh.name} ${i < 0 ? 'added' : 'updated'}. Check the numbers, then Save party.`, 'success')
 }
 
 async function saveParty() {
