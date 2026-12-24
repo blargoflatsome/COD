@@ -14,7 +14,7 @@
       </TavernPanel>
     </div>
 
-    <UTabs v-model="tab" :items="tabs" color="secondary" class="tabs" :ui="TABS_UI">
+    <UTabs v-model="tab" :items="tabs" color="secondary" class="tabs" :class="{ many: tabs.length > 3 }" :ui="TABS_UI">
       <template #leading="{ item }">
         <TavernPixelIcon :name="item.art" />
       </template>
@@ -110,6 +110,14 @@ function nextNotice() {
 .tabs :deep(.tab-list .icon) {
   width: 1.5rem;
   height: 1.5rem;
+}
+/* Four won't fit beside their icons on a phone, so the words go underneath */
+@media (max-width: 30rem) {
+  .many :deep([role='tab']) {
+    flex-direction: column;
+    gap: 0;
+    padding: 0.25rem;
+  }
 }
 .tabs :deep(.tab-content) {
   flex: 1;

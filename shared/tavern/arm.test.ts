@@ -122,16 +122,16 @@ describe('Grip', () => {
 })
 
 describe('a pin', () => {
-  it('wins at 3 notches, and the last winner is champion', () => {
+  it('wins at 3 notches', () => {
     let s = clash(match(), 'push', 'push', 12, 1)
     expect(s.phase).toBe('round')
     s = clash(s, 'push', 'push', 12, 8)
-    expect([s.match!.arm, s.match!.winner, s.phase, s.result]).toEqual([3, 0, 'over', { winners: ['s1'], ended: false }])
+    expect([s.match!.arm, s.match!.winner, s.phase]).toEqual([3, 0, 'between'])
   })
 
   it('works the other way too', () => {
     const s = clash(match(), 'push', 'slam', 1, 1, 15, 15)
-    expect([s.match!.arm, s.result!.winners]).toEqual([-3, ['s2']])
+    expect([s.match!.arm, s.match!.winner]).toEqual([-3, 1])
   })
 })
 
@@ -238,7 +238,7 @@ describe('NPCs', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const s = startArm({ npcs: [{ name: 'Ollie', style: one, wouldCheat: true, prof: 2 }, { name: 'Pip', style: two, wouldCheat: true, prof: 2 }] })!
       const done = applyArm(s, DM, { type: 'start-match' }, seeded(seed)).state!
-      expect(done.phase).toBe('over')
+      expect(done.phase).toBe('between')
       expect(done.match!.clashes.length).toBeLessThan(100)
     }
   })
@@ -296,6 +296,103 @@ describe('the bracket', () => {
     expect(late(joined).bracket).toEqual(joined.bracket)
     s = start(s, 1)
     expect(late(s).bracket).toEqual(s.bracket)
+  })
+})
+
+describe('two wrestlers', () => {
+  // Slam against Slam: 2, and 1 more for the lost Slam, so one clash is a pin
+  const pinned = (s = match()) => clash(s, 'slam', 'slam', 12, 8)
+
+  it.each<[string, Actor]>([['either wrestler', P2], ['the DM', DM]])('go again from the start when %s asks, keeping count of wins', (_, actor) => {
+    const s = play(pinned(cheat(match(), P1, 'trash', 1)), actor, { type: 'rematch' })
+    expect(s).toMatchObject({ phase: 'round', round: 2, wins: { s1: 1 } })
+    expect(s.match).toEqual({ ...match().match, sides: match().match!.sides })
+    expect(pinned(s).wins).toEqual({ s1: 2 })
+  })
+
+  it('start one rematch when both ask at once', () => {
+    const s = play(pinned(), P1, { type: 'rematch' })
+    expect(play(s, P2, { type: 'rematch' })).toEqual(s)
+  })
+
+  it('rematch against an NPC, and NPC against NPC', () => {
+    // Tami slams into Ollie's Slam and pins him; he picks again in the rematch
+    const s = play(pick(versus({}, 2), P1, 'slam', 12, 8), P1, { type: 'rematch' }, 1)
+    expect(s).toMatchObject({ phase: 'round', wins: { s1: 1 } })
+    const npcs = applyArm(startArm({ npcs: [{ name: 'Ollie' }, { name: 'Pip' }] })!, DM, { type: 'start-match' }, seeded(1)).state!
+    const again = applyArm(npcs, DM, { type: 'rematch' }, seeded(2)).state!
+    expect([again.phase, again.round, Object.values(again.wins!).reduce((a, b) => a + b)]).toEqual(['between', 2, 2])
+  })
+
+  it('never see a bracket, only a rematch once someone has won', () => {
+    const views = (s: ArmState) => [armScreenView(s), armPlayerView(s, 's1'), armDmView(s)]
+    for (const [s, rematch] of [[lobby(), false], [match(), false], [pinned(), true]] as const)
+      for (const v of views(s)) expect(v).toMatchObject({ bracket: null, tournament: false, rematch })
+    for (const v of views(start(lobby([{ name: 'Ollie' }])))) expect(v).toMatchObject({ tournament: true, rematch: false, wins: null, bracket: { length: 2 } })
+  })
+
+  it('become a tournament for everyone once a third person joins, during the match or after', () => {
+    const late = (s: ArmState) => joinArm(s, { character: { name: 'Zed' } }, 't9').state!
+    expect(armScreenView(late(match())).tournament).toBe(false)
+    for (const s of [late(pinned()), pinned(late(match()))]) {
+      expect(armScreenView(s)).toMatchObject({ tournament: true, rematch: false })
+      expect(refused(s, P1, { type: 'rematch' })).toBeTruthy()
+      expect(start(s).bracket).toHaveLength(2)
+    }
+  })
+
+  it('leave a rematch to the wrestlers, and never offer one in a tournament', () => {
+    const s = pinned(start(lobby([{ name: 'Ollie' }])))
+    expect(refused(s, P1, { type: 'rematch' })).toBeTruthy()
+    expect(refused(match(), { role: 'player', seat: 's9' }, { type: 'rematch' })).toBeTruthy()
+  })
+})
+
+describe('the log', () => {
+  const strong = (s = match()) => play(s, DM, { type: 'edit-seat', seat: 's1', numbers: { str: 3 } })
+  const told = (s: ArmState) => armDmView(s).log.findLast(l => l.text.startsWith('Clash'))!.text
+
+  // Each kind of clash, by the parts that explain it
+  it.each<[string, Move, Move, number[], string[]]>([
+    ['a counter', 'push', 'hold', [14, 6, 11, 5], ['Push counters Hold: Tami has advantage, Bram has disadvantage.', 'Tami rolls 14 and 6, keeps 14, +3 Str = 17.', 'Bram rolls 11 and 5, keeps 5, +0 Str = 5.', 'toward Bram: 1 for the Push, 1 for winning by 10 or more.', 'Bram\'s Grip is already full.']],
+    ['the same move', 'push', 'push', [5, 10], ['Same move, so both roll straight.', 'Bram wins the clash. The arm moves 1 toward Tami for the Push.', 'Bram is 1 of 3 notches ahead.']],
+    ['a lost Slam', 'hold', 'slam', [10, 9, 12, 8], ['Hold counters Slam: Tami has advantage', 'The arm moves 1 toward Bram for Bram\'s lost Slam.', 'Bram\'s Slam costs 1 Grip: 2 left.']],
+    ['a Hold that wins', 'hold', 'hold', [12, 8], ['Winning with Hold doesn\'t move the arm.', 'The arm is upright.']],
+    ['a tie', 'push', 'push', [5, 8], ['A tie: nobody wins the clash']],
+    ['a pin', 'slam', 'slam', [12, 8], ['The arm moves 3 toward Bram: 2 for the Slam, 1 for Bram\'s lost Slam.', 'That\'s a pin for Tami!']],
+  ])('explains %s', (_, a, b, rolls, parts) => {
+    const text = told(clash(strong(), a, b, ...rolls))
+    for (const part of parts) expect(text).toContain(part)
+  })
+
+  it('says when Hold gives Grip back', () => {
+    const s = clash(clash(match(), 'slam', 'hold', 5, 5, 5, 5), 'hold', 'hold', 5, 5)
+    expect(told(s)).toContain('Tami gets 1 Grip back: 3 now.')
+  })
+
+  it('shows a caught elbow to everyone', () => {
+    const s = clash(cheat(match(), P1, 'elbow', 1), 'push', 'push', 8, 10)
+    for (const { log } of [armDmView(s), armPlayerView(s, 's2')]) expect(log.at(-1)!.text).toContain('Bram caught Tami lifting an elbow off the table: the arm moves 1 toward Tami.')
+  })
+
+  it('gives the DM every die, each wrestler only their own, and everyone else none', () => {
+    const s = clash(cheat(match(), P1, 'elbow', 20), 'push', 'push', 8, 9)
+    const [mine, theirs] = ['Tami rolls 8, +0 Str, +2 elbow = 10.', 'Bram rolls 9, +0 Str = 9.']
+    const seen = (log: { text: string }[]) => [mine, theirs].map(line => log.some(l => l.text.includes(line)))
+    expect(seen(armDmView(s).log)).toEqual([true, true])
+    expect(seen(armPlayerView(s, 's1').log)).toEqual([true, false])
+    expect(seen(armPlayerView(s, 's2').log)).toEqual([false, true])
+    expect(seen(armPlayerView(s, null).log)).toEqual([false, false])
+    // Nothing sent to anyone else hints at an elbow nobody noticed, or at the dice behind it
+    for (const v of [armPlayerView(s, 's2'), armPlayerView(s, null), armScreenView(s)]) {
+      expect(JSON.stringify(v)).not.toContain('elbow')
+      expect(JSON.stringify(v)).not.toContain('"own"')
+    }
+  })
+
+  it('keeps a pick and a cheat out of the players\' logs until the clash', () => {
+    const before = armPlayerView(match(), 's2').log
+    expect(armPlayerView(pick(cheat(match(), P1, 'trash', 20), P1, 'slam'), 's2').log).toEqual(before)
   })
 })
 

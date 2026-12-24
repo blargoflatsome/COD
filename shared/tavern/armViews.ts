@@ -1,6 +1,6 @@
 // What each phone is sent in Arm Wrestle. A move stays on the picker's own phone and the DM's until
 // both have picked, and so does a cheat (Tavern Games spec "Arm Wrestle details").
-import type { ArmMatch, ArmSeat, ArmState, Clash, ClashSide, Move, Wrestler } from './arm'
+import { canRematch, isDuel, type ArmMatch, type ArmSeat, type ArmState, type Clash, type ClashSide, type Move, type Wrestler } from './arm'
 import type { Avatar } from './avatar'
 import { nextMatch, type Bracket, type MatchSpot } from './bracket'
 import type { Character } from './character'
@@ -25,7 +25,14 @@ interface BaseView {
   phase: Phase
   round: number
   board: ArmBoardSeat[]
+  /** Null while it's just two wrestlers: there's nothing to show. */
   bracket: Bracket | null
+  /** More than two people, so there is or will be a bracket. */
+  tournament: boolean
+  /** The two who just wrestled can go again. */
+  rematch: boolean
+  /** Matches won by each side of `match`, when it's just the two of them. */
+  wins: number[] | null
   match: PublicMatch | null
   next: MatchSpot | null
   result: ArmState['result']
@@ -44,6 +51,8 @@ export interface ArmPlayerView extends BaseView {
   kind: 'player'
   /** Characters from the setup nobody has taken yet, for the join screen. */
   open: Character[]
+  /** What happened, with their own dice in it but nobody else's. */
+  log: LogEntry[]
   you: ArmYou | null
 }
 
@@ -82,7 +91,10 @@ const base = (state: ArmState): BaseView => ({
   phase: state.phase,
   round: state.round,
   board: state.seats.filter(inGame).map(boardSeat),
-  bracket: state.bracket,
+  bracket: isDuel(state) ? null : state.bracket,
+  tournament: state.bracket && !isDuel(state) ? true : !(isDuel(state) && state.phase === 'round') && state.seats.filter(inGame).length > 2,
+  rematch: canRematch(state),
+  wins: isDuel(state) && state.match ? state.match.sides.map(w => state.wins?.[w.seat] ?? 0) : null,
   match: state.match && publicMatch(state.match),
   next: state.bracket && nextMatch(state.bracket),
   result: state.result,
@@ -101,6 +113,7 @@ export function armPlayerView(state: ArmState, seatId: string | null): ArmPlayer
     kind: 'player',
     ...base(state),
     open: state.seats.filter(x => !x.npc && !x.claimed).map(x => x.character),
+    log: state.feed.map(({ id, round, text, own }) => ({ id, round, text: (s && own?.[s.id]) || text })),
     you: s ? { seat: s.id, character: s.character, wrestler: w ? { ...w, elbow: undefined } : null, last: state.match?.clashes.at(-1)?.sides[side] ?? null } : null,
   }
 }

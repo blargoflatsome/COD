@@ -1,5 +1,5 @@
 <template>
-  <TavernPhone v-model="tab" label="You" :notices="[]" :tabs="TABS">
+  <TavernPhone v-model="tab" label="You" :notices="[]" :tabs="tabs">
     <template #top>
       <div class="flex flex-wrap items-baseline justify-between gap-x-4">
         <p class="name">{{ you.character.name }}</p>
@@ -7,6 +7,8 @@
       </div>
       <p class="!my-0 text-highlighted" role="status">{{ turnText }}</p>
       <p v-if="w && rival" class="!my-0 text-sm">{{ armLeanText(view, view.match!.arm) }} {{ rival.name }} has {{ rival.grip }} Grip{{ rival.noHold ? ' and can\'t Hold' : '' }}.</p>
+      <p v-if="armWinsText(view)" class="!my-0 text-sm">{{ armWinsText(view) }}</p>
+      <TavernButton v-if="view.rematch && mySide >= 0" color="secondary" size="lg" block label="Rematch" @click="act({ type: 'rematch' })" />
     </template>
 
     <template #move>
@@ -39,11 +41,10 @@
           <p class="!my-0 text-sm text-muted">Your move locks in when you tap it. Nobody else sees it until you've both picked.</p>
         </template>
 
-        <section v-if="last && you.last" class="grid gap-2 text-center" aria-label="The last clash">
-          <h2 class="!my-0 text-lg">{{ armMovesText(view, last) }}</h2>
+        <section v-if="last && you.last" class="grid gap-2" aria-label="The last clash">
+          <h2 class="!my-0 text-lg">{{ lastLines[0] }}</h2>
           <TavernDice :save="you.last.roll" :sips="last.n" :still="still" />
-          <p class="!my-0 text-sm">Your roll: {{ rollText(you.last) }}</p>
-          <p class="!my-0">{{ armClashText(view, last) }}</p>
+          <p v-for="(line, i) in lastLines.slice(1)" :key="i" class="!my-0">{{ line }}</p>
         </section>
         <p v-if="!w && !last" class="!my-0 text-muted">Watch the shared screen.{{ canPlay ? ' Your moves show here when it\'s your match.' : '' }}</p>
       </div>
@@ -56,6 +57,11 @@
         </ul>
         <p class="!my-0 text-sm text-muted">One cheat a clash, before you pick your move. Each one once a match.</p>
       </div>
+    </template>
+
+    <template #log>
+      <TavernLog v-if="view.log.length" :log="view.log" mark="M" />
+      <p v-else class="!my-0 text-muted">Each clash is explained here once you've both picked.</p>
     </template>
 
     <template #bracket>
@@ -74,10 +80,10 @@
 </template>
 
 <script setup lang="ts">
-import { ARM_CHEATS, armCheatBlocked, MOVE_IDS, moveBlocked, MOVES, type ArmCheat, type ClashSide } from '#shared/tavern/arm'
+import { ARM_CHEATS, armCheatBlocked, MOVE_IDS, moveBlocked, MOVES, type ArmCheat } from '#shared/tavern/arm'
 import type { ArmPlayerView, ArmYou } from '#shared/tavern/armViews'
 import { stillIn } from '#shared/tavern/bracket'
-import { armClashText, armLeanText, armMovesText, armName, armNextText, armWonText } from '~/utils/tavern/arm'
+import { armClashLines, armLeanText, armName, armThenText, armWinsText, armWonText } from '~/utils/tavern/arm'
 
 // A player's phone during Arm Wrestle: their secret move, their cheats and the bracket. The arms are
 // on the shared screen.
@@ -96,6 +102,9 @@ const rival = computed(() => {
 /** Sent with every tap, so a double tap can't pick for the clash after. */
 const clash = computed(() => (props.view.match?.clashes.length ?? 0) + 1)
 const last = computed(() => props.view.match?.clashes.at(-1) ?? null)
+/** Which side of the latest match was you, or -1. */
+const mySide = computed(() => props.view.match?.sides.findIndex(s => s.seat === you.value.seat) ?? -1)
+const lastLines = computed(() => last.value && you.value.last ? armClashLines(props.view, last.value, { side: mySide.value, dice: you.value.last }) : [])
 
 /** False for someone watching, knocked out, or once the game ends. */
 const canPlay = computed(() => props.view.phase !== 'over' && (!props.view.bracket || stillIn(props.view.bracket, you.value.seat)))
@@ -108,7 +117,7 @@ const turnText = computed(() => {
     if (w.value!.pick) return `Waiting for ${rival.value.name} to pick.`
     return `Your match against ${rival.value.name}. ${rival.value.picked ? 'They\'ve picked!' : 'Pick a move.'}`
   }
-  if (v.phase === 'between') return `${armWonText(v)} Next: ${armNextText(v)}.`
+  if (v.phase === 'between') return `${armWonText(v)} ${armThenText(v)}`
   return `On now: ${v.match!.sides.map(s => armName(v, s.seat)).join(' against ')}.`
 })
 
@@ -121,17 +130,13 @@ const readText = computed(() => {
 })
 
 const signed = (n: number) => `${n >= 0 ? '+' : ''}${n}`
-function rollText({ roll, total, bonus }: ClashSide) {
-  const edge = roll.edge === 'normal' ? '' : ` with ${roll.edge}`
-  return `${roll.natural}${edge} ${signed(total - bonus - roll.natural)} Str${bonus ? ` +${bonus} elbow` : ''} = ${total}`
-}
-
-const tab = ref<'move' | 'cheats' | 'bracket'>('move')
-const TABS = [
+const tab = ref<'move' | 'cheats' | 'log' | 'bracket'>('move')
+const tabs = computed(() => [
   { label: 'Move', value: 'move' as const, art: 'arm' as const },
   { label: 'Cheats', value: 'cheats' as const, art: 'cheat' as const },
-  { label: 'Bracket', value: 'bracket' as const, art: 'vote' as const },
-]
+  { label: 'Log', value: 'log' as const, art: 'vote' as const },
+  ...props.view.tournament ? [{ label: 'Bracket', value: 'bracket' as const, art: 'coins' as const }] : [],
+])
 
 const dialogOpen = ref(false)
 const cheat = ref<ArmCheat>(ARM_CHEATS[0])

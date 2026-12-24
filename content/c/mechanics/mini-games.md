@@ -32,6 +32,8 @@ Objective: Pin your rival's arm 3 notches your way.
 - Trash talk: Performance check against their Passive Insight. They can't Hold next clash.
 - Elbow off the table: Sleight of Hand check against everyone's Passive Perception. Add your Proficiency Bonus to your roll. If anyone catches you, the arm moves 1 against you.
 
+**Two players:** rematch as often as you like. Each match starts fresh: 3 Grip, the arm upright and every cheat available again.
+
 **More than two players:** play a knockout tournament. Lose once and you're out. If the numbers don't fit, some people get a free pass through the first round. The last winner is the champion.
 
 ---

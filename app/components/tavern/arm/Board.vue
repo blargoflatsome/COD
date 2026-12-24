@@ -18,18 +18,25 @@
       <template v-if="view.match && pair">
         <TavernArmTable :key="view.round" :pair="pair" :arm="arm" :still="still" />
         <p class="lean">{{ armLeanText(view, arm) }}</p>
-        <ul class="sides" aria-label="Wrestlers">
-          <li v-for="(s, i) in view.match.sides" :key="s.seat" class="side" :class="{ winner: caughtUp && view.match.winner === i }">
-            <strong class="name">{{ armName(view, s.seat) }}</strong>
-            <TavernArmGrip :grip="last?.grip[i] ?? MAX_GRIP" />
-            <!-- Both cards turn over together. The words under them say the same -->
-            <div class="card" :class="{ open: !!open, still, down: !open && hasPicked(i) }" aria-hidden="true">
-              <span class="face back">{{ hasPicked(i) ? '?' : '' }}</span>
-              <span class="face front">{{ shownMoves[i] }}</span>
-            </div>
-            <p class="status">{{ sideStatus(i) }}</p>
-          </li>
-        </ul>
+        <div class="clash" :class="{ told: lastLines.length }">
+          <ul class="sides" aria-label="Wrestlers">
+            <li v-for="(s, i) in view.match.sides" :key="s.seat" class="side" :class="{ winner: caughtUp && view.match.winner === i }">
+              <strong class="name">{{ armName(view, s.seat) }}</strong>
+              <p v-if="wins" class="status">{{ wins[i] }} {{ wins[i] === 1 ? 'match' : 'matches' }} won</p>
+              <TavernArmGrip :grip="last?.grip[i] ?? MAX_GRIP" />
+              <!-- Both cards turn over together. The words under them say the same -->
+              <div class="card" :class="{ open: !!open, still, down: !open && hasPicked(i) }" aria-hidden="true">
+                <span class="face back">{{ hasPicked(i) ? '?' : '' }}</span>
+                <span class="face front">{{ shownMoves[i] }}</span>
+              </div>
+              <p class="status">{{ sideStatus(i) }}</p>
+            </li>
+          </ul>
+          <section v-if="lastLines.length" class="story">
+            <h2 class="story-title">{{ lastLines[0] }}</h2>
+            <p v-for="(line, i) in lastLines.slice(1)" :key="i">{{ line }}</p>
+          </section>
+        </div>
       </template>
       <ul v-else class="crowd" aria-label="Wrestlers">
         <li v-for="s in view.board" :key="s.id">
@@ -50,7 +57,7 @@
 import { MAX_GRIP, MOVES } from '#shared/tavern/arm'
 import type { ArmView } from '#shared/tavern/armViews'
 import type { Avatar } from '#shared/tavern/avatar'
-import { armClashText, armLeanText, armMatchName, armName, armNextText, armWonText } from '~/utils/tavern/arm'
+import { armClashLines, armClashText, armLeanText, armMatchName, armName, armThenText, armWonText } from '~/utils/tavern/arm'
 
 // The table (Tavern Games spec "Arm Wrestle details"): two locked arms, each wrestler's Grip and
 // move, and the bracket. Moves only reach it once both have picked.
@@ -81,10 +88,18 @@ function sideStatus(i: number) {
   return `${hasPicked(i) ? 'Move picked.' : 'Picking a move…'}${blocked}`
 }
 
+// Not the match still playing through, or it would give the end away
+const wins = computed(() => {
+  const { wins, match } = props.view
+  return wins?.some(n => n) ? wins.map((n, i) => !caughtUp.value && match?.winner === i ? n - 1 : n) : null
+})
+/** The clash on show, explained. The arm moves first. */
+const lastLines = computed(() => last.value && (!open.value || open.value.n === last.value.n) ? armClashLines(props.view, last.value) : [])
+
 const news = computed(() => {
   const v = props.view
   if (!v.match) return 'Pin your rival 3 notches down to win'
-  if (caughtUp.value && v.match.winner !== null) return `${armWonText(v)}${v.next && !v.result ? ` Next: ${armNextText(v)}.` : ''}`
+  if (caughtUp.value && v.match.winner !== null) return `${armWonText(v)}${v.phase === 'between' ? ` ${armThenText(v)}` : ''}`
   // The result waits for the arm to move
   if (open.value && last.value?.n !== open.value.n) return 'The moves are in!'
   return last.value ? armClashText(v, last.value) : `${v.match.sides.map(s => armName(v, s.seat)).join(' against ')}. Pin your rival 3 notches down to win.`
@@ -183,5 +198,20 @@ const news = computed(() => {
   background: var(--ui-bg);
 }
 .crowd li { display: grid; justify-items: center; gap: 0.25rem; margin: 0; text-align: center; }
+/* The cards, and what they led to: side by side on a monitor, so both show without scrolling */
+.clash { display: grid; gap: 0.75rem; }
+@media (min-width: 64rem) {
+  .clash.told { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.story {
+  padding: 0.75rem;
+  background: var(--ui-bg);
+}
+.story p { margin: 0.25rem 0 0; }
+.story-title {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
 .tree { margin-top: 0.75rem; padding: 0.75rem; background: var(--ui-bg); }
 </style>
