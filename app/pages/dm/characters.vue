@@ -1,64 +1,57 @@
 <template>
-  <div class="mx-auto max-w-3xl">
-    <h1 class="tavern-sign">Characters</h1>
-    <p><NuxtLink to="/tavern/dm">Back to DM tools</NuxtLink></p>
-
-    <ClientOnly>
-      <TavernSignIn v-if="!loggedIn" text="Sign in to see your characters. Only the DM can." />
-      <p v-else-if="!loaded" class="text-muted" role="status">{{ loadError || 'Loading…' }}</p>
-      <template v-else>
-        <TavernPanel class="my-6">
-          <template #header>
-            <h2 class="!my-0 text-lg">Add a character</h2>
-          </template>
-          <TavernCharactersAdd :campaigns="campaignItems" :unlinked="characters.filter(c => !c.sheet)" @saved="added" />
-          <div class="mt-4">
-            <TavernCharactersEdit v-if="editing === NEW" :campaigns="campaignItems" @saved="added" @cancel="editing = ''" />
-            <TavernButton v-else color="neutral" variant="outline" icon="i-lucide-user-plus" label="Add by hand" @click="editing = NEW" />
-          </div>
-        </TavernPanel>
-
-        <div v-if="withSheets(characters).length" class="my-6 flex flex-wrap items-center gap-3">
-          <TavernButton color="secondary" size="lg" icon="i-lucide-refresh-cw" label="Refresh everyone" :disabled="busy" @click="refresh(characters)" />
+  <DmPage title="Characters">
+    <p v-if="!loaded" class="text-muted" role="status">{{ loadError || 'Loading…' }}</p>
+    <template v-else>
+      <UCard class="my-6">
+        <template #header>
+          <h2 class="!my-0 text-lg">Add a character</h2>
+        </template>
+        <DmCharactersAdd :campaigns="campaignItems" :unlinked="characters.filter(c => !c.sheet)" @saved="added" />
+        <div class="mt-4">
+          <DmCharactersEdit v-if="editing === NEW" :campaigns="campaignItems" @saved="added" @cancel="editing = ''" />
+          <UButton v-else color="neutral" variant="outline" icon="i-lucide-user-plus" label="Add by hand" @click="editing = NEW" />
         </div>
-        <p class="!my-0 min-h-6" role="status">{{ progress }}</p>
+      </UCard>
 
-        <p v-if="!characters.length" class="text-muted">No characters yet.</p>
-        <TavernPanel v-for="g in groups" :key="g.slug" tag="section" class="my-6" :aria-labelledby="`group-${g.slug}`">
-          <template #header>
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h2 :id="`group-${g.slug}`" class="!my-0 text-lg">{{ g.name }}</h2>
-              <TavernButton v-if="withSheets(g.characters).length" color="neutral" variant="outline" size="sm" icon="i-lucide-refresh-cw" :label="`Refresh ${g.name}`" :disabled="busy" @click="refresh(g.characters)" />
-            </div>
-          </template>
-          <div class="space-y-4">
-            <template v-for="c in g.characters" :key="c.character.id">
-              <TavernCharactersEdit v-if="editing === c.character.id" :saved="c" :campaigns="campaignItems" @saved="edited" @cancel="editing = ''" />
-              <TavernCharactersCard
-                v-else
-                :saved="c"
-                :campaigns="campaignItems"
-                :refreshing="refreshing.has(c.character.id)"
-                :busy="busy"
-                @refresh="refresh([c])"
-                @edit="editing = c.character.id"
-                @remove="remove(c)"
-                @campaign="setCampaign(c, $event)"
-              />
-            </template>
+      <div v-if="withSheets(characters).length" class="my-6 flex flex-wrap items-center gap-3">
+        <UButton color="secondary" size="lg" icon="i-lucide-refresh-cw" label="Refresh everyone" :disabled="busy" @click="refresh(characters)" />
+      </div>
+      <p class="!my-0 min-h-6" role="status">{{ progress }}</p>
+
+      <p v-if="!characters.length" class="text-muted">No characters yet.</p>
+      <UCard v-for="g in groups" :key="g.slug" as="section" class="my-6" :aria-labelledby="`group-${g.slug}`">
+        <template #header>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 :id="`group-${g.slug}`" class="!my-0 text-lg">{{ g.name }}</h2>
+            <UButton v-if="withSheets(g.characters).length" color="neutral" variant="outline" size="sm" icon="i-lucide-refresh-cw" :label="`Refresh ${g.name}`" :disabled="busy" @click="refresh(g.characters)" />
           </div>
-        </TavernPanel>
-      </template>
-    </ClientOnly>
-  </div>
+        </template>
+        <div class="space-y-4">
+          <template v-for="c in g.characters" :key="c.character.id">
+            <DmCharactersEdit v-if="editing === c.character.id" :saved="c" :campaigns="campaignItems" @saved="edited" @cancel="editing = ''" />
+            <DmCharactersCard
+              v-else
+              :saved="c"
+              :campaigns="campaignItems"
+              :refreshing="refreshing.has(c.character.id)"
+              :busy="busy"
+              @refresh="refresh([c])"
+              @edit="editing = c.character.id"
+              @remove="remove(c)"
+              @campaign="setCampaign(c, $event)"
+            />
+          </template>
+        </div>
+      </UCard>
+    </template>
+  </DmPage>
 </template>
 
 <script setup lang="ts">
 import type { SavedCharacter } from '#shared/characters/roster'
 
 // Every player character by campaign, refreshed from D&D Beyond. DM only.
-definePageMeta({ navigation: false, layout: 'tavern' })
-useSeoMeta({ title: 'Characters', robots: 'noindex, nofollow' })
+definePageMeta({ navigation: false })
 
 const NEW = 'new'
 /** Sheets read at the same time: quick, without leaning on D&D Beyond. */

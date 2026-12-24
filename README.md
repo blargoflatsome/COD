@@ -117,7 +117,7 @@ The DM's tools for running a session, behind the same GitHub sign-in as Tavern G
 **Adding a tool**
 
 1. Add it to `DM_TOOLS` in `app/utils/dm/tools.ts`: name, one line about it, icon and link. That gives it a card. A tool that lives somewhere else, like Grid Explorer, needs nothing more.
-2. Make its page in `app/pages/dm/`, inside `<DmPage title="…">` (title, way back and sign-in) with `definePageMeta({ navigation: false, layout: 'tavern' })`. Its parts go in `app/components/dm/`.
+2. Make its page in `app/pages/dm/`, inside `<DmPage title="…">` (title, way back and sign-in) with `definePageMeta({ navigation: false })`. It uses the site's own look (`UCard`, `UButton`), not the Tavern's. Its parts go in `app/components/dm/`.
 3. Rules go in `shared/dm/` as plain TS with tests.
 4. To save something, use the `dmscreen` storage with keys that start with the tool's name, through a route in `server/api/dm/` that calls `requireAdmin`. Add the handler to `server/utils/dmScreen.ts`.
 5. Add the page to `tests/a11y.spec.ts`.
@@ -148,7 +148,7 @@ Tracks the rules in `content/c/mechanics/drugs.md`, one tracker for each campaig
 - `shared/dm/drugs.ts` has the drugs and rules, `drugStore.ts` the saving and Undo. Both are tested in `drugs.test.ts`. A change to the Drugs page has to be made in `KNOWN_DRUGS` too.
 - If two devices save at the same moment, one is turned down and told to try again. `server/utils/versionedStorage.ts` does that with Netlify Blobs' conditional saves. In dev it's plain files, which can't check for it.
 
-## Characters (`/tavern/dm/characters`)
+## Characters (`/dm/characters`)
 
 Every player character, grouped by campaign. Only the DM can open it. The tavern games use the same list.
 
@@ -164,7 +164,7 @@ How it works:
 - The page refreshes with one request per character, three at a time, to stay inside Netlify's time limit.
 - The old `party` list is copied in the first time the characters are read. The old copy stays in storage and isn't used again.
 
-## Downtimes (`/tavern/dm/downtimes`)
+## Downtimes (`/dm/downtimes`)
 
 Players spend the time between sessions on the actions in `content/c/mechanics/downtimes.md`. That page is the source of the rules; the decisions below fill in the rest.
 
@@ -203,7 +203,7 @@ Players get a list of gold, items and proficiencies to put on their own sheet, s
 - `shared/downtime/rules.ts` has the tables and who qualifies, `actions.ts` what each action does, `store.ts` the saving. All tested in `store.test.ts`.
 - Each action is its own key in the character's log. Time left, training and Strikes are counted from the log, so undoing is deleting one entry, and saves at the same moment can't overwrite each other. If two together would go over the time, at least one is turned down. A repeated action keeps each time in `tries`; which ones repeat is `REPEATS` in `rules.ts`.
 - Routes: `server/api/tavern/downtimes*` for the DM, `server/api/downtime/` for players, both through `server/utils/downtimes.ts`. A pit fight's DC isn't sent to the player until they know it.
-- Pages: `app/pages/tavern/dm/downtimes.vue` and `app/pages/downtime/`, with parts in `app/components/downtime/`.
+- Pages: `app/pages/dm/downtimes.vue` and `app/pages/downtime/`, with parts in `app/components/downtime/`.
 
 ## D&D Beyond import
 

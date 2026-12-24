@@ -90,6 +90,9 @@ export default defineNuxtConfig({
   routeRules: {
     // The journal moved from a single markdown page to /journal
     '/c/lore/journal': { redirect: '/journal' },
+    // The DM's pages moved out of the Tavern to the DM Screen
+    '/tavern/dm/characters': { redirect: '/dm/characters' },
+    '/tavern/dm/downtimes': { redirect: '/dm/downtimes' },
   },
   app: {
     head: {

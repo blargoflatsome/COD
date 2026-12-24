@@ -5,10 +5,10 @@
       <UFormField label="Campaign">
         <USelect v-model="campaign" :items="campaigns" placeholder="Pick a campaign" class="w-full" />
       </UFormField>
-      <TavernCharactersLink v-if="saved" :id="`${id}-link`" v-model="link" :error="linkError" @update:model-value="linkError = ''" />
+      <DmCharactersLink v-if="saved" :id="`${id}-link`" v-model="link" :error="linkError" @update:model-value="linkError = ''" />
       <div class="flex flex-wrap gap-2">
-        <TavernButton type="submit" color="secondary" label="Save" :loading="busy" />
-        <TavernButton color="neutral" variant="ghost" label="Cancel" @click="emit('cancel')" />
+        <UButton type="submit" color="secondary" label="Save" :loading="busy" />
+        <UButton color="neutral" variant="ghost" label="Cancel" @click="emit('cancel')" />
       </div>
     </TavernCharacterForm>
   </form>

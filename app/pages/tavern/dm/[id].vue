@@ -25,7 +25,7 @@
         <TavernPanel>
           <fieldset>
             <legend class="mb-2 text-lg font-semibold text-highlighted">Who's playing</legend>
-            <p v-if="!party.length" class="!my-0 text-muted">Your party is empty. <NuxtLink to="/tavern/dm/characters">Add your characters</NuxtLink> first.</p>
+            <p v-if="!party.length" class="!my-0 text-muted">Your party is empty. <NuxtLink to="/dm/characters">Add your characters</NuxtLink> first.</p>
             <div v-else class="flex flex-wrap gap-2">
               <UCheckbox
                 v-for="c in party"

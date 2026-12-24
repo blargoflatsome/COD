@@ -1,13 +1,13 @@
 <template>
   <form class="space-y-3" novalidate @submit.prevent="save">
-    <TavernCharactersLink :id="`${id}-link`" v-model="link" :error="linkError" @update:model-value="linkError = ''" />
+    <DmCharactersLink :id="`${id}-link`" v-model="link" :error="linkError" @update:model-value="linkError = ''" />
     <UFormField label="Campaign" :error="campaignError || undefined">
       <USelect :id="`${id}-campaign`" v-model="campaign" :items="campaigns" placeholder="Pick a campaign" class="w-full" @update:model-value="campaignError = ''" />
     </UFormField>
     <UFormField v-if="unlinked.length" label="Whose sheet is it?" help="Pick someone already on your list to keep their look and their place in your game setups.">
       <USelect v-model="who" :items="people" class="w-full" />
     </UFormField>
-    <TavernButton type="submit" color="secondary" icon="i-lucide-download" label="Add from D&D Beyond" :loading="busy" />
+    <UButton type="submit" color="secondary" icon="i-lucide-download" label="Add from D&D Beyond" :loading="busy" />
   </form>
 </template>
 

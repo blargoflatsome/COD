@@ -75,6 +75,6 @@ function fitSkin() {
 .dot {
   width: 1.5rem;
   height: 1.5rem;
-  border: 2px solid var(--tavern-edge);
+  border: 2px solid var(--tavern-edge, var(--color-black));
 }
 </style>

@@ -8,8 +8,8 @@
     </UFormField>
     <p v-if="error" class="!my-0 text-error" role="alert">{{ error }}</p>
     <div class="flex flex-wrap gap-2">
-      <TavernButton type="submit" color="secondary" :label="entry.action === 'robbery' ? 'Allow the roll' : entry.action === 'gather' ? 'Send' : 'Allow'" :loading="busy" />
-      <TavernButton color="neutral" variant="outline" label="Say no" :disabled="busy" @click="emit('answer', { answer, refuse: true })" />
+      <UButton type="submit" color="secondary" :label="entry.action === 'robbery' ? 'Allow the roll' : entry.action === 'gather' ? 'Send' : 'Allow'" :loading="busy" />
+      <UButton color="neutral" variant="outline" label="Say no" :disabled="busy" @click="emit('answer', { answer, refuse: true })" />
     </div>
   </form>
 </template>

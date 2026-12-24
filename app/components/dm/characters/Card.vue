@@ -1,5 +1,5 @@
 <template>
-  <article class="space-y-3 border-4 border-default bg-muted p-3">
+  <article class="space-y-3 rounded-md border border-default bg-black p-3">
     <div class="flex items-start gap-4">
       <TavernAvatar :avatar="saved.character.avatar" :stage="0" still class="m-1.5 w-16 shrink-0" />
       <div class="min-w-0 flex-1">
@@ -37,12 +37,12 @@
       </div>
     </dl>
     <p v-if="flags.length" class="!my-0 text-sm">{{ flags.join('. ') }}.</p>
-    <TavernCharactersSheet v-if="saved.sheet" :sheet="saved.sheet" />
+    <DmCharactersSheet v-if="saved.sheet" :sheet="saved.sheet" />
 
     <div class="flex flex-wrap gap-2">
-      <TavernButton v-if="saved.sheet" color="neutral" variant="outline" icon="i-lucide-refresh-cw" label="Refresh" :aria-label="`Refresh ${saved.character.name}`" :loading="refreshing" :disabled="busy" @click="emit('refresh')" />
-      <TavernButton color="neutral" variant="outline" icon="i-lucide-pencil" label="Edit" :aria-label="`Edit ${saved.character.name}`" @click="emit('edit')" />
-      <TavernButton color="neutral" variant="ghost" icon="i-lucide-trash-2" label="Remove" :aria-label="`Remove ${saved.character.name}`" @click="emit('remove')" />
+      <UButton v-if="saved.sheet" color="neutral" variant="outline" icon="i-lucide-refresh-cw" label="Refresh" :aria-label="`Refresh ${saved.character.name}`" :loading="refreshing" :disabled="busy" @click="emit('refresh')" />
+      <UButton color="neutral" variant="outline" icon="i-lucide-pencil" label="Edit" :aria-label="`Edit ${saved.character.name}`" @click="emit('edit')" />
+      <UButton color="neutral" variant="ghost" icon="i-lucide-trash-2" label="Remove" :aria-label="`Remove ${saved.character.name}`" @click="emit('remove')" />
     </div>
   </article>
 </template>

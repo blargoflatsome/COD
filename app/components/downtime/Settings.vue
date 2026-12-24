@@ -20,7 +20,7 @@
     </div>
     <UCheckbox v-model="form.gamblingIsCrime" label="Gambling is a crime here, so losing is a Strike" />
     <p v-if="error" class="!my-0 text-error" role="alert">{{ error }}</p>
-    <TavernButton type="submit" color="secondary" :label="downtime ? 'Save' : 'Open downtime'" :loading="busy" />
+    <UButton type="submit" color="secondary" :label="downtime ? 'Save' : 'Open downtime'" :loading="busy" />
   </form>
 </template>
 

@@ -9,6 +9,18 @@ export interface DmTool {
 /** Everything on the DM Screen, in order. Add a tool here and it gets its card. */
 export const DM_TOOLS: DmTool[] = [
   {
+    name: 'Characters',
+    about: 'Your players\' characters by campaign, with their numbers from D&D Beyond.',
+    icon: 'i-lucide-users',
+    to: '/dm/characters',
+  },
+  {
+    name: 'Downtimes',
+    about: 'Time between sessions: give it out, send the links and answer what players ask.',
+    icon: 'i-lucide-hourglass',
+    to: '/dm/downtimes',
+  },
+  {
     name: 'Drug tracker',
     about: 'Doses, timers, saves to call for, addiction and Exhaustion.',
     icon: 'i-lucide-pill',

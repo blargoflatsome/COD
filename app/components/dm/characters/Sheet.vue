@@ -1,5 +1,5 @@
 <template>
-  <details class="border-2 border-default bg-default">
+  <details class="rounded-md border border-default bg-muted">
     <summary class="min-h-11 cursor-pointer px-3 py-2">Full sheet</summary>
     <div class="space-y-4 px-3 pb-3 text-sm">
       <dl class="stats">

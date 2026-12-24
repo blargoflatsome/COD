@@ -44,6 +44,6 @@ watch(() => [props.avatar, props.stage, props.sips, props.lastResult], sync, { d
 .portrait {
   display: block;
   image-rendering: pixelated;
-  box-shadow: 0 0 0 4px var(--tavern-edge), 0 0 0 6px var(--tavern-brass-dim);
+  box-shadow: 0 0 0 4px var(--tavern-edge, var(--color-black)), 0 0 0 6px var(--tavern-brass-dim, var(--ui-border));
 }
 </style>

@@ -22,8 +22,8 @@
     </UFormField>
     <p v-if="error" class="!my-0 text-error" role="alert">{{ error }}</p>
     <div class="flex flex-wrap gap-2">
-      <TavernButton type="submit" color="secondary" label="Save drug" />
-      <TavernButton color="neutral" variant="ghost" label="Cancel" @click="emit('cancel')" />
+      <UButton type="submit" color="secondary" label="Save drug" />
+      <UButton color="neutral" variant="ghost" label="Cancel" @click="emit('cancel')" />
     </div>
   </form>
 </template>
