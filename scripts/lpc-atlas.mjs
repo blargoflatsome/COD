@@ -5,9 +5,14 @@ import sharp from 'sharp'
 
 const REPO = 'https://raw.githubusercontent.com/liberatedpixelcup/Universal-LPC-Spritesheet-Character-Generator/master/'
 const SIZE = 64
-// Front-facing frames only: [animation, column]. Two for sitting still, three for lifting a tankard.
-const FRAMES = [['idle', 0], ['idle', 1], ['thrust', 1], ['thrust', 2], ['thrust', 3]]
-const FRONT = 2 // row of the sheet facing the viewer
+// Rows of a sheet: facing the viewer, and facing right
+const FRONT = 2
+const RIGHT = 3
+// [animation, column, row]. Two for sitting still, three for lifting a tankard, then side-on in a chair.
+const FRAMES = [['idle', 0, FRONT], ['idle', 1, FRONT], ['thrust', 1, FRONT], ['thrust', 2, FRONT], ['thrust', 3, FRONT], ['sit', 2, RIGHT]]
+// Capes and necklaces have no sitting frames: they use this one, moved to where the seated body is
+const STANDING = ['idle', 0, RIGHT]
+const SEATED_BY = { x: 3, y: 1 }
 
 // name in our code: [path in the repo, ready-made colour file if the sheet has them]
 const LAYERS = {
@@ -62,8 +67,9 @@ const LAYERS = {
   'wizard-trim': ['hat/magic/celestial/trim/adult', 'gold'],
 }
 
-async function get(path) {
+async function get(path, optional = false) {
   const res = await fetch(REPO + path)
+  if (optional && res.status === 404) return null
   if (!res.ok) throw new Error(`${res.status} for ${path}`)
   return Buffer.from(await res.arrayBuffer())
 }
@@ -86,7 +92,7 @@ const csv = parseCsv((await get('CREDITS.csv')).toString('utf8'))
 const names = Object.keys(LAYERS)
 const credits = names.map((name) => {
   const path = LAYERS[name][0]
-  const rows = csv.filter(r => /\/(idle|thrust)[./]/.test(r[0] ?? '') && r[0].replace('${head}', 'male').startsWith(`${path}/`))
+  const rows = csv.filter(r => /\/(idle|thrust|sit)[./]/.test(r[0] ?? '') && r[0].replace('${head}', 'male').startsWith(`${path}/`))
   if (!rows.length) throw new Error(`No credits for ${path}`)
   const licence = OPEN.find(l => rows.every(r => list(r[3]).includes(l)))
   if (!licence) throw new Error(`${path} is only offered under: ${rows[0][3]}`)
@@ -102,12 +108,18 @@ const credits = names.map((name) => {
 const strips = await Promise.all(names.map(async (name, row) => {
   const [path, colour] = LAYERS[name]
   const sheets = {}
-  for (const anim of ['idle', 'thrust']) sheets[anim] = await get(`spritesheets/${path}/${anim}${colour ? `/${colour}` : ''}.png`)
-  return Promise.all(FRAMES.map(async ([anim, col], i) => ({
-    input: await sharp(sheets[anim]).extract({ left: col * SIZE, top: FRONT * SIZE, width: SIZE, height: SIZE }).png().toBuffer(),
-    left: i * SIZE,
-    top: row * SIZE,
-  })))
+  for (const anim of ['idle', 'thrust', 'sit']) sheets[anim] = await get(`spritesheets/${path}/${anim}${colour ? `/${colour}` : ''}.png`, anim === 'sit')
+  return Promise.all(FRAMES.map(async (frame, i) => {
+    const moved = !sheets[frame[0]]
+    const [anim, col, from] = moved ? STANDING : frame
+    const { x, y } = moved ? SEATED_BY : { x: 0, y: 0 }
+    return {
+      // Cut short on the sides it moves towards, so it stays inside its own frame
+      input: await sharp(sheets[anim]).extract({ left: col * SIZE, top: from * SIZE, width: SIZE - x, height: SIZE - y }).png().toBuffer(),
+      left: i * SIZE + x,
+      top: row * SIZE + y,
+    }
+  }))
 }))
 
 await mkdir('public/images/tavern', { recursive: true })

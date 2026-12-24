@@ -2,7 +2,7 @@
 // people drinking at it. Colours here are paint, like the sprites, not interface colours.
 import type { Avatar } from '#shared/tavern/avatar'
 import { sitsAt } from '#shared/tavern/looks'
-import { SPRITE, spriteStrip } from './sprites'
+import { SIDE_FRAME, SPRITE, spriteStrip } from './sprites'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -214,6 +214,16 @@ export class Patron {
       if (drift > 8) glyph(g, FOAM, x + 48, Math.round(y + 17 - drift / 4), ZED)
     }
     else if (!lift && (stage === 2 || stage === 3) && (still || t % 50 < 18)) bubble(g, x + 35, y + Math.max(0, dy) + 3, WORDS.burp)
+  }
+
+  /** Draws them side-on in a chair, the sprite's top-left corner at (x, y), facing right or `flip`ped left. */
+  drawSeated(g: Ctx, x: number, y: number, flip: boolean) {
+    if (!this.strip) return
+    g.save()
+    g.translate(flip ? x + SPRITE : x, y)
+    if (flip) g.scale(-1, 1)
+    g.drawImage(this.strip, SIDE_FRAME * SPRITE, 0, SPRITE, SPRITE, 0, 0, SPRITE, SPRITE)
+    g.restore()
   }
 
   private vomit(g: Ctx, x: number, y: number, mouth: number, t: number, still: boolean) {

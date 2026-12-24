@@ -1,9 +1,10 @@
 // Arm Wrestle rules (Mini-Games page and Tavern Games spec "Arm Wrestle details").
 // Pure functions: the game room on Cloudflare runs them, and Vitest checks them with fixed dice.
 import { fillFreePass, makeBracket, matchName, nextMatch, winMatch, type Bracket, type MatchSpot } from './bracket'
+import { beforeClash, clashLines, clashPush } from './armLog'
 import { ARM_NUMBERS, editNumbers, type Character } from './character'
 import { rollD20, type D20Roll, type Dice } from './dice'
-import { addLog, asRecord, inGame, joinTable, listNames, noticedBy, seatEveryone, type Actor, type Alert, type LogEntry, type Phase, type TableSeat } from './table'
+import { addFeed, addLog, asRecord, inGame, joinTable, listNames, noticedBy, seatEveryone, type Actor, type Alert, type LogEntry, type Phase, type TableSeat } from './table'
 
 /** Notches your way that pin the rival. The balance was simulated with this: don't change it alone. */
 export const PIN = 3
@@ -92,6 +93,11 @@ export interface ArmMatch extends MatchSpot {
   forfeit: boolean
 }
 
+export interface ArmFeedEntry extends LogEntry {
+  /** The same news by seat, with that wrestler's own dice in it. Only ever sent to them. */
+  own?: Record<string, string>
+}
+
 export interface ArmState {
   game: 'arm'
   title: string
@@ -104,7 +110,9 @@ export interface ArmState {
   match: ArmMatch | null
   dmAlerts: Alert[]
   log: LogEntry[]
-  feed: LogEntry[]
+  feed: ArmFeedEntry[]
+  /** Matches each seat has won, when it's just two wrestlers and rematches. Unset in rooms opened before that. */
+  wins?: Record<string, number>
   result: { winners: string[], ended: boolean } | null
   nextId: number
 }
@@ -145,7 +153,8 @@ export function joinArm(prev: ArmState, input: unknown, token: string): ArmOutco
   const { seat, error } = joinTable(state, input, token, newSeat)
   if (error !== undefined) return { error }
   const placed = state.bracket && (state.match?.level ?? 0) === 0 && fillFreePass(state.bracket, seat.id)
-  addLog(state, `${seat.character.name} joined${placed ? ' and takes a free pass spot' : state.bracket ? ' to watch' : ''}.`)
+  const where = placed ? ' and takes a free pass spot' : isDuel(state) ? '. The next match starts a tournament' : state.bracket ? ' to watch' : ''
+  addLog(state, `${seat.character.name} joined${where}.`)
   return { state }
 }
 
@@ -159,6 +168,11 @@ export function applyArm(prev: ArmState, actor: Actor, action: unknown, dice: Di
   return { state }
 }
 
+/** Just two wrestlers: no bracket to show, and they can go again. */
+export const isDuel = (state: ArmState) => state.bracket?.length === 1
+/** Whether the same two can go again. Once someone else has joined, the next match starts a tournament. */
+export const canRematch = (state: ArmState) => state.phase === 'between' && isDuel(state) && state.seats.filter(inGame).length === 2
+
 const seatOf = (state: ArmState, id: string) => state.seats.find(s => s.id === id)!
 const nameOf = (state: ArmState, id: string) => seatOf(state, id).character.name
 
@@ -168,6 +182,8 @@ function dmAction(state: ArmState, a: Record<string, unknown>) {
   switch (a.type) {
     case 'start-match':
       return startMatch(state)
+    case 'rematch':
+      return rematch(state)
     case 'skip': {
       const side = state.match?.sides.findIndex(w => w.seat === a.seat) ?? -1
       if (state.phase !== 'round' || side < 0) return 'They can\'t be skipped now.'
@@ -195,6 +211,7 @@ function playerAction(state: ArmState, seatId: string, a: Record<string, unknown
   if (state.phase === 'over') return 'The game is over.'
   const match = state.match
   const side = match?.sides.findIndex(w => w.seat === seatId) ?? -1
+  if (a.type === 'rematch') return side < 0 ? 'Only the two wrestlers can ask for a rematch.' : rematch(state)
   if (state.phase !== 'round' || !match || side < 0) return 'It\'s not your match.'
   // The second tap of a double tap: that clash has gone, and it mustn't pick for the next one
   if (a.clash !== match.clashes.length + 1) return
@@ -203,8 +220,16 @@ function playerAction(state: ArmState, seatId: string, a: Record<string, unknown
   return 'Unknown action.'
 }
 
+function rematch(state: ArmState) {
+  // Both of them tapped it, or one tapped twice: it's already on
+  if (state.phase === 'round') return
+  return canRematch(state) ? startMatch(state) : 'There\'s no rematch now.'
+}
+
 function startMatch(state: ArmState) {
   if (state.phase === 'round') return 'This match isn\'t over yet.'
+  // Two wrestlers have finished: the next match is a new start, for everyone who's here by now
+  if (isDuel(state) && !nextMatch(state.bracket!)) state.bracket = null
   if (!state.bracket) {
     const playing = state.seats.filter(inGame)
     if (playing.length < 2) return 'You need at least two wrestlers.'
@@ -216,7 +241,8 @@ function startMatch(state: ArmState) {
   state.phase = 'round'
   state.round++
   state.match = { ...spot, sides: [newWrestler(a!), newWrestler(b!)], arm: 0, clashes: [], winner: null, forfeit: false }
-  addLog(state, `${matchName(state.bracket.length, spot)}: ${nameOf(state, a!)} against ${nameOf(state, b!)}.`)
+  const name = isDuel(state) ? `Match ${state.round}` : matchName(state.bracket.length, spot)
+  addLog(state, `${name}: ${nameOf(state, a!)} against ${nameOf(state, b!)}.`, true)
 }
 
 function endMatch(state: ArmState, winner: 0 | 1) {
@@ -224,14 +250,19 @@ function endMatch(state: ArmState, winner: 0 | 1) {
   const id = match.sides[winner].seat
   match.winner = winner
   winMatch(state.bracket!, match, id)
-  addLog(state, `${nameOf(state, id)} beats ${nameOf(state, match.sides[winner ? 0 : 1].seat)}.`)
+  addLog(state, `${nameOf(state, id)} beats ${nameOf(state, match.sides[winner ? 0 : 1].seat)}.`, true)
+  if (isDuel(state)) {
+    state.wins = { ...state.wins, [id]: (state.wins?.[id] ?? 0) + 1 }
+    state.phase = 'between'
+    return
+  }
   if (nextMatch(state.bracket!)) {
     state.phase = 'between'
     return
   }
   state.phase = 'over'
   state.result = { winners: [id], ended: false }
-  addLog(state, `${nameOf(state, id)} is the champion!`)
+  addLog(state, `${nameOf(state, id)} is the champion!`, true)
 }
 
 /** Why a move can't be picked this clash, or null. The room checks the same. */
@@ -250,7 +281,6 @@ function pick(state: ArmState, side: 0 | 1, move: unknown, dice: Dice) {
   const why = moveBlocked(picked, w)
   if (why) return `${why}.`
   w.pick = picked
-  addLog(state, `${nameOf(state, w.seat)} picks ${MOVES[picked].label}.`)
   const rival = state.match!.sides[side ? 0 : 1]
   if (rival.read === 'waiting') rival.read = unpicked(w, dice)
 }
@@ -326,16 +356,8 @@ function resolve(state: ArmState, dice: Dice) {
     return { move: w.pick!, roll: d20, bonus, total: d20.natural + str + bonus, caughtBy: w.elbow?.caughtBy ?? [] }
   }
   const sides: [ClashSide, ClashSide] = [roll(a, b), roll(b, a)]
-  const margin = sides[0].total - sides[1].total
-  const winner = margin === 0 ? null : margin > 0 ? 0 : 1
-
-  let moved = 0
-  if (winner !== null) {
-    const { notches } = MOVES[sides[winner].move]
-    const lost = sides[winner ? 0 : 1].move
-    const by = notches + (notches && Math.abs(margin) >= BIG_WIN ? 1 : 0) + (lost === 'slam' ? 1 : 0)
-    moved = winner === 0 ? by : -by
-  }
+  const { winner, by } = clashPush(sides)
+  let moved = winner === 1 ? -by : by
   // A caught elbow counts along with the clash
   if (sides[0].caughtBy.length) moved--
   if (sides[1].caughtBy.length) moved++
@@ -346,10 +368,23 @@ function resolve(state: ArmState, dice: Dice) {
     if (w.pick === 'hold') w.grip = Math.min(MAX_GRIP, w.grip + 1)
     Object.assign(w, { pick: null, cheat: null, note: '', read: null, elbow: null, decided: false, noHold: w.noHoldNext, noHoldNext: false })
   }
-  match.clashes.push({ n: match.clashes.length + 1, sides, winner, arm: match.arm, grip: [a.grip, b.grip] })
-  const told = sides.map((s, i) => `${nameOf(state, match.sides[i]!.seat)} ${MOVES[s.move].label} ${s.total} (${s.roll.rolls.join(', ')})`)
-  addLog(state, `${told.join(', ')}. ${match.arm ? `${nameOf(state, match.sides[match.arm > 0 ? 0 : 1].seat)} is ${Math.abs(match.arm)} ahead.` : 'The arm is upright.'}`)
+  const clash: Clash = { n: match.clashes.length + 1, sides, winner, arm: match.arm, grip: [a.grip, b.grip] }
+  match.clashes.push(clash)
+  logClash(state, clash)
   if (Math.abs(match.arm) === PIN) endMatch(state, match.arm > 0 ? 0 : 1)
+}
+
+/** The DM's log gets every die. The table's gets none, except each wrestler their own. */
+function logClash(state: ArmState, clash: Clash) {
+  const { sides, clashes } = state.match!
+  const names = sides.map(w => nameOf(state, w.seat))
+  const tell = (sees: (side: 0 | 1) => boolean) =>
+    clashLines(names, clash, beforeClash(clashes, clash.n), i => sees(i) ? clash.sides[i] : null).join('\n')
+  addLog(state, tell(() => true))
+  addFeed(state, tell(() => false))
+  const own = [0, 1].filter(i => !seatOf(state, sides[i as 0 | 1].seat).npc)
+  const entry: ArmFeedEntry = state.feed.at(-1)!
+  entry.own = Object.fromEntries(own.map(i => [sides[i as 0 | 1].seat, tell(side => side === i)]))
 }
 
 /** NPCs act, and clashes resolve, until the match ends or it's waiting for a player. */

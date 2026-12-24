@@ -1,11 +1,12 @@
-import { MOVES, PIN } from '#shared/tavern/arm'
+import { PIN, type ClashSide } from '#shared/tavern/arm'
+import { beforeClash, clashLines } from '#shared/tavern/armLog'
 import type { ArmView, PublicClash } from '#shared/tavern/armViews'
 import { matchName, type MatchSpot } from '#shared/tavern/bracket'
 
 export const armName = (v: ArmView, id: string | null | undefined) => v.board.find(b => b.id === id)?.name ?? 'someone'
 
-/** A match by name: "Semi-final 2" */
-export const armMatchName = (v: ArmView, spot: MatchSpot) => matchName(v.bracket?.length ?? 1, spot)
+/** A match by name: "Semi-final 2", or "Match 2" when it's just two wrestlers. */
+export const armMatchName = (v: ArmView, spot: MatchSpot) => v.bracket ? matchName(v.bracket.length, spot) : `Match ${v.round}`
 
 /** Who's in the next match: "Ann against Bob" */
 export function armNextText(v: ArmView) {
@@ -31,9 +32,17 @@ export function armClashText(v: ArmView, c: PublicClash) {
   return lines.join(' ')
 }
 
-/** Both moves in words: "Ann: Slam. Bob: Hold." */
-export const armMovesText = (v: ArmView, c: PublicClash) =>
-  c.sides.map((s, i) => `${armName(v, v.match!.sides[i]!.seat)}: ${MOVES[s.move].label}.`).join(' ')
+/** A clash explained line by line, for anyone. `own` is the reader's side and their dice, if they were in it. */
+export function armClashLines(v: ArmView, c: PublicClash, own?: { side: number, dice: ClashSide }) {
+  const m = v.match!
+  return clashLines(m.sides.map(s => armName(v, s.seat)), c, beforeClash(m.clashes, c.n), side => own?.side === side ? own.dice : null)
+}
+
+/** Matches won so far between the same two: "Ann 2, Bob 1", or nothing before the first win. */
+export function armWinsText(v: ArmView) {
+  if (!v.wins?.some(n => n)) return ''
+  return `Matches won: ${v.wins.map((n, i) => `${armName(v, v.match!.sides[i]!.seat)} ${n}`).join(', ')}.`
+}
 
 /** How the match ended, or nothing yet. */
 export function armWonText(v: ArmView) {
@@ -41,8 +50,14 @@ export function armWonText(v: ArmView) {
   if (!m || m.winner === null) return ''
   const winner = armName(v, m.sides[m.winner]!.seat)
   const loser = armName(v, m.sides[m.winner ? 0 : 1]!.seat)
-  const won = m.forfeit ? `${loser} is out, so ${winner} goes through.` : `${winner} pins ${loser}!`
+  const won = m.forfeit ? `${loser} is out, so ${winner} ${v.bracket ? 'goes through' : 'wins'}.` : `${winner} pins ${loser}!`
   return v.result && !v.result.ended ? `${won} ${winner} is the champion!` : won
+}
+
+/** What comes after a match, for between two of them. */
+export function armThenText(v: ArmView) {
+  if (v.next) return `Next: ${armNextText(v)}.`
+  return v.rematch ? 'Rematch?' : v.tournament ? 'Next: a tournament for everyone here.' : ''
 }
 
 /** Who the clash is waiting for. */

@@ -4,8 +4,9 @@ import { DRAWN_IN, layersFor, type Layer } from '#shared/tavern/looks'
 import atlas from '#shared/tavern/lpc.json'
 
 export const SPRITE = 64
-/** Frames in each strip: two sitting still, then three lifting a tankard. */
-export const FRAMES = 5
+/** Frames in each strip: two sitting still, three lifting a tankard, then side-on in a chair, facing right. */
+export const FRAMES = 6
+export const SIDE_FRAME = 5
 
 const rows = new Map(atlas.map((l, i) => [l.name, i]))
 let sheet: Promise<HTMLImageElement> | undefined

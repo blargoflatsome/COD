@@ -77,21 +77,22 @@ The pub games from the Mini-Games page, played live on everyone's phones. The dr
 **Arm Wrestle**
 
 - Make a setup with **New Arm Wrestle setup**: who's playing, and for each NPC their style (Mixes it up, Aggressive or Defensive) and whether they would cheat.
-- It's a knockout tournament. **Start the tournament** draws the bracket: the party in order, then NPCs, with free passes through the first round if the numbers don't fit. You start each match. The last winner is champion and the game ends.
+- With two wrestlers there's no bracket. After a win, either of them or you can tap **Rematch**: Grip, the arm and cheats start fresh, and the game counts matches won. If someone else has joined by then, the next match starts a tournament instead. **End the game** when they've had enough.
+- With three or more it's a knockout tournament. **Start the tournament** draws the bracket: the party in order, then NPCs, with free passes through the first round if the numbers don't fit. You start each match. The last winner is champion and the game ends.
 - Players pick Push, Slam or Hold on their phones. A move locks in when it's tapped, and both show at once. NPCs pick and cheat by themselves, and a match between two NPCs plays out in one go; the shared screen shows it clash by clash.
 - Someone who joins during the first round takes on a person with a free pass. If there's no such spot, or the second round has started, they watch.
-- Your phone shows both moves and every cheat. The shared screen and the rival's phone get a move only once both have picked. They never show the dice, since the sums would give an elbow off the table away. **Skip** puts a wrestler out, and their rival goes through.
+- Your phone shows both moves and every cheat. The shared screen and the rival's phone get a move only once both have picked. Every clash is explained step by step: on the shared screen, and in the **Log** tab on each phone. Yours has every die. A wrestler's phone has their own dice but only their rival's total, and the shared screen only totals, since the sums would give an elbow off the table away. **Skip** puts a wrestler out, and their rival goes through.
 
 **How it fits together**
 
-- Rules and what each phone sees: plain TS in `shared/tavern/` (`drinking.ts`, `bronze.ts`, `threes.ts`, `arm.ts` and its `bracket.ts`, what they share in `table.ts` and `pot.ts`, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a drinking cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`. To add a game, add it to `shared/tavern/games.ts` (its name, icon and one-line description there fill the DM's game picker).
+- Rules and what each phone sees: plain TS in `shared/tavern/` (`drinking.ts`, `bronze.ts`, `threes.ts`, `arm.ts` and its `bracket.ts` and `armLog.ts`, what they share in `table.ts` and `pot.ts`, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a drinking cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`. To add a game, add it to `shared/tavern/games.ts` (its name, icon and one-line description there fill the DM's game picker).
 - Live rooms: a Cloudflare Worker with one Durable Object per room, in `workers/tavern/`. Every die is rolled there.
 - The site: pages in `app/pages/tavern/`, components in `app/components/tavern/`, the connection in `app/composables/useTavern.ts`, the DM's API in `server/api/tavern/` and `server/utils/tavern.ts`. The party, setups and running games are kept in Netlify Blobs (`.data/tavern` in dev).
 
 **The look**
 
 - Tavern pages have their own theme, not the site's: colours, fonts and shared pieces are in `app/assets/css/tavern.css`, switched on by the layout `app/layouts/tavern.vue`. Give a new tavern page `layout: 'tavern'`, and use `TavernPanel` and `TavernButton`.
-- Characters are Liberated Pixel Cup (LPC) pixel art. `shared/tavern/looks.ts` says which layers each species and class wears; `app/utils/tavern/` draws them, the bar and the drunk stages.
+- Characters are Liberated Pixel Cup (LPC) pixel art. `shared/tavern/looks.ts` says which layers each species and class wears; `app/utils/tavern/` draws them, the bar, the arm wrestling table and the drunk stages.
 - All the layers are in one picture, `public/images/tavern/lpc.webp`. To add or change one, edit `LAYERS` in `scripts/lpc-atlas.mjs` and run `node scripts/lpc-atlas.mjs`. It also writes `shared/tavern/lpc.json`, which fills the credits page (`/tavern/credits`), and stops if a layer isn't CC0, CC-BY or OGA-BY.
 
 **Running it locally**

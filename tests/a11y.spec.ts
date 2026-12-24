@@ -314,8 +314,18 @@ test.describe('Tavern Games pages', () => {
     await expect(phone.getByText(/\(Performance: /)).toBeVisible()
     await phone.getByRole('button', { name: /^Hold/ }).click()
     await expect(phone.getByRole('region', { name: 'The last clash' })).toBeVisible()
-    await expect(screen.getByText(/^(A tie on|.+ wins the clash)/)).toBeVisible()
+    await expect(screen.locator('.slate').getByText(/^(A tie on|.+ wins the clash)/)).toBeVisible()
     for (const p of [page, phone, screen]) await expectNoViolations(p)
+    // The log explains the clash, and fits a small phone even with a long name
+    for (const p of [page, phone]) {
+      const { width, height } = p.viewportSize()!
+      await p.getByRole('tab', { name: 'Log' }).press('Enter')
+      await expect(p.getByRole('list', { name: /^Game log/ })).toContainText('Clash 1')
+      await expectNoViolations(p)
+      await p.setViewportSize({ width: 320, height: 640 })
+      expect(await p.evaluate(() => [document.documentElement, ...document.querySelectorAll('.tab-content')].every(e => e.scrollWidth <= e.clientWidth))).toBe(true)
+      await p.setViewportSize({ width, height })
+    }
     await phone.getByRole('tab', { name: 'Bracket' }).press('Enter')
     await page.getByRole('tab', { name: 'Bracket' }).press('Enter')
     // At 320 px nothing pushes the page sideways, even with a long name

@@ -15,7 +15,7 @@
               <UInput id="stake" v-model.number="setup.stake" type="number" inputmode="numeric" min="0" :max="STAKE_MAX" class="w-full" />
             </UFormField>
             <p v-else-if="setup.game === 'threes'" class="!my-0 text-sm text-muted">You type the stake before each round.</p>
-            <p v-else-if="setup.game === 'arm'" class="!my-0 text-sm text-muted">A knockout tournament: lose once and you're out. The party goes first in the bracket, then NPCs.</p>
+            <p v-else-if="setup.game === 'arm'" class="!my-0 text-sm text-muted">Two wrestlers can rematch as often as they like. With more it's a knockout tournament: lose once and you're out. The party goes first in the bracket, then NPCs.</p>
             <UFormField v-else label="The drink" help="Sets the Con save DC and the points a failed save adds.">
               <USelect v-model="setup.drink" :items="drinks" class="w-full" />
             </UFormField>
