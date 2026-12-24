@@ -128,7 +128,7 @@ How it works:
 
 ## Downtimes (`/tavern/dm/downtimes`)
 
-Players spend the time between sessions on the actions in `content/c/mechanics/downtimes.md`. That page is the source of the rules; the decisions below fill in what it leaves open.
+Players spend the time between sessions on the actions in `content/c/mechanics/downtimes.md`. That page is the source of the rules; the decisions below fill in the rest.
 
 **Using it**
 
@@ -150,14 +150,12 @@ Players get a list of gold, items and proficiencies to put on their own sheet, s
 - Pit fights: the multiplier applies to the final payout, Basic is x1, and attack bonuses come from the sheet.
 - A tool check uses the tool's ability from the 2024 rules (Dice are Wisdom) plus the Proficiency Bonus.
 - Transcribing follows the 2024 rules. Copying a spell: Wizards only, a level they can prepare, 2 hours and 50 gp per level (1 hour and 10 gp from their own book into a spare). From a Spell Scroll it's an Arcana check, DC 10 + the level, and the scroll is destroyed either way. Scribing a scroll: a prepared spell, with Arcana or Calligrapher's Supplies; times and costs are `SCROLLS` in `rules.ts`.
-
-**Not decided yet** (what the site does until Jordan says)
-
 - Hustling and robbery: the lower total picks the row in the table, and failing one or both rolls is one Strike.
 - Backing out of a pit fight still spends the week.
 - 8 hours of copying is a day, and spells can share a day. A failed copy from a scroll still costs its time and gold.
 - Crimes are still allowed at 5 Strikes.
 - How much raising an attribute gives is up to the DM's answer.
+- Losing at gambling is a Strike only where the DM ticked that it's a crime.
 
 **How it works**
 
