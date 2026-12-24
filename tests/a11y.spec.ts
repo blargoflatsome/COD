@@ -21,7 +21,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/tavern/dm/characters', '/tavern/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -75,7 +75,7 @@ test('Characters page refreshes, marks a failure and fits a small phone', async 
 
   // Not a page visit: leaving that page while it loads can keep the network from ever counting as idle
   await page.request.get('/auth/dev')
-  await page.goto('/tavern/dm/characters')
+  await page.goto('/dm/characters')
   await expect(page.getByRole('heading', { name: 'No campaign yet' })).toBeVisible()
   await page.getByRole('button', { name: 'Refresh everyone' }).click()
   await expect(page.getByText('level 2 → 3')).toBeVisible()
@@ -194,7 +194,7 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   await expect(page.getByText('You backed out of the fight.')).toBeVisible()
 
   await page.request.get('/auth/dev')
-  await page.goto('/tavern/dm/downtimes')
+  await page.goto('/dm/downtimes')
   await page.locator('details > summary').click()
   await expectNoViolations(page)
   await fits()
@@ -218,8 +218,13 @@ test('DM Screen: the drug tracker doses, calls for saves, undoes and fits a smal
     }
     catch (e) { await r.fulfill({ status: (e as DrugError).status ?? 500, json: { statusMessage: (e as Error).message } }) }
   })
-  await page.request.get('/auth/dev')
-  await page.goto('/dm')
+  // Signing in comes back to the DM Screen, with or without a slash at the end
+  for (const path of ['/dm', '/dm/']) {
+    await page.context().clearCookies()
+    await page.goto(path)
+    await page.getByRole('link', { name: 'Dev sign-in' }).click()
+    await expect(page.getByRole('link', { name: 'Drug tracker' })).toBeVisible()
+  }
   await expectNoViolations(page)
   await page.getByRole('link', { name: 'Drug tracker' }).click()
 

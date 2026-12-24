@@ -8,11 +8,11 @@
     <template v-else>
       <div class="my-4 flex min-h-11 flex-wrap items-center gap-3">
         <p class="!my-0 min-w-0 wrap-anywhere" role="status">{{ view.last ? `${view.last}.` : '' }}</p>
-        <TavernButton v-if="view.last" color="neutral" variant="outline" size="sm" icon="i-lucide-undo-2" label="Undo" @click="act({ type: 'undo' })" />
+        <UButton v-if="view.last" color="neutral" variant="outline" size="sm" icon="i-lucide-undo-2" label="Undo" @click="act({ type: 'undo' })" />
       </div>
       <p v-if="error && !(errorInForm && editing)" class="text-error" role="alert">{{ error }}</p>
 
-      <TavernPanel tag="section" class="my-6" :kind="checks.length ? 'parchment' : 'wood'" aria-labelledby="checks-heading">
+      <UCard as="section" class="my-6" aria-labelledby="checks-heading">
         <h2 id="checks-heading" ref="checksHeading" tabindex="-1" class="!mt-0 !mb-2 text-lg">Call for ({{ checks.length }})</h2>
         <p v-if="view.state.rest" class="!mt-0">Long rest: {{ view.state.rest === 'saves' ? 'addiction saves first, then everyone sleeps' : 'these came up overnight' }}. {{ stuck ? 'Whoever still had a save has left, so tap Finish long rest.' : 'It finishes when every save is answered.' }}</p>
         <p v-if="!checks.length" class="!my-0 text-muted">No saves to make.</p>
@@ -25,36 +25,36 @@
               <span v-if="!view.state.rest && (c.kind === 'withdrawal' || c.kind === 'comedown')" class="block text-sm text-muted">Another dose avoids this.</span>
             </div>
             <div class="flex gap-2">
-              <TavernButton v-for="passed in [true, false]" :key="String(passed)" :color="passed ? 'secondary' : 'neutral'" size="lg" :label="passed ? 'Pass' : 'Fail'" :aria-label="`${passed ? 'Pass' : 'Fail'}: ${nameOf(c.person)}, ${CHECK_NAMES[c.kind]}, ${drugName(c.drug)}`" @click="answer(c.id, passed)" />
+              <UButton v-for="passed in [true, false]" :key="String(passed)" :color="passed ? 'secondary' : 'neutral'" size="lg" :label="passed ? 'Pass' : 'Fail'" :aria-label="`${passed ? 'Pass' : 'Fail'}: ${nameOf(c.person)}, ${CHECK_NAMES[c.kind]}, ${drugName(c.drug)}`" @click="answer(c.id, passed)" />
             </div>
           </li>
         </ul>
-      </TavernPanel>
+      </UCard>
 
-      <TavernPanel tag="section" class="my-6" aria-labelledby="time-heading">
+      <UCard as="section" class="my-6" aria-labelledby="time-heading">
         <h2 id="time-heading" class="!mt-0 !mb-2 text-lg">Pass time for everyone</h2>
         <div class="flex flex-wrap gap-2">
-          <TavernButton v-for="s in STEPS" :key="s.label" color="neutral" variant="outline" size="lg" :label="s.label" :disabled="!!view.state.rest" @click="act({ type: 'time', seconds: s.seconds })" />
-          <TavernButton color="secondary" size="lg" icon="i-lucide-moon" :label="stuck ? 'Finish long rest' : 'Long rest'" :disabled="!!view.state.rest && !stuck" @click="rest" />
+          <UButton v-for="s in STEPS" :key="s.label" color="neutral" variant="outline" size="lg" :label="s.label" :disabled="!!view.state.rest" @click="act({ type: 'time', seconds: s.seconds })" />
+          <UButton color="secondary" size="lg" icon="i-lucide-moon" :label="stuck ? 'Finish long rest' : 'Long rest'" :disabled="!!view.state.rest && !stuck" @click="rest" />
         </div>
-      </TavernPanel>
+      </UCard>
 
-      <p v-if="!view.party.length">No characters in this campaign yet. Add them on the <NuxtLink to="/tavern/dm/characters">Characters page</NuxtLink>.</p>
+      <p v-if="!view.party.length">No characters in this campaign yet. Add them on the <NuxtLink to="/dm/characters">Characters page</NuxtLink>.</p>
       <div class="grid items-start gap-6 md:grid-cols-2">
         <DmDrugPerson v-for="p in people" :key="p.id" :person="p" :npc="view.state.npcs.some(n => n.id === p.id)" :state="view.state" @act="act" @remove="removeNpc(p)" />
       </div>
 
-      <TavernPanel tag="section" class="my-6" aria-labelledby="npc-heading">
+      <UCard as="section" class="my-6" aria-labelledby="npc-heading">
         <h2 id="npc-heading" class="!mt-0 !mb-2 text-lg">Add an NPC</h2>
         <form class="flex flex-wrap items-end gap-2" novalidate @submit.prevent="addNpc">
           <UFormField label="Name" class="min-w-0 flex-1 basis-48">
             <UInput v-model="npcName" :maxlength="NAME_MAX" autocomplete="off" class="w-full" />
           </UFormField>
-          <TavernButton type="submit" color="neutral" variant="outline" icon="i-lucide-user-plus" label="Add NPC" />
+          <UButton type="submit" color="neutral" variant="outline" icon="i-lucide-user-plus" label="Add NPC" />
         </form>
-      </TavernPanel>
+      </UCard>
 
-      <TavernPanel tag="section" class="my-6" aria-labelledby="drugs-heading">
+      <UCard as="section" class="my-6" aria-labelledby="drugs-heading">
         <h2 id="drugs-heading" class="!mt-0 !mb-2 text-lg">Your own drugs</h2>
         <p class="!mt-0 text-sm text-muted">For drugs that aren't on the site's Drugs page. Players can't see these.</p>
         <ul v-if="view.state.drugs.length" class="!my-0 mb-4 list-none divide-y divide-default !pl-0">
@@ -63,15 +63,15 @@
             <div v-else class="flex flex-wrap items-center justify-between gap-2">
               <span class="min-w-0 wrap-anywhere">{{ d.name }}</span>
               <span class="flex gap-2">
-                <TavernButton color="neutral" variant="outline" size="sm" label="Edit" :aria-label="`Edit ${d.name}`" @click="edit(d.id)" />
-                <TavernButton color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2" :aria-label="`Remove ${d.name}`" @click="removeDrug(d)" />
+                <UButton color="neutral" variant="outline" size="sm" label="Edit" :aria-label="`Edit ${d.name}`" @click="edit(d.id)" />
+                <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2" :aria-label="`Remove ${d.name}`" @click="removeDrug(d)" />
               </span>
             </div>
           </li>
         </ul>
         <DmDrugForm v-if="editing === NEW" :error="formError" @save="saveDrug" @cancel="edit('')" />
-        <TavernButton v-else color="neutral" variant="outline" icon="i-lucide-plus" label="Add a drug" @click="edit(NEW)" />
-      </TavernPanel>
+        <UButton v-else color="neutral" variant="outline" icon="i-lucide-plus" label="Add a drug" @click="edit(NEW)" />
+      </UCard>
     </template>
   </DmPage>
 </template>
@@ -81,7 +81,7 @@ import { CHECK_NAMES, CHECK_RESULTS, checksFor, drugsIn, HOUR, MINUTE, NAME_MAX,
 import type { TrackerView } from '#shared/dm/drugStore'
 
 // Who took what, what's wearing off and which saves to call for. Rules: shared/dm/drugs.ts
-definePageMeta({ navigation: false, layout: 'tavern' })
+definePageMeta({ navigation: false })
 
 const NEW = 'new'
 const STEPS = [

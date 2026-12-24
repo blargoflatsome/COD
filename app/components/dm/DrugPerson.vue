@@ -1,9 +1,9 @@
 <template>
-  <TavernPanel tag="section" :aria-labelledby="`${id}-name`">
+  <UCard as="section" :aria-labelledby="`${id}-name`">
     <template #header>
       <div class="flex flex-wrap items-center justify-between gap-2">
         <h2 :id="`${id}-name`" class="!my-0 min-w-0 text-lg wrap-anywhere">{{ person.name }}</h2>
-        <TavernButton v-if="npc" color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="`Remove ${person.name}`" @click="emit('remove')" />
+        <UButton v-if="npc" color="neutral" variant="ghost" size="sm" icon="i-lucide-x" :aria-label="`Remove ${person.name}`" @click="emit('remove')" />
       </div>
     </template>
 
@@ -13,20 +13,21 @@
           <template v-if="t.down === 'dying'"><strong class="!text-error">Making Death Saving Throws.</strong> Non-magical attempts to stabilize or heal them have disadvantage.</template>
           <strong v-else class="!text-error">Dead: 6 levels of Exhaustion.</strong>
         </p>
-        <TavernButton color="neutral" variant="outline" size="sm" label="Back up" :aria-label="`${person.name} is back up`" @click="emit('act', { type: 'recover', person: person.id })" />
+        <UButton color="neutral" variant="outline" size="sm" label="Back up" :aria-label="`${person.name} is back up`" @click="emit('act', { type: 'recover', person: person.id })" />
       </div>
 
       <ul v-if="saves.length" class="!my-0 list-none !pl-0">
-        <li v-for="c in saves" :key="c.id" class="!my-0"><a href="#checks-heading" class="inline-block py-1">Call for: {{ c.save }} save, DC {{ c.dc }}</a></li>
+        <li v-for="c in saves" :key="c.id" class="!my-0"><a href="#checks-heading" class="inline-block py-1 text-(--color-action-light)">Call for: {{ c.save }} save, DC {{ c.dc }}</a></li>
       </ul>
 
       <div class="flex flex-wrap gap-2">
-        <TavernButton
+        <UButton
           v-for="d in drugs"
           :key="d.id"
           color="secondary"
           icon="i-lucide-pill"
           class="min-h-11 max-w-full wrap-anywhere"
+          :ui="{ label: 'whitespace-normal' }"
           :label="d.name"
           :aria-label="`Give ${person.name} ${d.name}`"
           :disabled="!!state.rest"
@@ -34,7 +35,7 @@
         />
       </div>
 
-      <div v-for="d in active" :key="d.id" class="border-2 border-default bg-default p-3 text-sm wrap-anywhere">
+      <div v-for="d in active" :key="d.id" class="rounded-md border border-default bg-black p-3 text-sm wrap-anywhere">
         <h3 class="!my-0 text-base">{{ d.name }}: {{ gameTime(t.active[d.id]! - state.clock) }} left</h3>
         <template v-for="list in [{ label: 'Effects', items: d.effects }, { label: 'Side effects', items: d.sideEffects }]" :key="list.label">
           <template v-if="list.items.length">
@@ -45,13 +46,13 @@
       </div>
 
       <div class="flex items-center gap-3">
-        <TavernButton color="neutral" variant="outline" class="size-11 justify-center" icon="i-lucide-minus" :aria-label="`Take a level of Exhaustion off ${person.name}`" :disabled="!t.exhaustion" @click="emit('act', { type: 'exhaustion', person: person.id, by: -1 })" />
+        <UButton color="neutral" variant="outline" class="size-11 justify-center" icon="i-lucide-minus" :aria-label="`Take a level of Exhaustion off ${person.name}`" :disabled="!t.exhaustion" @click="emit('act', { type: 'exhaustion', person: person.id, by: -1 })" />
         <p class="!my-0 min-w-0 flex-1 text-center">
           <strong>Exhaustion {{ level }}</strong>
           <span v-if="craving(t).length" class="block text-sm">{{ craving(t).length }} from addiction</span>
           <span v-if="lost.d20 || lost.speed" class="block text-sm text-muted">{{ lost.d20 ? `−${lost.d20} to d20 Tests, ` : '' }}−{{ lost.speed }} ft speed</span>
         </p>
-        <TavernButton color="neutral" variant="outline" class="size-11 justify-center" icon="i-lucide-plus" :aria-label="`Give ${person.name} a level of Exhaustion`" :disabled="level >= MAX_EXHAUSTION" @click="emit('act', { type: 'exhaustion', person: person.id, by: 1 })" />
+        <UButton color="neutral" variant="outline" class="size-11 justify-center" icon="i-lucide-plus" :aria-label="`Give ${person.name} a level of Exhaustion`" :disabled="level >= MAX_EXHAUSTION" @click="emit('act', { type: 'exhaustion', person: person.id, by: 1 })" />
       </div>
       <p v-if="level === MAX_EXHAUSTION - 1" class="!my-0 text-warning">One level from the 6th.</p>
 
@@ -72,7 +73,7 @@
         </div>
       </details>
     </div>
-  </TavernPanel>
+  </UCard>
 </template>
 
 <script setup lang="ts">

@@ -370,10 +370,15 @@ a.journal-card:hover {
   background: var(--color-gray-darker);
 }
 
-/* Party Finder (/schedule): opaque gray cards so the forms are easy to read over the skull background */
+/* Party Finder (/schedule) and the DM Screen (/dm): opaque gray cards so the forms are easy to read over the skull background */
 .pf {
   /* the default red is too dark to read on the gray cards */
   --ui-error: var(--ui-color-error-300);
+  /* and so are the darker greys */
+  --ui-text-dimmed: var(--color-gray-medium);
+}
+.pf h3 {
+  color: var(--color-gray-lighter);
 }
 .pf .bg-default {
   background: var(--color-gray-darkest);
