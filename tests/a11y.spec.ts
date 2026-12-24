@@ -84,6 +84,7 @@ test('Characters page refreshes, marks a failure and fits a small phone', async 
   await page.getByRole('button', { name: 'Add from D&D Beyond' }).click()
   await expect(page.getByLabel('D&D Beyond character link')).toBeFocused()
   for (const s of await page.getByText('Full sheet').all()) await s.click()
+  await expect(page.getByText('Unarmed Strike +5').first()).toBeVisible()
   await page.getByRole('button', { name: 'Edit Axe Cy' }).click()
   await expect(page.getByRole('group', { name: 'Edit Axe Cy' }).getByLabel('Name')).toBeFocused()
   await expectNoViolations(page)

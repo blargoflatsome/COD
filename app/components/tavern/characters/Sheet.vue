@@ -35,8 +35,10 @@ const props = defineProps<{ sheet: Sheet }>()
 const trained = (p: Proficiency) => ({ 0: '', 0.5: ', half proficient', 1: ', proficient', 2: ', expertise' })[p]
 
 const lists = computed(() => {
-  const { proficiencies, languages, coins, items } = props.sheet
+  const { attacks, proficiencies, languages, coins, items } = props.sheet
   return [
+    // Sheets saved before attacks were read don't have them until the next refresh
+    ...(attacks ? [{ label: 'Attacks', words: attacks.map(a => `${a.name} ${signed(a.bonus)}`) }] : []),
     { label: 'Proficiencies', words: proficiencies.map(p => p.expertise ? `${p.name} (expertise)` : p.name) },
     { label: 'Languages', words: languages },
     { label: 'Coins', words: (['pp', 'gp', 'ep', 'sp', 'cp'] as const).filter(c => coins[c]).map(c => `${coins[c]} ${c}`) },
