@@ -110,6 +110,44 @@ The pub games from the Mini-Games page, played live on everyone's phones. The dr
 3. Netlify environment variables: `NUXT_PUBLIC_TAVERN_URL` (that address), `NUXT_TAVERN_CREATE_SECRET` (same value as the Worker secret), `NUXT_SESSION_PASSWORD` (32+ random characters), `NUXT_TAVERN_ADMINS`, `NUXT_OAUTH_GITHUB_CLIENT_ID`, `NUXT_OAUTH_GITHUB_CLIENT_SECRET`.
 4. Redeploy the Worker (`npm run deploy`) whenever `workers/tavern` or `shared/tavern` changes.
 
+## DM Screen (`/dm`)
+
+The DM's tools for running a session, behind the same GitHub sign-in as Tavern Games. It isn't in the menu.
+
+**Adding a tool**
+
+1. Add it to `DM_TOOLS` in `app/utils/dm/tools.ts`: name, one line about it, icon and link. That gives it a card. A tool that lives somewhere else, like Grid Explorer, needs nothing more.
+2. Make its page in `app/pages/dm/`, inside `<DmPage title="…">` (title, way back and sign-in) with `definePageMeta({ navigation: false, layout: 'tavern' })`. Its parts go in `app/components/dm/`.
+3. Rules go in `shared/dm/` as plain TS with tests.
+4. To save something, use the `dmscreen` storage with keys that start with the tool's name, through a route in `server/api/dm/` that calls `requireAdmin`. Add the handler to `server/utils/dmScreen.ts`.
+5. Add the page to `tests/a11y.spec.ts`.
+
+Anything players shouldn't know has to be saved data. What's written in the code can be read in the browser.
+
+### Drug tracker (`/dm/drugs`)
+
+Tracks the rules in `content/c/mechanics/drugs.md`, one tracker for each campaign. The characters come from the Characters page, by campaign.
+
+- Tap a drug on a character when they take it. Pass time with the buttons; the clock is shared by everyone.
+- **Call for** lists the saves to make now, with the DC. Players roll, you tap **Pass** or **Fail**, and the result is applied.
+- **Long rest** asks for the addiction saves, then the saves for anything that wears off overnight. When they're all answered, everyone loses 1 normal level of Exhaustion and their doses reset. The dead keep theirs. If whoever had the last save leaves the campaign, tap **Finish long rest**.
+- **Undo** goes back up to 20 steps. **Your own drugs** adds ones that aren't on the Drugs page; they're saved per campaign.
+
+**Rules decided**
+
+- An Overdose Check is a Constitution save, from the second dose of the day.
+- Each addiction is its own level of Exhaustion, and only that drug takes it away.
+- Addicted ends when the DM clears it.
+- The 6th level of Exhaustion means Death Saving Throws if a drug caused it, and death if not.
+- More cocaine takes away both After Effects: the level of Exhaustion and the Charisma disadvantage. After a long rest it no longer does. If you take a level off by hand, the After Effects level is the one that goes, so more cocaine doesn't take off another.
+- Another dose of an active drug starts its time again.
+- Someone who is already addicted to a drug makes no more addiction saves for it. Ticking an addiction by hand settles its save.
+
+**How it works**
+
+- `shared/dm/drugs.ts` has the drugs and rules, `drugStore.ts` the saving and Undo. Both are tested in `drugs.test.ts`. A change to the Drugs page has to be made in `KNOWN_DRUGS` too.
+- If two devices save at the same moment, one is turned down and told to try again. `server/utils/versionedStorage.ts` does that with Netlify Blobs' conditional saves. In dev it's plain files, which can't check for it.
+
 ## Characters (`/tavern/dm/characters`)
 
 Every player character, grouped by campaign. Only the DM can open it. The tavern games use the same list.

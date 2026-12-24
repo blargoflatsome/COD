@@ -4,5 +4,5 @@ export default defineEventHandler(async (event) => {
   const login = useRuntimeConfig(event).tavernAdmins.split(',')[0]?.trim()
   if (!import.meta.dev || !login) throw createError({ statusCode: 404 })
   await setUserSession(event, { user: { login, name: login } })
-  return sendRedirect(event, '/tavern/dm')
+  return sendRedirect(event, afterSignIn(getQuery(event).to))
 })
