@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { SavedCharacter } from '../shared/characters/roster'
+import { createDowntimes } from '../shared/downtime/store'
+import { fakeStorage } from './fakeStorage'
 import { testSheet } from './testSheet'
 
 // WCAG 2.2 Level AA (CLAUDE.md, Mentok rules/coding.md)
@@ -17,7 +19,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/tavern/dm/characters', '/tavern/credits']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/tavern/dm/characters', '/tavern/dm/downtimes', '/tavern/credits']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -87,6 +89,83 @@ test('Characters page refreshes, marks a failure and fits a small phone', async 
   await expectNoViolations(page)
   await page.setViewportSize({ width: 320, height: 640 })
   expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, article, details, form')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
+})
+
+// The real rules behind made-up routes: a player's link and the DM's page share one downtime in memory
+test('Downtime pages: a player acts and asks, the DM answers and undoes, and both fit a small phone', async ({ page }) => {
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all-to-see-if-it-wraps'
+  const paragraph = `A long paragraph about what they are after. ${'It goes on and on. '.repeat(12)}`
+  let ids = 0
+  const ava: SavedCharacter = {
+    character: { id: 'axe-ava', name: long.slice(0, 40), avatar: { species: 'human', cls: 'bard', skin: 0, hair: 0 }, con: 2, str: 2, sleight: 2, deception: 2, performance: 2, insight: 2, passivePerception: 12, passiveInsight: 12, prof: 3, poisonAdvantage: false, poisonImmune: false },
+    campaign: 'c01', sheet: testSheet(1, 'Axe Ava', { modifiers: { race: [{ type: 'proficiency', subType: 'sleight-of-hand' }, { type: 'proficiency', subType: 'performance' }] } }), sheetAt: '', changes: null, error: null, addedAt: '',
+  }
+  const dt = createDowntimes({ storage: fakeStorage(new Map()), characters: async () => [ava], newId: () => `axe${++ids}`, dice: () => 1, now: () => new Date(2026, 0, 1, 0, 0, ids).toISOString() })
+  const d = await dt.open({ title: long.slice(0, 60), place: long.slice(0, 60), campaign: 'c01', days: 60 })
+  const token = d.players[0]!.token
+  await page.route(`**/api/downtime/${d.id}/${token}**`, async (r) => {
+    const entry = new URL(r.request().url()).pathname.split('/')[5]
+    if (entry) await dt.finish(d.id, token, entry, r.request().postDataJSON())
+    else if (r.request().method() === 'POST') {
+      const failed = await dt.act(d.id, token, r.request().postDataJSON()).then(() => '', (e: Error) => e.message)
+      if (failed) return r.fulfill({ status: 400, json: { statusMessage: failed } })
+    }
+    await r.fulfill({ json: await dt.view(d.id, token) })
+  })
+  await page.route(/\/api\/tavern\/downtimes/, async (r) => {
+    const [id, character, entry] = new URL(r.request().url()).pathname.split('/').slice(4)
+    if (r.request().method() === 'PUT') await dt.answer(id, character, entry, r.request().postDataJSON())
+    if (r.request().method() === 'DELETE') await dt.undo(id, character, entry)
+    await r.fulfill({ json: await dt.list() })
+  })
+  const fits = async () => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, article, details, form')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
+  }
+  const size = page.viewportSize()!
+  const form = page.locator('form')
+
+  await page.goto(`/downtime/${d.id}/${token}`)
+  await page.getByRole('button', { name: 'Choose Gathering Information' }).click()
+  await form.getByRole('button', { name: 'Send to the DM' }).click()
+  await expect(form.getByRole('alert')).toBeVisible()
+  await expectNoViolations(page)
+  await form.getByRole('textbox').fill(`${paragraph} ${long}`)
+  await form.getByLabel('Days to spend').fill('2')
+  await form.getByRole('button', { name: 'Send to the DM' }).click()
+  await expect(page.getByText('Waiting for the DM.')).toBeVisible()
+
+  // Their own dice: one of the two rolls fails, so it's a Strike
+  await page.getByRole('button', { name: 'Choose Hustling' }).click()
+  await form.getByLabel('I\'ll roll my own').click()
+  await form.getByLabel('Performance (+5)').fill('20')
+  await form.getByLabel('Sleight of Hand (+5)').fill('1')
+  await fits()
+  await form.getByRole('button', { name: 'Do it' }).click()
+  await expect(page.getByText('1 Strike.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Choose Pit Fight' }).click()
+  await form.getByRole('combobox', { name: 'Challenge' }).click()
+  await page.getByRole('option', { name: /Basic/ }).click()
+  await form.getByRole('button', { name: 'Do it' }).click()
+  await expect(page.getByText('You can\'t tell how hard this fight will be.')).toBeVisible()
+  await fits()
+  await page.setViewportSize(size)
+  await expectNoViolations(page)
+  await page.getByRole('button', { name: 'Back out' }).click()
+  await expect(page.getByText('You backed out of the fight.')).toBeVisible()
+
+  await page.request.get('/auth/dev')
+  await page.goto('/tavern/dm/downtimes')
+  await page.locator('details > summary').click()
+  await expectNoViolations(page)
+  await fits()
+  await page.getByLabel('What they find out').fill(long)
+  await page.getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(page.getByText('Nobody is waiting on you.')).toBeVisible()
+  page.on('dialog', x => x.accept())
+  await page.getByRole('button', { name: /^Undo .* Hustling$/ }).click()
+  await expect(page.getByText('1 Strike.')).toBeHidden()
 })
 
 // Needs the Worker running locally (`npm run dev` in workers/tavern) and dev sign-in, so CI skips it

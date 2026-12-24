@@ -6,6 +6,8 @@ Downtime is determined at the end of a session. You won't get downtime between g
 
 When the players are given *Downtime* it will be expressed in *Days* or *Weeks*. These *Days* or *Weeks* can then be spent on *Actions*, which the DM will track. Once the total amount of time has been spent, the action will be completed.
 
+A week is 7 days. Unfinished training carries over to your next Downtime.
+
 > - 1 Gold (GP) = 100 Copper (CP) 
 > - 1 Gold (GP) = 10 Silver (SP)
 > - 1 Gold (GP) = 2 Electrum (EP) 
@@ -14,7 +16,7 @@ When the players are given *Downtime* it will be expressed in *Days* or *Weeks*.
 
 Actions are the things you can spend *Time* on during a *Downtime*. Some may also have additional Requirements that must be met.
 
-::Tabz{tabs="Training, Social, Jobs, Crime, Pit Fight"}
+::Tabz{tabs="Training, Social, Jobs, Crime, Pit Fight, Transcribing"}
 #tab-0
 ### Training Actions
 
@@ -96,6 +98,8 @@ If you get 5 strikes in two of more locations your reputation may begin to proce
 
 *Strikes*
 
+Every failed crime is 1 Strike in that location. Strikes stay until the DM removes them.
+
 The following list is *typically* what happens after each strike. Use it as a general guide. Laws and plot may alter your results.
 
 1. You are stopped but it doesn't escalate 
@@ -106,6 +110,7 @@ The following list is *typically* what happens after each strike. Use it as a ge
 
 **Performance + Sleight of Hand: Hustling**
 - Time: 1 Day
+- Roll both. Both have to pass.
 
 | DC | Value |
 | ----------- | ----------- |
@@ -126,6 +131,7 @@ The following list is *typically* what happens after each strike. Use it as a ge
 
 **Stealth + Sleight of Hand: Robbery**
 - Time: 1 Day
+- Roll both. Both have to pass.
 - You must tell the DM what Item you are trying to steal and from where you think you will find it. The DM will determine if that is possible and if so - you may roll. If you do not know where an item is, you may try a Gather Information Action first.
 
 | DC | Value |
@@ -156,7 +162,7 @@ The following list is *typically* what happens after each strike. Use it as a ge
 
 | Challenge | DC | Insight | DC Range | Payout Multiplier |
 | ----------- | ----------- | ----------- | ----------- | ----------- |
-| Basic | 5 + 1d10 | 10 | 6 - 16 | -|
+| Basic | 5 + 1d10 | 10 | 6 - 16 | 1 |
 | Medium | 8 + 2d6 | 10 | 10 - 20 | 2 |
 | Advanced | 10 + 4d4 | 15 | 14 - 26 | 3 |
 
@@ -178,3 +184,30 @@ The following list is *typically* what happens after each strike. Use it as a ge
 | 1 | 50gp |
 | 2 | 100gp |
 | 3 | 200gp |
+
+The multiplier applies to your final payout.
+
+#tab-5
+### Transcribing
+
+**Copy a Spell into a Spellbook**
+- Requirements: Wizard, and a spell level you can prepare
+- Time: 2 hours per spell level. Cost: 50gp per spell level
+- From your own spellbook into a spare: 1 hour and 10gp per spell level
+- From a Spell Scroll: roll Arcana, DC 10 + the spell's level. The scroll is destroyed either way.
+
+**Scribe a Spell Scroll**
+- Requirements: Arcana or Calligrapher's Supplies proficiency, the spell prepared each day, and its Material components
+
+| Spell Level | Time | Cost |
+| ----------- | ----------- | ----------- |
+| Cantrip | 1 day | 15gp |
+| 1 | 1 day | 25gp |
+| 2 | 3 days | 100gp |
+| 3 | 5 days | 150gp |
+| 4 | 10 days | 1,000gp |
+| 5 | 25 days | 1,500gp |
+| 6 | 40 days | 10,000gp |
+| 7 | 50 days | 12,500gp |
+| 8 | 60 days | 15,000gp |
+| 9 | 120 days | 50,000gp |

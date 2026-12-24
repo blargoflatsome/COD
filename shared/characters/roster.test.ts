@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { fakeStorage } from '../../tests/fakeStorage'
 import { testSheet } from '../../tests/testSheet'
 import { SheetError, type Sheet } from '../dndbeyond/sheet'
 import { blankCharacter } from '../tavern/character'
@@ -19,12 +20,7 @@ beforeEach(() => {
   data = new Map()
   sheets = { 7: testSheet(7, 'Bob'), 8: testSheet(8, 'Tami') }
   meanwhile = async () => {}
-  roster = createRoster({
-    getItem: async key => structuredClone(data.get(key) ?? null),
-    setItem: async (key, value) => { data.set(key, structuredClone(value)) },
-    removeItem: async (key) => { data.delete(key) },
-    getKeys: async base => [...data.keys()].filter(k => k.startsWith(`${base}:`)),
-  }, async (id) => {
+  roster = createRoster(fakeStorage(data), async (id) => {
     await meanwhile()
     const sheet = sheets[id]
     if (!sheet || sheet instanceof SheetError) throw sheet ?? new SheetError('No character', 404)
