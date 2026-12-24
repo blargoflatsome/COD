@@ -162,6 +162,8 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   await form.getByRole('combobox', { name: 'Your DC' }).click()
   await page.getByRole('option', { name: /DC 30/ }).click()
   await expect(form.getByText('you will gain an enemy')).toBeVisible()
+  // The list hides the rest of the page until it has finished closing
+  await expect(page.locator('[aria-hidden=true] form')).toHaveCount(0)
   await fits()
   await expectNoViolations(page)
   await form.getByRole('button', { name: 'Gamble anyway' }).click()
