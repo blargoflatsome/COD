@@ -11,6 +11,9 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
   ...(isBuild && { buildDir: '.nuxt-build' }),
+  // Nuxt watches every folder here. The worktrees in .claude have their own node_modules, and
+  // watching those took dev over 5 GB of memory.
+  ignore: ['.claude'],
     modules: [
     '@nuxt/content',
     '@nuxt/eslint',
@@ -72,10 +75,13 @@ export default defineNuxtConfig({
       partyfinder: { driver: 'netlify-blobs', name: 'party-finder', consistency: 'strong' },
       // Tavern Games: the party's characters, game setups and live room codes
       tavern: { driver: 'netlify-blobs', name: 'tavern', consistency: 'strong' },
+      // DM Screen: what its tools keep
+      dmscreen: { driver: 'netlify-blobs', name: 'dm-screen', consistency: 'strong' },
     },
     devStorage: {
       partyfinder: { driver: 'fs', base: './.data/partyfinder' },
       tavern: { driver: 'fs', base: './.data/tavern' },
+      dmscreen: { driver: 'fs', base: './.data/dmscreen' },
     },
   },
   routeRules: {

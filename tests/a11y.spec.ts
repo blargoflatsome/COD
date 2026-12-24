@@ -1,8 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { SavedCharacter } from '../shared/characters/roster'
+import type { DrugError } from '../shared/dm/drugs'
+import { createDrugTracker } from '../shared/dm/drugStore'
 import { createDowntimes } from '../shared/downtime/store'
-import { fakeStorage } from './fakeStorage'
+import { fakeStorage, fakeVersionedStorage } from './fakeStorage'
 import { testSheet } from './testSheet'
 
 // WCAG 2.2 Level AA (CLAUDE.md, Mentok rules/coding.md)
@@ -19,7 +21,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/tavern/dm/characters', '/tavern/dm/downtimes', '/tavern/credits']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/tavern/dm/characters', '/tavern/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -202,6 +204,91 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   page.on('dialog', x => x.accept())
   await page.getByRole('button', { name: /^Undo .* Hustling$/ }).click()
   await expect(page.getByText('1 Strike.')).toBeHidden()
+})
+
+// The real rules behind a made-up route, so nothing saved is touched
+test('DM Screen: the drug tracker doses, calls for saves, undoes and fits a small phone', async ({ page }) => {
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'
+  let ids = 0
+  const party = [{ id: 'axe-ava', name: 'Axe Ava' }, { id: 'axe-ben', name: long.slice(0, 40) }]
+  const tracker = createDrugTracker({ storage: fakeVersionedStorage(), party: async () => [...party], newId: () => `axe${++ids}` })
+  await page.route('**/api/dm/drugs/c01', async (r) => {
+    try {
+      await r.fulfill({ json: r.request().method() === 'POST' ? await tracker.change('c01', r.request().postDataJSON()) : await tracker.view('c01') })
+    }
+    catch (e) { await r.fulfill({ status: (e as DrugError).status ?? 500, json: { statusMessage: (e as Error).message } }) }
+  })
+  await page.request.get('/auth/dev')
+  await page.goto('/dm')
+  await expectNoViolations(page)
+  await page.getByRole('link', { name: 'Drug tracker' }).click()
+
+  // Quick taps all count
+  const give = page.getByRole('button', { name: 'Give Axe Ava Opioid Pain Killer' })
+  await give.dblclick()
+  await expect(page.getByText('Axe Ava: Constitution save, DC 7')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Call for: Constitution save, DC 7' })).toBeVisible()
+  await page.getByRole('button', { name: 'Fail: Axe Ava, Overdose Check, Opioid Pain Killer' }).click()
+  await expect(page.getByText('Making Death Saving Throws.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Call for (0)' })).toBeFocused()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByText('Making Death Saving Throws.')).toHaveCount(0)
+
+  // The DM's own drug, with text that's hard to fit, and a long rest under way
+  await page.getByRole('button', { name: 'Add a drug' }).click()
+  await page.getByRole('button', { name: 'Save drug' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Give the drug a name.')
+  await page.getByLabel('Name', { exact: true }).last().fill(long.slice(0, 40))
+  await page.getByLabel('Lasts (minutes)').fill('30')
+  await page.getByLabel('Effects', { exact: true }).fill(`${long}\n${'It goes on and on. '.repeat(12)}`)
+  await expectNoViolations(page)
+  await page.getByRole('button', { name: 'Save drug' }).click()
+  await page.getByRole('button', { name: `Give Axe Ava ${long.slice(0, 40)}` }).click()
+  await page.getByRole('button', { name: 'Long rest' }).click()
+  await expect(page.getByText('Axe Ava: Wisdom save, DC 17')).toBeVisible()
+  await page.getByText('Addictions (0)').first().click()
+  await expectNoViolations(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, section, details, form')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
+
+  // Whoever had the last save leaves the campaign, and the rest can still finish
+  party.shift()
+  await page.reload()
+  await page.getByRole('button', { name: 'Finish long rest' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Long rest finished.' })).toBeVisible()
+
+  // A double tap is one long rest, whether or not the server answers between the taps
+  const name = party[0]!.name
+  for (const level of [1, 2, 3]) {
+    await page.getByRole('button', { name: `Give ${name} a level of Exhaustion` }).click()
+    await expect(page.getByText(`Exhaustion ${level}`, { exact: true })).toBeVisible()
+  }
+  const longRest = page.getByRole('button', { name: 'Long rest' })
+  // Taps wait their turn, so once a minute has passed the taps before it are done
+  const restedTo = async (level: number) => {
+    await page.getByRole('button', { name: '+1 min', exact: true }).click()
+    await expect(page.getByText('1 min passed.')).toBeVisible()
+    expect((await tracker.view('c01')).state.people['axe-ben']!.exhaustion).toBe(level)
+  }
+  await longRest.click()
+  await expect(page.getByText('Exhaustion 2', { exact: true })).toBeVisible()
+  await longRest.dispatchEvent('click', { detail: 2 })
+  await restedTo(2)
+  await longRest.evaluate((b: HTMLElement) => {
+    b.click()
+    b.click()
+  })
+  await restedTo(1)
+
+  // Errors show at the top with a drug's form open, and after that drug is gone
+  await page.getByRole('button', { name: /^Edit / }).click()
+  await page.getByRole('button', { name: 'Add NPC' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Give the NPC a name.')
+  const { rev, state } = await tracker.view('c01')
+  await tracker.change('c01', { rev, action: { type: 'removeDrug', drug: state.drugs[0]!.id } })
+  await page.getByRole('button', { name: 'Save drug' }).click()
+  await expect(page.getByRole('alert')).toContainText('another device')
+  await expect(page.getByRole('button', { name: 'Save drug' })).toHaveCount(0)
 })
 
 // Needs the Worker running locally (`npm run dev` in workers/tavern) and dev sign-in, so CI skips it
