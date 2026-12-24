@@ -3,7 +3,7 @@
 // downtime, since training and strikes carry over.
 import type { RosterStorage, SavedCharacter } from '../characters/roster'
 import type { Dice } from '../tavern/dice'
-import { answerRequest, daysUsed, finishAction, forPlayer, MAX_DAYS, projects, strikes, takeAction, undoBlocked, type ActionInput, type AnswerInput, type Downtime, type Entry, type Progress } from './actions'
+import { answerRequest, daysLeft, daysUsed, finishAction, forPlayer, MAX_DAYS, projects, strikes, takeAction, undoBlocked, type ActionInput, type AnswerInput, type Downtime, type Entry, type Progress } from './actions'
 import { DowntimeError } from './rules'
 import type { Sheet } from '../dndbeyond/sheet'
 
@@ -70,7 +70,7 @@ export function createDowntimes({ storage, characters, newId, dice, now }: Tools
   }
 
   const side = (d: Downtime, log: Entry[]): PlayerSide => ({
-    left: d.days - daysUsed(log, d.id),
+    left: daysLeft(d, log),
     entries: log.filter(e => e.downtimeId === d.id).reverse(),
     projects: projects(log).filter(p => !p.finished),
     strikes: strikes(log),
@@ -126,8 +126,9 @@ export function createDowntimes({ storage, characters, newId, dice, now }: Tools
   async function removeStrike(characterId: unknown, place: unknown) {
     const log = idOk(characterId) ? await logOf(characterId) : []
     const entry = log.find(e => e.strike && !e.strike.removed && e.strike.place.toLowerCase() === String(place).toLowerCase())
-    if (!entry) throw new DowntimeError('There\'s no strike to remove there.', 404)
-    await storage.setItem(logKey(entry), { ...entry, strike: { ...entry.strike!, removed: true } })
+    if (!entry?.strike) throw new DowntimeError('There\'s no strike to remove there.', 404)
+    const count = entry.strike.count ?? 1
+    await storage.setItem(logKey(entry), { ...entry, strike: count > 1 ? { ...entry.strike, count: count - 1 } : { ...entry.strike, removed: true } })
   }
 
   // ---- A player's link: only ever their own character ----
@@ -157,11 +158,11 @@ export function createDowntimes({ storage, characters, newId, dice, now }: Tools
     const { d, saved, characterId, log } = await player(id, token)
     const entry = takeAction(input, { downtime: d, characterId, sheet: needSheet(saved), log, id: newId(), now: now(), dice })
     await storage.setItem(logKey(entry), entry)
-    // Two taps at once both see the same time left, so count again with whatever else was saved
-    const after = await logOf(characterId)
-    if (daysUsed(after.filter(e => byTime(e, entry) <= 0), d.id) > d.days) {
+    // Two taps at once both see the same time left, so count again with whatever else was saved. Both may be
+    // turned down, but keeping the earlier one could let both through: a save can land after its rival's check.
+    if ((entry.days || entry.hours) && daysUsed(await logOf(characterId), d.id) > d.days) {
       await storage.removeItem(logKey(entry))
-      throw new DowntimeError('You don\'t have enough time left.', 409)
+      throw new DowntimeError('Something else was saved at the same moment, and there isn\'t time for both. Check your time left and try again.', 409)
     }
   }
 

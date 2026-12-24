@@ -36,7 +36,11 @@
       <UInput v-model.number="form.days" type="number" inputmode="numeric" min="1" :max="left" class="w-full" />
     </UFormField>
 
-    <DowntimeDiceField v-if="rolls" v-model="dice" :labels="TWO_ROLLS[action] ? checks.map(c => c.label) : ['d20']" />
+    <UFormField v-if="most > 1" label="How many times?" :help="`You have ${timeText(left)} left, enough for ${most}.${rolls ? ' Each time has its own roll.' : ''}`">
+      <UInput v-model.number="form.times" type="number" inputmode="numeric" min="1" :max="most" class="w-full" />
+    </UFormField>
+
+    <DowntimeDiceField v-if="rolls" v-model="dice" :labels="diceLabels" />
     <p v-if="error" class="!my-0 text-error" role="alert">{{ error }}</p>
     <div class="flex flex-wrap gap-2">
       <TavernButton type="submit" color="secondary" :label="asks ? 'Send to the DM' : 'Do it'" :loading="busy" />
@@ -50,7 +54,7 @@ import { signed } from '#shared/characters/changes'
 import type { Sheet } from '#shared/dndbeyond/sheet'
 import { NOTE_MAX, PICK_MAX, type ActionInput, type Progress } from '#shared/downtime/actions'
 import {
-  ACTIONS, CHALLENGES, checksFor, COPY_FROM, copyLevel, GAMBLE, goldText, isTraining, scribable, SCROLLS, subjectsFor, timeText, TRAINING, TWO_ROLLS, type ActionId,
+  ACTIONS, CHALLENGES, checksFor, COPY_FROM, copyLevel, GAMBLE, goldText, isTraining, REPEATS, scribable, SCROLLS, subjectsFor, timeText, TRAINING, TWO_ROLLS, type ActionId,
 } from '#shared/downtime/rules'
 
 // Everything one action asks for. The server checks it all again, and its message shows here.
@@ -72,9 +76,19 @@ const form = reactive({
   dc: undefined as number | undefined,
   note: '',
   days: Math.max(1, Math.min(props.left, need)),
+  times: 1,
 })
 const dice = ref<unknown[]>()
 watch(() => form.from, () => { form.pick = undefined })
+
+/** The most times that fit in the time left. */
+const most = computed(() => Math.floor(props.left / (REPEATS[action] ?? Infinity)))
+const diceLabels = computed(() => {
+  const each = TWO_ROLLS[action] ? checks.map(c => c.label) : ['d20']
+  // While a wrong number is being typed, show dice for one that fits. The server turns the wrong one down.
+  const times = Math.max(1, Math.min(most.value, Math.floor(Number(form.times)) || 1))
+  return times === 1 ? each : Array.from({ length: times }, (_, i) => each.map(l => `${i + 1}. ${l}`)).flat()
+})
 
 const how: string[] = training ? [...TRAINING[action].how] : []
 const sources = Object.entries(COPY_FROM).map(([value, s]) => ({ label: s.name, value }))
@@ -109,6 +123,7 @@ const input = (): ActionInput => ({
   action,
   ...(project ? { project: project.id } : { pick: form.pick, how: form.how, from: form.from, level: form.level, dc: form.dc, note: form.note }),
   days: form.days,
+  times: form.times,
   dice: rolls.value ? dice.value : undefined,
 })
 </script>
