@@ -156,6 +156,8 @@ Players get a list of gold, items and proficiencies to put on their own sheet, s
 - 8 hours of copying is a day, and spells can share a day. A failed copy from a scroll still costs its time and gold.
 - Crimes are still allowed at 5 Strikes.
 - How much raising an attribute gives is up to the DM's answer.
+- Copying a spell and scribing a scroll need the gold up front. Gold is the sheet's coins plus gold won or spent in Downtime since the sheet was last refreshed, so it's off if you refresh before a player updates their sheet. 1 pp is 10 gp.
+- Gambling can go into debt. If the gold doesn't cover losing every time at the chosen DC, the player is warned that someone will come to collect and they will gain an enemy, and can go ahead. The result says how much they owe; the rest is up to the DM.
 - Losing at gambling is a Strike only where the DM ticked that it's a crime.
 
 **How it works**

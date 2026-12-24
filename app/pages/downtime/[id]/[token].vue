@@ -38,7 +38,7 @@
             <li v-for="p in view.projects" :key="p.id" class="!my-0 flex flex-wrap items-center justify-between gap-2 py-2">
               <span class="min-w-0 wrap-anywhere"><strong>{{ p.name }}</strong><br>{{ p.waiting ? 'Waiting for the DM.' : `${timeText(p.done)} of ${timeText(p.need)} done.` }}</span>
               <TavernButton v-if="!p.waiting" color="secondary" label="Carry on" :aria-label="`Carry on with ${p.name}`" :disabled="view.left < 1" @click="pick(p.action, p)" />
-              <DowntimeActionForm v-if="picked?.project?.id === p.id" :key="opened" class="basis-full border-2 border-default bg-default p-3" :action="picked!.action" :project="p" :sheet="view.sheet" :left="view.left" :error="finishing ? '' : error" :busy="busy" @act="act" @cancel="picked = undefined" />
+              <DowntimeActionForm v-if="picked?.project?.id === p.id" :key="opened" class="basis-full border-2 border-default bg-default p-3" :action="picked!.action" :project="p" :sheet="view.sheet" :left="view.left" :gold="view.gold" :error="finishing ? '' : error" :busy="busy" @act="act" @cancel="picked = undefined" />
             </li>
           </ul>
         </TavernPanel>
@@ -52,7 +52,7 @@
                 <span v-if="blocked[a]" class="block text-sm text-warning">{{ blocked[a] }}</span>
               </span>
               <TavernButton v-if="!blocked[a]" color="neutral" variant="outline" label="Choose" :aria-label="`Choose ${ACTIONS[a].name}`" @click="pick(a)" />
-              <DowntimeActionForm v-if="picked?.action === a && !picked.project" :key="opened" class="basis-full border-2 border-default bg-default p-3" :action="picked!.action" :sheet="view.sheet" :left="view.left" :error="finishing ? '' : error" :busy="busy" @act="act" @cancel="picked = undefined" />
+              <DowntimeActionForm v-if="picked?.action === a && !picked.project" :key="opened" class="basis-full border-2 border-default bg-default p-3" :action="picked!.action" :sheet="view.sheet" :left="view.left" :gold="view.gold" :error="finishing ? '' : error" :busy="busy" @act="act" @cancel="picked = undefined" />
             </li>
           </ul>
         </TavernPanel>
@@ -113,7 +113,11 @@ async function send(url: string, body: object) {
     await nextTick()
     document.getElementById('done-heading')?.focus()
   }
-  catch (e) { error.value = errorText(e) }
+  catch (e) {
+    error.value = errorText(e)
+    // The time or gold shown may be old, like after the DM refreshed their sheet. If this fails too, the error above still says why.
+    view.value = await $fetch<PlayerView>(api).catch(() => view.value)
+  }
   busy.value = false
 }
 function act(input: ActionInput) {

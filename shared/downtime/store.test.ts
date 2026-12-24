@@ -14,6 +14,7 @@ const mods = (...list: [type: string, subType: string, name?: string][]) => ({
 const rogue = mods(['proficiency', 'sleight-of-hand'], ['proficiency', 'performance'], ['proficiency', 'stealth'], ['proficiency', 'arcana'], ['proficiency', 'dice-set', 'Dice Set'], ['proficiency', 'cooks-utensils', 'Cook\'s Utensils'])
 const wizard = {
   ...rogue,
+  currencies: { gp: 10_000 },
   classes: [{ id: 1, level: 5, definition: { name: 'Wizard', spellCastingAbilityId: 4 } }],
   classSpells: [{ characterClassId: 1, spells: [{ definition: { name: 'Shield', level: 1 }, prepared: true }, { definition: { name: 'Web', level: 2 }, prepared: true }, { definition: { name: 'Sleep', level: 1 } }] }],
 }
@@ -366,6 +367,70 @@ it('lists what to change on the sheet: net gold, items and finished training', a
   await act({ ...elvish, days: 28 })
   await act({ action: 'scroll', pick: 'Web', days: 1 })
   expect(sheetChanges((await view()).entries)).toEqual(['Take off 79.5 gp', 'Add Elvish'])
+})
+
+describe('gold', () => {
+  const purse = (currencies: object, sheetAt: string | null = null) => {
+    party[0] = { ...saved('Ava', 'c01', { ...wizard, currencies }), sheetAt }
+  }
+  const fireball = { action: 'copy', from: 'spellbook', pick: 'Fireball', level: 3 } // 150 gp
+  const bet = { action: 'gamble', pick: 'Dice Set', dc: 13, dice: [1, 1, 1], times: 3 } // 50 gp each
+
+  it('counts every coin', async () => {
+    purse({ cp: 5, sp: 2, ep: 1, gp: 3, pp: 4 })
+    expect((await (await start()).view()).gold).toBe(43.75)
+  })
+
+  it.each<[string, ActionInput]>([['copying a spell', fireball], ['scribing a scroll', { action: 'scroll', pick: 'Web', days: 1 }]])('%s needs its whole cost', async (_, input) => {
+    const { act, view } = await start()
+    purse({ gp: 99, sp: 9 })
+    await expect(act(input)).rejects.toThrow('and you have 99.9 gp')
+    expect((await view()).entries).toEqual([])
+    purse({ gp: 150 })
+    await act(input)
+  })
+
+  it('counts Downtime gold until the sheet is refreshed, and never twice', async () => {
+    const { act, view } = await start()
+    purse({ gp: 140 })
+    await act({ action: 'pickpocket', dice: [5] }) // 10 gp
+    await act(fireball)
+    expect((await view()).gold).toBe(0)
+    await expect(act({ ...fireball, pick: 'Haste' })).rejects.toThrow('you have 0 gp')
+    // They took it off their sheet, then it was refreshed
+    purse({ gp: 0 }, new Date(2026, 5, 1).toISOString())
+    expect((await view()).gold).toBe(0)
+  })
+
+  it('a pit fight pays when it\'s fought, not when it was sized up', async () => {
+    const { act, finish, view } = await start()
+    const e = await act({ action: 'pit', pick: 'basic' })
+    purse({ gp: 5 }, e.at)
+    ids++
+    await finish(e.id, { pick: 'Unarmed Strike', dice: [20, 20, 20] })
+    expect((await view()).gold).toBe(205)
+  })
+
+  it('two taps can\'t spend the same gold', async () => {
+    const { act, view } = await start()
+    purse({ gp: 150 })
+    await Promise.allSettled([act(fireball), act({ ...fireball, pick: 'Haste' })])
+    expect((await view()).gold).toBeGreaterThanOrEqual(0)
+  })
+
+  it('gambling warns first when losing every time costs more than they have', async () => {
+    const { act, view } = await start()
+    purse({ gp: 149 })
+    await expect(act(bet)).rejects.toThrow('you will gain an enemy')
+    expect((await view()).entries).toEqual([])
+    expect((await act({ ...bet, debt: true })).result).toBe('You won 0 of 3 times. In total you lost 150 gp. You\'re 1 gp in debt.')
+    await expect(act(fireball)).rejects.toThrow('you owe 1 gp')
+  })
+  it('gambling doesn\'t warn when they can cover every loss', async () => {
+    const { act } = await start()
+    purse({ gp: 150 })
+    expect((await act(bet)).result).toBe('You won 0 of 3 times. In total you lost 150 gp.')
+  })
 })
 
 describe('undo', () => {

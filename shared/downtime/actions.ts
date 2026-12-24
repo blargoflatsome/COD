@@ -3,8 +3,8 @@
 import type { Sheet } from '../dndbeyond/sheet'
 import { rollMany, sum, type Dice } from '../tavern/dice'
 import {
-  ACTIONS, BUSK, CHALLENGES, checksFor, COPY_FROM, copyLevel, DowntimeError, GAMBLE, goldText, HOURS_IN_DAY, HUSTLE, isAction, isTraining, JOB,
-  PICKPOCKET, pitPayout, plural, reached, REPEATS, ROBBERY, scribable, SCROLLS, skillCheck, subjectsFor, timeText, TRAINING, WEEK, whyNot,
+  ACTIONS, BUSK, CHALLENGES, checksFor, COPY_FROM, copyLevel, DEBT_WARNING, DowntimeError, GAMBLE, goldText, HOURS_IN_DAY, HUSTLE, isAction, isTraining, JOB,
+  PICKPOCKET, pitPayout, plural, reached, REPEATS, risksDebt, ROBBERY, roundGold, scribable, SCROLLS, sheetGold, skillCheck, subjectsFor, timeText, TRAINING, WEEK, whyNot,
   type ActionId, type ChallengeId, type Check, type CopySource,
 } from './rules'
 
@@ -56,6 +56,8 @@ export interface Entry {
   result: string
   /** Gold won, or lost when it's below 0. */
   gp: number
+  /** When its gold changed hands, if that was later than `at`: a pit fight pays once it's fought. */
+  paidAt?: string
   /** Anything else to change on the character's sheet. */
   gain: string
   /** The place strikes count at. `count` is how many are left, 1 if missing. */
@@ -83,13 +85,15 @@ export interface ActionInput {
   dice?: unknown
   /** An unfinished project to carry on with. */
   project?: unknown
+  /** Gambling: they saw the warning and still want to bet more than they have. */
+  debt?: unknown
 }
 
 export const NOTE_MAX = 1000
 export const PICK_MAX = 60
 export const MAX_DAYS = 365
 
-export interface Context { downtime: Downtime, characterId: string, sheet: Sheet, /** This character's whole log. */ log: Entry[], id: string, now: string, dice: Dice }
+export interface Context { downtime: Downtime, characterId: string, sheet: Sheet, /** This character's whole log. */ log: Entry[], /** What they can spend, from `goldOf`. */ gold: number, id: string, now: string, dice: Dice }
 
 const text = (v: unknown, max: number) => typeof v === 'string' ? v.trim().slice(0, max) : ''
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -105,6 +109,11 @@ export function daysUsed(log: Entry[], downtimeId: string) {
 
 /** Days left to spend. Never below 0, even if the DM shortened the downtime after they were used. */
 export const daysLeft = (downtime: Downtime, log: Entry[]) => Math.max(0, downtime.days - daysUsed(log, downtime.id))
+
+/** The gold a character can spend: their sheet's coins, plus what Downtime changed since the sheet was last
+ * refreshed. Below 0 is a debt. It's off if someone refreshes before putting Downtime's gold on their sheet. */
+export const goldOf = (sheet: Sheet, sheetAt: string | null, log: Entry[]) =>
+  roundGold(sheetGold(sheet) + sum(log.filter(e => !sheetAt || (e.paidAt ?? e.at) > sheetAt).map(e => e.gp)))
 
 export interface Progress extends Project { done: number, waiting: boolean, finished: boolean }
 /** Every project this character has worked on, in any downtime. */
@@ -178,6 +187,10 @@ export function takeAction(input: ActionInput, c: Context): Entry {
   const spend = (days: number) => {
     if (days > left) fail(left ? `That takes ${timeText(days)}, and you have ${timeText(left)} left.` : 'You have no time left.', 409)
     entry.days = days
+  }
+  const pay = (gp: number) => {
+    if (gp > c.gold) fail(`That costs ${goldText(gp)}, and you ${c.gold < 0 ? `owe ${goldText(-c.gold)}` : `have ${goldText(c.gold)}`}. If that's wrong, ask your DM to refresh your sheet.`, 409)
+    entry.gp = -gp
   }
   /** The days a player chose to put in, up to `most`. */
   const chosenDays = (most: number) => {
@@ -296,9 +309,12 @@ export function takeAction(input: ActionInput, c: Context): Entry {
     case 'gamble': {
       const [dc, gp] = GAMBLE.find(([dc]) => dc === input.dc) ?? fail('Pick your DC.')
       spendEach()
+      if (risksDebt(gp, times, c.gold) && input.debt !== true) fail(DEBT_WARNING, 409)
       const { tries, strikes } = rollEach([pickCheck(action, sheet, input.pick)], dc, total => ({ gp: total >= dc ? gp : -gp, strike: total < dc && downtime.gamblingIsCrime }))
       const change = entry.gp ? `${entry.gp > 0 ? 'won' : 'lost'} ${goldText(Math.abs(entry.gp))}` : 'broke even'
       entry.result = times === 1 ? `You ${change}.` : `You won ${tries.filter(t => t.gp > 0).length} of ${times} times. In total you ${change}.`
+      const gold = roundGold(c.gold + entry.gp)
+      if (gold < 0) entry.result += ` You're ${goldText(-gold)} in debt.`
       if (strikes) entry.result += ` Gambling is a crime here, so that's ${times === 1 ? 'a Strike' : plural(strikes, 'Strike')} in ${downtime.place}.`
       break
     }
@@ -313,13 +329,13 @@ export function takeAction(input: ActionInput, c: Context): Entry {
       break
     }
     case 'copy':
-      copySpell(entry, input, c, left)
+      copySpell(entry, input, c, left, pay)
       break
     case 'scroll': {
       const spell = scribable(sheet).find(s => s.name === input.pick) ?? fail('Pick a spell.')
       const { days, gp } = SCROLLS[spell.level]!
       work({ id: c.id, action, name: `Scroll of ${spell.name}`, need: days }, 0)
-      entry.gp = -gp
+      pay(gp)
       break
     }
   }
@@ -332,7 +348,7 @@ const progress = ({ action, name, need }: Project, done: number) => done >= need
   ? { result: `${name}: finished!`, gain: action === 'scroll' ? `Add a ${name}` : action === 'attribute' ? name : `Add ${name.replace(/^Train /, '')}` }
   : { result: `${timeText(done)} of ${timeText(need)} done.`, gain: '' }
 
-function copySpell(entry: Entry, input: ActionInput, { sheet, downtime, log, dice }: Context, left: number) {
+function copySpell(entry: Entry, input: ActionInput, { sheet, downtime, log, dice }: Context, left: number, pay: (gp: number) => void) {
   const from = typeof input.from === 'string' && Object.hasOwn(COPY_FROM, input.from) ? input.from as CopySource : fail('Pick what you\'re copying from.')
   const own = from === 'own'
   const mine = (sheet.spells ?? []).filter(s => s.spellbook)
@@ -347,7 +363,7 @@ function copySpell(entry: Entry, input: ActionInput, { sheet, downtime, log, dic
   entry.title = `Copy ${spell}`
   entry.hours = COPY_FROM[from].hours * level
   if (daysUsed([...log, entry], downtime.id) > downtime.days) fail(`That takes ${plural(entry.hours, 'hour')}, and you have ${left ? timeText(left) : 'no time'} left.`, 409)
-  entry.gp = -COPY_FROM[from].gp * level
+  pay(COPY_FROM[from].gp * level)
   entry.result = `${spell} is copied into your ${own ? 'spare' : 'spellbook'}.`
   if (!own) entry.gain = `Add ${spell} to your spellbook`
   if (from === 'scroll') {

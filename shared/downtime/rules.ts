@@ -188,5 +188,14 @@ export function timeText(days: number) {
   const [w, d] = [Math.floor(days / WEEK), days % WEEK]
   return [...(w ? [plural(w, 'week')] : []), ...(d || !w ? [plural(d, 'day')] : [])].join(', ')
 }
+/** What each coin is worth in gold. The rules page has all but platinum, which is from the 2024 rules. */
+const COINS = { cp: 0.01, sp: 0.1, ep: 0.5, gp: 1, pp: 10 }
+/** Rounded to a copper, since adding parts of a gold drifts. */
+export const roundGold = (gp: number) => Math.round(gp * 100) / 100
+export const sheetGold = ({ coins }: Sheet) => roundGold((Object.keys(COINS) as (keyof typeof COINS)[]).reduce((gp, c) => gp + coins[c] * COINS[c], 0))
+export const DEBT_WARNING = 'If you lose someone will come around to collect this debt, you will gain an enemy.'
+/** Whether losing every time would cost more than they have, so they get the warning first. */
+export const risksDebt = (stake: number, times: number, gold: number) => stake * times > gold
+
 /** Half a gold is shown as 50 cp, like the rules page. */
-export const goldText = (gp: number) => gp > 0 && gp < 1 ? `${gp * 100} cp` : `${gp.toLocaleString('en-US')} gp`
+export const goldText = (gp: number) => gp > 0 && gp < 1 ? `${Math.round(gp * 100)} cp` : `${gp.toLocaleString('en-US')} gp`
