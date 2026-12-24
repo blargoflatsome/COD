@@ -27,6 +27,12 @@ export const DM_TOOLS: DmTool[] = [
     to: '/dm/drugs',
   },
   {
+    name: 'Fire tracker',
+    about: 'What\'s burning, how big it is and whether it spreads each round.',
+    icon: 'i-lucide-flame',
+    to: '/dm/fire',
+  },
+  {
     name: 'Grid Explorer',
     about: 'Travel and hunting maps. Runs on your laptop, so start it there first.',
     icon: 'i-lucide-map',

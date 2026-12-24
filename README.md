@@ -148,6 +148,22 @@ Tracks the rules in `content/c/mechanics/drugs.md`, one tracker for each campaig
 - `shared/dm/drugs.ts` has the drugs and rules, `drugStore.ts` the saving and Undo. Both are tested in `drugs.test.ts`. A change to the Drugs page has to be made in `KNOWN_DRUGS` too.
 - If two devices save at the same moment, one is turned down and told to try again. `server/utils/versionedStorage.ts` does that with Netlify Blobs' conditional saves. In dev it's plain files, which can't check for it.
 
+### Fire tracker (`/dm/fire`)
+
+Rolls the Fire Spread Rules in `content/c/mechanics/fire.md`. Start a fire with its size in 5-foot squares, then tap **Next round** at the top of each round. Change **Squares** by hand when the map says otherwise.
+
+**Rules decided**
+
+- Each fire rolls once a round, using its own size. The Distance roll is how many new squares catch fire.
+- A size between two rows of the table uses the lower row.
+- Oil that catches keeps its size, and can spread from the round after.
+- A fire burns until the DM taps **Put out**. Only oil that didn't catch goes out by itself.
+
+**How it works**
+
+- `shared/dm/fire.ts` has the rules, tested in `fire.test.ts`. A change to the Fire page's table has to be made in `SPREAD` too.
+- Fires are kept in that browser only, so another device starts empty.
+
 ## Characters (`/dm/characters`)
 
 Every player character, grouped by campaign. Only the DM can open it. The tavern games use the same list.

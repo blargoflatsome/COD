@@ -21,7 +21,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -204,6 +204,39 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   page.on('dialog', x => x.accept())
   await page.getByRole('button', { name: /^Undo .* Hustling$/ }).click()
   await expect(page.getByText('1 Strike.')).toBeHidden()
+})
+
+test('DM Screen: the fire tracker starts fires, rolls a round, survives a reload and fits a small phone', async ({ page }) => {
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'.slice(0, 60)
+  // Not a page visit: leaving that page while it loads can keep the network from ever counting as idle
+  await page.request.get('/auth/dev')
+  await page.goto('/dm')
+  await page.getByRole('link', { name: 'Fire tracker' }).click()
+
+  const size = page.getByLabel('Size in squares')
+  await size.fill('0')
+  await page.getByRole('button', { name: 'Start fire' }).click()
+  await expect(size).toBeFocused()
+  await expectNoViolations(page)
+  await size.fill('4')
+  await page.getByLabel('Name').fill(long)
+  await page.getByRole('button', { name: 'Start fire' }).click()
+  await page.getByRole('radio', { name: 'Oil on something that only scorches' }).click()
+  await page.getByRole('button', { name: 'Start fire' }).click()
+  await expect(page.getByRole('heading', { name: 'Fires (2)' })).toBeVisible()
+
+  // Every die comes up 1: the first fire spreads by 1 square and the oil catches. A double tap is one round
+  await page.evaluate(() => { Math.random = () => 0 })
+  await page.getByRole('button', { name: 'Next round' }).dblclick()
+  await expect(page.getByRole('spinbutton', { name: 'Squares', exact: true }).first()).toHaveValue('5')
+  await expect(page.getByText('Oil, round 2 of 2.')).toBeVisible()
+  await expectNoViolations(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, section, form, li')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
+
+  await page.reload()
+  await page.getByRole('button', { name: `Put out ${long}` }).click()
+  await expect(page.getByRole('heading', { name: 'Fires (1)' })).toBeFocused()
 })
 
 // The real rules behind a made-up route, so nothing saved is touched
