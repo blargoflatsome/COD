@@ -99,7 +99,7 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   let ids = 0
   const ava: SavedCharacter = {
     character: { id: 'axe-ava', name: long.slice(0, 40), avatar: { species: 'human', cls: 'bard', skin: 0, hair: 0 }, con: 2, str: 2, sleight: 2, deception: 2, performance: 2, insight: 2, passivePerception: 12, passiveInsight: 12, prof: 3, poisonAdvantage: false, poisonImmune: false },
-    campaign: 'c01', sheet: testSheet(1, 'Axe Ava', { modifiers: { race: [{ type: 'proficiency', subType: 'sleight-of-hand' }, { type: 'proficiency', subType: 'performance' }] } }), sheetAt: '', changes: null, error: null, addedAt: '',
+    campaign: 'c01', sheet: testSheet(1, 'Axe Ava', { modifiers: { race: [{ type: 'proficiency', subType: 'sleight-of-hand' }, { type: 'proficiency', subType: 'performance' }, { type: 'proficiency', subType: 'dice-set', friendlySubtypeName: 'Dice Set', entityTypeId: 2103445194 }] } }), sheetAt: '', changes: null, error: null, addedAt: '',
   }
   const dt = createDowntimes({ storage: fakeStorage(new Map()), characters: async () => [ava], newId: () => `axe${++ids}`, dice: () => 1, now: () => new Date(2026, 0, 1, 0, 0, ids).toISOString() })
   const d = await dt.open({ title: long.slice(0, 60), place: long.slice(0, 60), campaign: 'c01', days: 60 })
@@ -156,6 +156,16 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   await form.getByRole('button', { name: 'Do it' }).click()
   await expect(page.getByRole('heading', { name: 'Pick Pocket × 14' })).toBeVisible()
   await expect(page.getByRole('article').first().getByRole('listitem')).toHaveCount(14)
+
+  // With no gold, gambling warns about debt and still lets them
+  await page.getByRole('button', { name: 'Choose Gambling' }).click()
+  await form.getByRole('combobox', { name: 'Your DC' }).click()
+  await page.getByRole('option', { name: /DC 30/ }).click()
+  await expect(form.getByText('you will gain an enemy')).toBeVisible()
+  await fits()
+  await expectNoViolations(page)
+  await form.getByRole('button', { name: 'Gamble anyway' }).click()
+  await expect(page.getByText(/in debt/)).toBeVisible()
 
   await page.getByRole('button', { name: 'Choose Pit Fight' }).click()
   await form.getByRole('combobox', { name: 'Challenge' }).click()

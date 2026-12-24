@@ -3,7 +3,7 @@
 // downtime, since training and strikes carry over.
 import type { RosterStorage, SavedCharacter } from '../characters/roster'
 import type { Dice } from '../tavern/dice'
-import { answerRequest, daysLeft, daysUsed, finishAction, forPlayer, MAX_DAYS, projects, strikes, takeAction, undoBlocked, type ActionInput, type AnswerInput, type Downtime, type Entry, type Progress } from './actions'
+import { answerRequest, daysLeft, daysUsed, finishAction, forPlayer, goldOf, MAX_DAYS, projects, strikes, takeAction, undoBlocked, type ActionInput, type AnswerInput, type Downtime, type Entry, type Progress } from './actions'
 import { DowntimeError } from './rules'
 import type { Sheet } from '../dndbeyond/sheet'
 
@@ -18,6 +18,8 @@ export interface PlayerView extends PlayerSide {
   open: boolean
   gamblingIsCrime: boolean
   name: string
+  /** What they can spend. Below 0 is a debt. */
+  gold: number
   sheet: Sheet | null
 }
 export interface DmView extends Omit<Downtime, 'players'> {
@@ -151,18 +153,24 @@ export function createDowntimes({ storage, characters, newId, dice, now }: Tools
     return {
       ...mine, entries: mine.entries.map(forPlayer),
       title: d.title, place: d.place, days: d.days, open: d.open, gamblingIsCrime: d.gamblingIsCrime, name: saved.character.name, sheet: saved.sheet,
+      gold: saved.sheet ? goldOf(saved.sheet, saved.sheetAt, log) : 0,
     }
   }
 
   async function act(id: unknown, token: unknown, input: ActionInput) {
     const { d, saved, characterId, log } = await player(id, token)
-    const entry = takeAction(input, { downtime: d, characterId, sheet: needSheet(saved), log, id: newId(), now: now(), dice })
+    const sheet = needSheet(saved)
+    const entry = takeAction(input, { downtime: d, characterId, sheet, log, gold: goldOf(sheet, saved.sheetAt, log), id: newId(), now: now(), dice })
     await storage.setItem(logKey(entry), entry)
-    // Two taps at once both see the same time left, so count again with whatever else was saved. Both may be
+    // Two taps at once both see the same time and gold left, so count again with whatever else was saved. Both may be
     // turned down, but keeping the earlier one could let both through: a save can land after its rival's check.
-    if ((entry.days || entry.hours) && daysUsed(await logOf(characterId), d.id) > d.days) {
+    const after = await logOf(characterId)
+    const noTime = (entry.days || entry.hours) && daysUsed(after, d.id) > d.days
+    // Only gambling may end in debt
+    const noGold = entry.gp < 0 && entry.action !== 'gamble' && goldOf(sheet, saved.sheetAt, after) < 0
+    if (noTime || noGold) {
       await storage.removeItem(logKey(entry))
-      throw new DowntimeError('Something else was saved at the same moment, and there isn\'t time for both. Check your time left and try again.', 409)
+      throw new DowntimeError('Something else was saved at the same moment, and there isn\'t enough time or gold for both. Check what you have left and try again.', 409)
     }
   }
 
@@ -170,7 +178,7 @@ export function createDowntimes({ storage, characters, newId, dice, now }: Tools
     const { d, saved, log } = await player(id, token)
     const entry = log.find(e => e.id === entryId && e.downtimeId === d.id)
     if (!entry) throw new DowntimeError('That action isn\'t there any more.', 404)
-    await storage.setItem(logKey(entry), finishAction(entry, input, { downtime: d, sheet: needSheet(saved), dice }))
+    await storage.setItem(logKey(entry), { ...finishAction(entry, input, { downtime: d, sheet: needSheet(saved), dice }), paidAt: now() })
   }
 
   return { list, open, edit, remove, answer, undo, removeStrike, view, act, finish }

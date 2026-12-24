@@ -40,10 +40,15 @@
       <UInput v-model.number="form.times" type="number" inputmode="numeric" min="1" :max="most" class="w-full" />
     </UFormField>
 
+    <p v-if="action === 'gamble' || (!project && (action === 'copy' || action === 'scroll'))" class="!my-0">{{ gold < 0 ? `You owe ${goldText(-gold)}.` : `You have ${goldText(gold)}.` }}</p>
+    <div role="status">
+      <p v-if="risky" class="!my-0 text-warning">{{ DEBT_WARNING }}</p>
+    </div>
+
     <DowntimeDiceField v-if="rolls" v-model="dice" :labels="diceLabels" />
     <p v-if="error" class="!my-0 text-error" role="alert">{{ error }}</p>
     <div class="flex flex-wrap gap-2">
-      <TavernButton type="submit" color="secondary" :label="asks ? 'Send to the DM' : 'Do it'" :loading="busy" />
+      <TavernButton type="submit" color="secondary" :label="asks ? 'Send to the DM' : risky ? 'Gamble anyway' : 'Do it'" :loading="busy" />
       <TavernButton color="neutral" variant="ghost" label="Cancel" @click="emit('cancel')" />
     </div>
   </form>
@@ -54,11 +59,11 @@ import { signed } from '#shared/characters/changes'
 import type { Sheet } from '#shared/dndbeyond/sheet'
 import { NOTE_MAX, PICK_MAX, type ActionInput, type Progress } from '#shared/downtime/actions'
 import {
-  ACTIONS, CHALLENGES, checksFor, COPY_FROM, copyLevel, GAMBLE, goldText, isTraining, REPEATS, scribable, SCROLLS, subjectsFor, timeText, TRAINING, TWO_ROLLS, type ActionId,
+  ACTIONS, CHALLENGES, checksFor, COPY_FROM, copyLevel, DEBT_WARNING, GAMBLE, goldText, isTraining, REPEATS, risksDebt, scribable, SCROLLS, subjectsFor, timeText, TRAINING, TWO_ROLLS, type ActionId,
 } from '#shared/downtime/rules'
 
 // Everything one action asks for. The server checks it all again, and its message shows here.
-const props = defineProps<{ action: ActionId, sheet: Sheet, left: number, /** Unfinished, to carry on with. */ project?: Progress, error: string, busy: boolean }>()
+const props = defineProps<{ action: ActionId, sheet: Sheet, left: number, gold: number, /** Unfinished, to carry on with. */ project?: Progress, error: string, busy: boolean }>()
 const emit = defineEmits<{ act: [input: ActionInput], cancel: [] }>()
 const el = useTemplateRef<HTMLFormElement>('el')
 onMounted(() => el.value?.focus())
@@ -83,11 +88,16 @@ watch(() => form.from, () => { form.pick = undefined })
 
 /** The most times that fit in the time left. */
 const most = computed(() => Math.floor(props.left / (REPEATS[action] ?? Infinity)))
+/** The times typed, or one that fits while a wrong number is being typed. The server turns the wrong one down. */
+const times = computed(() => Math.max(1, Math.min(most.value, Math.floor(Number(form.times)) || 1)))
+/** Losing every time would cost more than they have. */
+const risky = computed(() => {
+  const stake = GAMBLE.find(([dc]) => dc === form.dc)?.[1]
+  return stake !== undefined && risksDebt(stake, times.value, props.gold)
+})
 const diceLabels = computed(() => {
   const each = TWO_ROLLS[action] ? checks.map(c => c.label) : ['d20']
-  // While a wrong number is being typed, show dice for one that fits. The server turns the wrong one down.
-  const times = Math.max(1, Math.min(most.value, Math.floor(Number(form.times)) || 1))
-  return times === 1 ? each : Array.from({ length: times }, (_, i) => each.map(l => `${i + 1}. ${l}`)).flat()
+  return times.value === 1 ? each : Array.from({ length: times.value }, (_, i) => each.map(l => `${i + 1}. ${l}`)).flat()
 })
 
 const how: string[] = training ? [...TRAINING[action].how] : []
@@ -124,6 +134,7 @@ const input = (): ActionInput => ({
   ...(project ? { project: project.id } : { pick: form.pick, how: form.how, from: form.from, level: form.level, dc: form.dc, note: form.note }),
   days: form.days,
   times: form.times,
+  debt: risky.value,
   dice: rolls.value ? dice.value : undefined,
 })
 </script>
