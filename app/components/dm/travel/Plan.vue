@@ -31,11 +31,11 @@
 
     <UCard as="section" aria-labelledby="hopes-heading" class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" :ui="{ body: 'flex flex-col gap-4' }">
       <h3 id="hopes-heading" class="my-0 text-lg"><span class="text-muted">2.</span> Hopes <span class="text-base font-normal text-muted">({{ hopes.length - missing.length }} of {{ hopes.length }} in)</span></h3>
-      <p class="my-0 text-sm text-muted">Each player sends theirs from their own link, and it shows here within a few seconds. The link never changes, so they can bookmark it.</p>
+      <p class="my-0 text-sm text-muted">Each player sends theirs from their own link, and it shows here within a few seconds. The link never changes, and it has their downtimes too.</p>
       <p v-if="clashes.length" class="my-0 text-sm text-warning">{{ clashes.map(p => p.name).join(', ') }} sent something newer than what you typed. Yours is used unless you change it.</p>
       <ul class="my-0 list-none divide-y divide-default !pl-0">
         <li v-for="p in view.party" :key="p.id" class="my-0 py-6 last:pb-0">
-          <DmTravelHope :person="p" :view="view" :act="act" @new-link="emit('newLink', p)" @away="setAway(p.id, $event)" />
+          <DmTravelHope :person="p" :view="view" :act="act" @away="setAway(p.id, $event)" />
         </li>
       </ul>
     </UCard>
@@ -61,7 +61,6 @@ import type { TravelView } from '#shared/dm/travelStore'
 
 // Before they set out: where to, what everyone hopes for, and the Cohesion
 const props = defineProps<{ view: TravelView, act: (action: TravelAction) => Promise<boolean> }>()
-const emit = defineEmits<{ newLink: [person: { id: string, name: string }] }>()
 
 /** A select can't have an empty value. */
 const NOWHERE = 'none'

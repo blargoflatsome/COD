@@ -62,6 +62,9 @@ const pageRoutes = router
     // Tavern Games: players arrive by QR code or room code
     if (route.path.startsWith('/tavern')) return false
 
+    // Players arrive by their own link or code
+    if (route.path === '/p') return false
+
     // DM Screen: only the DM can use it
     if (route.path.startsWith('/dm')) return false
 

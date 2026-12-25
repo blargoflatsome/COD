@@ -140,7 +140,7 @@ describe('the players\' links', () => {
     await act(place('Home'))
     const v = await act(place('Away'))
     await act({ type: 'plan', plan: { from: v.state.places[0]!.id, to: v.state.places[1]!.id } })
-    return { t, act, token: (await t.view('c01')).tokens.ava! }
+    return { t, act, token: await t.tokenOf('ava') }
   }
 
   it('fill in the hope, lock it on setting out, clear it after the trip and keep it in the past', async () => {
@@ -157,7 +157,7 @@ describe('the players\' links', () => {
 
   it('never carry the DC, the Cohesion, a hidden destination or anyone else\'s hope', async () => {
     const { t, act, token } = await table()
-    const other = (await t.view('c01')).tokens.ben!
+    const other = await t.tokenOf('ben')
     await t.sendHope(other, { hope: 'Ben\'s secret' })
     await act({ type: 'plan', plan: { records: true } })
     await act({ type: 'setOut' })
@@ -182,9 +182,9 @@ describe('the players\' links', () => {
 
   it('stop working when the DM makes a new one', async () => {
     const { t, token } = await table()
-    const fresh = (await t.newLink('c01', 'ava')).tokens.ava!
+    await t.renewToken('ava')
     await expect(t.playerView(token)).rejects.toThrow('valid')
-    expect((await t.playerView(fresh)).name).toBe('Ava')
+    expect((await t.viewOf('c01', 'ava')).name).toBe('Ava')
   })
 
   it('a removed trip leaves the log and the player\'s past, and Undo puts it back where it was', async () => {

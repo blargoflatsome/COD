@@ -36,7 +36,7 @@ export function useDmTracker<V extends { rev: number }, A extends { type: string
   let queue: Promise<unknown> = Promise.resolve()
   let waiting = 0
   /** Sends something in turn. The server answers with the whole tracker. True if it worked. */
-  function send(kind: string, path: string, body: () => object): Promise<boolean> {
+  function send(kind: string, body: () => object): Promise<boolean> {
     const slug = campaign.value
     waiting++
     const turn = queue.then(async () => {
@@ -44,7 +44,7 @@ export function useDmTracker<V extends { rev: number }, A extends { type: string
       error.value = ''
       doing.value = kind
       try {
-        const next = await $fetch<V>(url(slug) + path, { method: 'POST', body: body() })
+        const next = await $fetch<V>(url(slug), { method: 'POST', body: body() })
         if (slug === campaign.value) view.value = next
         return true
       }
@@ -60,7 +60,7 @@ export function useDmTracker<V extends { rev: number }, A extends { type: string
   }
 
   /** Does one thing. */
-  const act = (action: A | { type: 'undo' }) => send(action.type, '', () => ({ rev: view.value!.rev, action } satisfies TrackerRequest<A>))
+  const act = (action: A | { type: 'undo' }) => send(action.type, () => ({ rev: view.value!.rev, action } satisfies TrackerRequest<A>))
 
   /** Loads what changed elsewhere, unless a step is on its way. */
   async function refresh() {
@@ -70,5 +70,5 @@ export function useDmTracker<V extends { rev: number }, A extends { type: string
     if (loaded && !waiting && slug === campaign.value && loaded.rev >= view.value.rev) view.value = loaded
   }
 
-  return { campaign, view, error, doing, act, send, refresh, isWaiting: () => waiting > 0 }
+  return { campaign, view, error, doing, act, refresh, isWaiting: () => waiting > 0 }
 }

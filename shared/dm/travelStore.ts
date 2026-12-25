@@ -38,8 +38,6 @@ export interface TravelView {
   state: TravelState
   party: PartyMember[]
   sent: Record<string, SentHope>
-  /** Each character's private link token. */
-  tokens: Record<string, string>
   last: string | null
 }
 
@@ -146,8 +144,8 @@ export function createTravel({ storage, party, newId, now }: Setup) {
   }
 
   async function show({ rev, state: { moved: _, binned: __, ...state }, history }: Tracked<SavedTravel, Before>, campaign: string, people: PartyMember[]): Promise<TravelView> {
-    const [links, sent] = await Promise.all([linksFor(campaign, people), sentBy(people, state.round)])
-    return { rev, state, party: people, sent, tokens: Object.fromEntries(people.map(p => [p.id, links[p.id]!.token])), last: history.at(-1)?.said ?? null }
+    const [sent] = await Promise.all([sentBy(people, state.round), linksFor(campaign, people)])
+    return { rev, state, party: people, sent, last: history.at(-1)?.said ?? null }
   }
 
   async function sentBy(people: PartyMember[], round: number) {
@@ -182,12 +180,16 @@ export function createTravel({ storage, party, newId, now }: Setup) {
     return show({ ...saved, state: { ...saved.state, places: now } }, campaign, people)
   }
 
-  /** A new link for a character. The old one stops working. */
-  async function newLink(campaign: string, id: unknown) {
-    const person = (await party(campaign)).find(p => p.id === id)
-    if (!person) throw new DmError('That character isn\'t in this campaign.', 404)
-    await update<Links>(LINKS, old => ({ ...old, [person.id]: { token: newId(), campaign, name: person.name } }))
-    return view(campaign)
+  /** A character's token, or '' if they have none yet: `viewOf` makes it. */
+  const tokenOf = async (id: string) => ((await storage.read(LINKS)).value as Links | null)?.[id]?.token ?? ''
+
+  /** A new token for a character. The old one stops working. */
+  const renewToken = (id: string) => update<Links>(LINKS, old => old?.[id] ? { ...old, [id]: { ...old[id], token: newId() } } : null)
+
+  /** What a character's player sees, by their id. */
+  async function viewOf(campaign: string, id: string) {
+    await linksFor(campaign, await party(campaign))
+    return playerView(await tokenOf(id))
   }
 
   // ---- A player's link: only ever their own character ----
@@ -240,5 +242,5 @@ export function createTravel({ storage, party, newId, now }: Setup) {
     return playerView(token)
   }
 
-  return { view, change, newLink, playerView, sendHope }
+  return { view, change, tokenOf, renewToken, viewOf, playerView, sendHope }
 }

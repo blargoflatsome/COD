@@ -8,6 +8,7 @@
 
     <template v-else>
       <h1 class="tavern-sign wrap-anywhere">{{ view.title }}</h1>
+      <p v-if="code"><NuxtLink :to="`/p/${code}`">← Your page</NuxtLink></p>
       <TavernPanel class="my-6">
         <p class="!mt-0 text-lg wrap-anywhere"><strong>{{ view.name }}</strong> in {{ view.place }}</p>
         <p class="!my-0" role="status">{{ view.open ? `${timeText(view.left)} left of ${timeText(view.days)}.` : 'This downtime is over.' }}</p>
@@ -62,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import { cleanCode } from '#shared/characters/links'
 import { sheetChanges, type ActionInput, type Progress } from '#shared/downtime/actions'
 import { ACTION_GROUPS, ACTIONS, timeText, whyNot, type ActionId } from '#shared/downtime/rules'
 import type { PlayerView } from '#shared/downtime/store'
@@ -72,6 +74,8 @@ useSeoMeta({ title: 'Downtime', robots: 'noindex, nofollow' })
 
 const route = useRoute()
 const api = `/api/downtime/${route.params.id}/${route.params.token}`
+/** Their short code. Empty on a link from before those. */
+const code = cleanCode(route.params.token)
 
 const view = ref<PlayerView | null>(null)
 const loadError = ref('')

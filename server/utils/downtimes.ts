@@ -1,11 +1,11 @@
 // Downtimes (Netlify Blobs with the characters, .data/tavern in dev). The DM's routes need requireAdmin;
-// a player's private link, /downtime/<id>/<token>, only reaches their own character.
+// a player's private link, /downtime/<id>/<code>, only reaches their own character.
 import type { H3Event } from 'h3'
 import { createDowntimes } from '#shared/downtime/store'
 import { DowntimeError } from '#shared/downtime/rules'
 import { cryptoDice } from '#shared/tavern/dice'
 
-const downtimes = () => createDowntimes({
+export const downtimes = () => createDowntimes({
   storage: useStorage('tavern'),
   characters: () => roster().list(),
   newId,

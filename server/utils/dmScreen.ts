@@ -15,7 +15,7 @@ const drugTracker = () => createDrugTracker({
   party: async campaign => (await partyOf(campaign)).map(({ character: { id, name } }) => ({ id, name })),
   newId,
 })
-const travelTracker = () => createTravel({
+export const travelTracker = () => createTravel({
   storage: versionedStorage('dmscreen'),
   party: async campaign => (await partyOf(campaign)).map(({ character: { id, name }, sheet }) => ({
     id,
@@ -29,7 +29,7 @@ const randomLists = () => createLists({ storage: versionedStorage('dmscreen'), n
 const ownSpells = () => createOwnSpells({ storage: versionedStorage('dmscreen'), newId })
 
 /** The tools' own errors reach the page as messages. */
-const defineToolHandler = <T>(run: (event: H3Event) => Promise<T>) => defineEventHandler(async (event) => {
+export const defineToolHandler = <T>(run: (event: H3Event) => Promise<T>) => defineEventHandler(async (event) => {
   try {
     return await run(event)
   }
@@ -40,7 +40,7 @@ const defineToolHandler = <T>(run: (event: H3Event) => Promise<T>) => defineEven
 })
 
 /** A DM-only route. */
-const defineDmHandler = <T>(run: (event: H3Event) => Promise<T>) => defineToolHandler(async (event) => {
+export const defineDmHandler = <T>(run: (event: H3Event) => Promise<T>) => defineToolHandler(async (event) => {
   await requireAdmin(event)
   return await run(event)
 })
@@ -63,4 +63,4 @@ export const defineTravelHandler = <T>(run: (t: ReturnType<typeof travelTracker>
 
 /** A player's travel route. Their private link only reaches their own character. */
 export const definePlayerTravelHandler = <T>(run: (t: ReturnType<typeof travelTracker>, token: string, event: H3Event) => Promise<T>) =>
-  defineToolHandler(event => run(travelTracker(), getRouterParam(event, 'token') ?? '', event))
+  defineToolHandler(async event => await run(travelTracker(), await travelTokenOf(event), event))

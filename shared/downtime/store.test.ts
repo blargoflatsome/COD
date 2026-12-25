@@ -74,6 +74,17 @@ describe('links', () => {
     expect(JSON.stringify(theirs)).not.toContain('Ava')
     await expect(dt.view(id, 'wrong')).rejects.toThrow('This link isn\'t valid')
   })
+
+  it('a character\'s page lists their downtimes, newest first, with their own time left', async () => {
+    const first = await start({ title: 'First' })
+    await first.act({ action: 'relax' })
+    await dt.edit(first.id, { open: false })
+    await start({ title: 'Second' })
+    await start({ title: 'Theirs', campaign: 'c02' })
+    expect((await dt.listFor('Ava')).map(d => [d.title, d.open, d.left])).toEqual([['Second', true, 14], ['First', false, (await first.view()).left]])
+    expect(await dt.tokenOf(first.id, 'Ava')).toBe(first.ava.token)
+    expect(await dt.tokenOf(first.id, 'Cy')).toBe('')
+  })
 })
 
 describe('time', () => {

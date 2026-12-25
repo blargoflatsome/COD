@@ -8,7 +8,8 @@
 
     <template v-else>
       <h1 class="wrap-anywhere">{{ view.name }}</h1>
-      <p class="text-sm text-muted">This link is only yours. Bookmark it and use it for every trip.</p>
+      <p v-if="code"><NuxtLink :to="`/p/${code}`">← Your page</NuxtLink></p>
+      <p v-else class="text-sm text-muted">This link is only yours. Bookmark it and use it for every trip.</p>
 
       <UCard as="section" class="my-6" aria-labelledby="hope-heading">
         <h2 id="hope-heading" class="!mt-0 text-xl wrap-anywhere">{{ heading }}</h2>
@@ -64,6 +65,7 @@
 </template>
 
 <script setup lang="ts">
+import { cleanCode } from '#shared/characters/links'
 import { HOPE_MAX, ROAD_CHECKS } from '#shared/dm/roadChecks'
 import type { PlayerTravel } from '#shared/dm/travelStore'
 
@@ -71,7 +73,10 @@ import type { PlayerTravel } from '#shared/dm/travelStore'
 definePageMeta({ navigation: false })
 useSeoMeta({ title: 'Your travels', robots: 'noindex, nofollow' })
 
-const api = `/api/travel/${useRoute().params.token}`
+const { token } = useRoute().params
+const api = `/api/travel/${token}`
+/** Their short code. Empty on a link from before those. */
+const code = cleanCode(token)
 /** Seconds between looks: often on the road, where Road Checks get crossed off. */
 const EVERY = { walking: 5, waiting: 20 }
 
@@ -82,14 +87,7 @@ const status = ref('')
 const busy = ref(false)
 const draft = ref('')
 
-const heading = computed(() => {
-  const { stage, destination } = view.value!
-  if (stage === 'planning') return destination ? `Next: ${destination}` : 'The next location'
-  if (stage === 'threshold') return 'You\'ve reached a Threshold'
-  if (stage === 'camp') return 'You\'ve ended the walk'
-  if (stage === 'arrived') return 'The walk is over'
-  return destination ? `You're on the road to ${destination}` : 'You\'re on the road'
-})
+const heading = computed(() => travelHeading(view.value!))
 const progress = computed(() => {
   const { stage, walk } = view.value!
   if (stage === 'walking') return `Shift ${walk!.shift}. ${walk!.successes} of 3 successes${walk!.crossed ? ' since the Threshold' : ''}.`
