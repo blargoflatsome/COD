@@ -1,14 +1,14 @@
 <template>
-  <form class="space-y-3" novalidate @submit.prevent="save">
+  <form class="flex flex-col gap-6" novalidate @submit.prevent="save">
     <UFormField label="Place name">
       <UInput v-model="form.name" :maxlength="NAME_MAX" autocomplete="off" class="w-full" />
     </UFormField>
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
       <UFormField label="Tier"><USelect v-model="form.tier" :items="TIERS" class="w-full" /></UFormField>
       <UFormField label="Kind"><USelect v-model="form.kind" :items="kinds" class="w-full" /></UFormField>
     </div>
-    <UCheckboxGroup v-if="party.length" v-model="form.visited" legend="Who has been there" :items="party.map(p => ({ value: p.id, label: p.name }))" />
-    <div class="flex flex-wrap gap-2">
+    <UCheckboxGroup v-if="party.length" v-model="form.visited" legend="Who has been there" :ui="{ legend: 'mb-3', fieldset: 'gap-y-3' }" :items="party.map(p => ({ value: p.id, label: p.name }))" />
+    <div class="flex flex-wrap gap-3">
       <UButton type="submit" color="secondary" :label="place ? 'Save place' : 'Add place'" />
       <UButton v-if="place" color="neutral" variant="ghost" label="Cancel" @click="emit('done')" />
     </div>

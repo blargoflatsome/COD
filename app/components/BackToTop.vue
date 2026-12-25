@@ -47,9 +47,9 @@ onUnmounted(() => {
   z-index: 30; /* Under a page's own bars and messages (z-40) */
 }
 
-/* On a page with a bar along the bottom, sit above it */
+/* On a page with a bar along the bottom, sit above it. A page with a taller bar sets --bottom-bar. */
 :global(:root:has(.bottom-bar) .back-to-top) {
-  bottom: calc(80px + env(safe-area-inset-bottom));
+  bottom: calc(var(--bottom-bar, 60px) + 20px + env(safe-area-inset-bottom));
 }
 
 .back-to-top svg {

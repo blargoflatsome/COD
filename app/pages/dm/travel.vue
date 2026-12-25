@@ -1,6 +1,6 @@
 <template>
   <DmPage title="Shadow Walk tracker">
-    <UFormField label="Campaign" class="max-w-sm">
+    <UFormField label="Campaign" class="mt-8 mb-10 max-w-sm">
       <USelect v-model="campaign" :items="campaignItems" class="w-full" />
     </UFormField>
 
@@ -8,9 +8,9 @@
     <template v-else>
       <p v-if="!view.party.length">No characters in this campaign yet. Add them on the <NuxtLink to="/dm/characters">Characters page</NuxtLink>.</p>
 
-      <UTabs :key="campaign" v-model="tab" :items="TABS" color="secondary" variant="link" size="xl" class="w-full">
+      <UTabs :key="campaign" v-model="tab" :items="TABS" color="secondary" variant="link" size="xl" class="w-full gap-8" :ui="{ trigger: 'data-[state=active]:text-highlighted', indicator: 'h-0.5' }">
         <template #journey>
-          <h2 ref="heading" tabindex="-1" class="scroll-mt-20 text-xl wrap-anywhere">{{ title }}</h2>
+          <h2 ref="heading" tabindex="-1" class="mt-0 mb-6 scroll-mt-20 text-xl wrap-anywhere">{{ title }}</h2>
           <DmTravelPlan v-if="!view.state.walk" :view="view" :act="act" @new-link="newLink" />
           <DmTravelWalk v-else :view="view" :walk="view.state.walk" :act="act" />
         </template>
@@ -18,8 +18,11 @@
         <template #trips><DmTravelTrips :view="view" :act="act" /></template>
       </UTabs>
 
-      <DmTravelBar :last="view.last" :error="error" @undo="act({ type: 'undo' })" @close="error = ''">
-        <DmTravelSetOut v-if="tab === 'journey' && !view.state.walk" :view="view" :act="act" />
+      <DmTravelBar :last="view.last" :error="error" :stacked="tab === 'journey' && !!view.state.walk" @undo="act({ type: 'undo' })" @close="error = ''">
+        <template v-if="tab === 'journey'">
+          <DmTravelSetOut v-if="!view.state.walk" :view="view" :act="act" />
+          <UButton v-else color="neutral" variant="subtle" size="lg" icon="i-lucide-x" label="Cancel" aria-label="Cancel the walk" @click="cancel" />
+        </template>
       </DmTravelBar>
     </template>
   </DmPage>
@@ -40,8 +43,13 @@ const campaignItems = computed(() => (campaigns.value ?? []).map(c => ({ label: 
 const { campaign, view, error, act, send, refresh } = useDmTracker<TravelView, TravelAction>('travel', campaignItems)
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const tab = ref('journey')
-// Focus never lands behind the message bar at the bottom (WCAG 2.4.11)
-useHead({ htmlAttrs: { style: 'scroll-padding-bottom: 8rem' } })
+// Neither focus nor Back to top lands on the message bar at the bottom (WCAG 2.4.11)
+useHead({ htmlAttrs: { style: 'scroll-padding-bottom: 9rem; --bottom-bar: 8rem' } })
+
+/** Drops the walk and goes back to planning, for a test or a mistake. */
+function cancel() {
+  if (window.confirm('Cancel this walk? OK goes back to planning, and nothing is saved in the Trip log. Undo brings the walk back.')) act({ type: 'cancel' })
+}
 
 /** Where the journey has got to. */
 const title = computed(() => {

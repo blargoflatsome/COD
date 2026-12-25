@@ -1,11 +1,11 @@
 <template>
-  <UCard as="section" aria-labelledby="finish-heading">
-    <h3 id="finish-heading" class="!mt-0 text-lg">{{ crossing ? `A Threshold on the way to ${target?.name}` : OUTCOMES[outcome] }}</h3>
-    <p class="!mt-0">{{ about }}</p>
-    <p><strong>Everyone gains {{ walk.exhaustion }} Exhaustion.</strong> {{ restText }}</p>
-    <p v-if="crossing && newcomers.length" class="wrap-anywhere">No visit to Tier {{ target!.tier }} on record for {{ newcomers.map(p => p.name).join(', ') }}. A first crossing gives the next Heart Gift.</p>
-    <form class="space-y-3" novalidate @submit.prevent="save">
-      <div v-if="crossing || outcome === 'drift'" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+  <UCard as="section" aria-labelledby="finish-heading" :ui="{ body: 'flex flex-col gap-5' }">
+    <h3 id="finish-heading" class="my-0 text-lg">{{ crossing ? `A Threshold on the way to ${target?.name}` : OUTCOMES[outcome] }}</h3>
+    <p class="my-0">{{ about }}</p>
+    <p class="my-0"><strong>Everyone gains {{ walk.exhaustion }} Exhaustion.</strong> {{ restText }}</p>
+    <p v-if="crossing && newcomers.length" class="my-0 wrap-anywhere">No visit to Tier {{ target!.tier }} on record for {{ newcomers.map(p => p.name).join(', ') }}. A first crossing gives the next Heart Gift.</p>
+    <form class="flex flex-col items-stretch gap-6 border-t border-default pt-6" novalidate @submit.prevent="save">
+      <div v-if="crossing || outcome === 'drift'" class="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <UFormField :label="crossing ? 'Name of the Threshold' : 'Where they end up'" :hint="crossing ? undefined : 'Optional'">
           <UInput v-model="form.place" :maxlength="NAME_MAX" autocomplete="off" class="w-full" />
         </UFormField>
@@ -15,7 +15,7 @@
         <UTextarea v-model="form.change" :maxlength="NOTE_MAX" :rows="3" autoresize class="w-full" />
       </UFormField>
       <UFormField label="Date played" class="max-w-xs"><UInput v-model="form.date" type="date" class="w-full" /></UFormField>
-      <UButton type="submit" color="secondary" size="lg" :label="crossing ? 'Save and travel on from here' : 'Save the trip'" />
+      <UButton type="submit" class="self-start" color="secondary" size="lg" :label="crossing ? 'Save and travel on from here' : 'Save the trip'" />
     </form>
   </UCard>
 </template>

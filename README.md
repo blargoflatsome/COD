@@ -208,7 +208,7 @@ Runs the vault's Travel Rules at the table, one tracker for each campaign with p
 4. Each Shift: the box with the coloured edge is what to do now. Tap any Road Checks they made, pick who leads, then tap Success or Failure. Each button says what it will do. The track at the top shows each Shift on the way. Change the DC whenever you like.
 5. Save the trip at the end. It goes in the **Trip log**, and the next one starts from there.
 
-What just happened, Undo and any error always show in the bar at the bottom of the screen. **Call off the walk** goes back to planning and saves nothing, for a test or a mistake. **Remove from the log** takes a trip out of the Trip log; Places and who has been there stay as they are. Undo brings back either one.
+What just happened, Undo and any error always show in the bar at the bottom of the screen. **Cancel**, there while a walk is on, goes back to planning and saves nothing, for a test or a mistake. **Remove from the log** takes a trip out of the Trip log; Places and who has been there stay as they are. Undo brings back either one.
 
 **Rules decided**
 

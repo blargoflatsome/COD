@@ -149,6 +149,14 @@
     background: url('/images/skullbg.webp') black no-repeat center center fixed
   }
 
+  /* Tailwind leaves buttons with the arrow cursor. Here in the base layer, a page's own cursor still wins.
+     The last two are the labels of Nuxt UI's checkboxes, radios and switches, then of plain ones. */
+  :is(button, summary, select, [role='option'], [role^='menuitem'], input:is([type='checkbox'], [type='radio'])):not(:disabled, [aria-disabled='true'], [data-disabled]),
+  :has(> :is([role='checkbox'], [role='radio'], [role='switch']):not(:disabled)) + * label,
+  label:has(:is([type='checkbox'], [type='radio'], [role='checkbox'], [role='radio']):not(:disabled)) {
+    cursor: pointer;
+  }
+
   /* Links */
   a {
     color: var(--color-action-dark);
@@ -374,6 +382,7 @@ a.journal-card:hover {
 .pf {
   /* the default red is too dark to read on the gray cards */
   --ui-error: var(--ui-color-error-300);
+  --ui-success: var(--ui-color-success-300);
   /* and so are the darker greys */
   --ui-text-dimmed: var(--color-gray-medium);
 }
@@ -382,6 +391,10 @@ a.journal-card:hover {
 }
 .pf .bg-default {
   background: var(--color-gray-darkest);
+}
+/* The gray above would hide the buttons' own hover colour */
+.pf :is(a, button).bg-default:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--color-gray-darker);
 }
 .pf :is(input, textarea).bg-default {
   background: var(--color-black);

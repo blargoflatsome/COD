@@ -9,9 +9,13 @@ export default defineAppConfig({
 			error: 'slateError',
 			neutral: 'slateNeutral'
 		},
-    // Solid neutral is white, and the theme's inverted text is white too
     button: {
-      compoundVariants: [{ color: 'neutral', variant: 'solid', class: 'text-black' }],
+      compoundVariants: [
+        // Solid neutral is white, and the theme's inverted text is white too
+        { color: 'neutral', variant: 'solid', class: 'text-black' },
+        // Raised from the gray cards: lighter on hover, sunk when pressed, flat when disabled
+        { color: 'neutral', variant: 'subtle', class: 'text-highlighted ring-(--ui-text-muted) shadow-md hover:bg-(--ui-border-accented) hover:ring-(--ui-border-inverted) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-inverted active:translate-y-px active:bg-default active:shadow-none disabled:translate-y-0 disabled:bg-transparent disabled:text-default disabled:shadow-none disabled:ring-(--ui-border-accented)' },
+      ],
     },
     header: {
       slots: {
