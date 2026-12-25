@@ -554,8 +554,10 @@ test('DM Screen: a random list gets a button that pulls an item, and fits a smal
   const pull = page.getByRole('button', { name: long.slice(0, 60) })
   await pull.click()
   // Next never pulls the item already showing, so with two items it swaps them
-  const item = page.getByRole('dialog').getByRole('status')
-  const next = page.getByRole('dialog').getByRole('button', { name: 'Next' })
+  // By name, as Nuxt DevTools can add a dialog of its own in dev
+  const dialog = page.getByRole('dialog', { name: long.slice(0, 60) })
+  const item = dialog.getByRole('status')
+  const next = dialog.getByRole('button', { name: 'Next' })
   await expect(item).toHaveText(/./)
   const first = await item.textContent()
   await next.click()
@@ -565,7 +567,7 @@ test('DM Screen: a random list gets a button that pulls an item, and fits a smal
   await expectNoViolations(page)
   expect(await tooWide()).toEqual([])
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(dialog).toBeHidden()
   await expect(pull).toBeFocused()
 
   await page.goto('/dm/lists')

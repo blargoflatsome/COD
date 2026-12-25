@@ -4,7 +4,7 @@
     <div v-for="(g, n) in groups" :key="g.name.toLowerCase()" :data-drag-id="g.name || undefined">
       <slot name="heading" :group="g" :index="n" />
       <DmDragList tag="ul" kind="item" :name="g.name" :enabled="canDrag" class="!my-0 grid list-none gap-4 !pl-0" :class="{ 'drop-here': sortable }" @drop="(id, to, index) => emit('dropItem', id, to, index)">
-        <li v-for="(x, i) in g.items" :key="x.id" :data-drag-id="x.id" class="!my-0">
+        <li v-for="(x, i) in g.items" :key="x.id" :data-drag-id="x.id" class="!my-0 min-w-0">
           <UCard>
             <slot v-if="editing === x.id" name="form" :item="x" />
             <div v-else class="flex flex-wrap items-center justify-between gap-2">
