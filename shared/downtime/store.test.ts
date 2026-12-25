@@ -164,6 +164,15 @@ describe('training', () => {
     await answer(ask.id, { answer: 'Fine' })
     expect(await act({ action: 'attribute', project: ask.project!.id, days: 6 })).toMatchObject({ status: 'done', result: 'Raise Strength: finished!' })
   })
+
+  it('an attribute can be raised again, but only one time at once', async () => {
+    const { act, answer } = await start({ days: 120 })
+    const first = await act({ action: 'attribute', pick: 'Strength', note: 'Lifting', days: 56 })
+    await answer(first.id, { answer: 'Fine' })
+    const second = await act({ action: 'attribute', pick: 'Strength', note: 'Lifting more', days: 7 })
+    await answer(second.id, { answer: 'Fine' })
+    await expect(act({ action: 'attribute', pick: 'Strength', note: 'Even more', days: 7 })).rejects.toThrow('already started')
+  })
 })
 
 describe('who qualifies', () => {

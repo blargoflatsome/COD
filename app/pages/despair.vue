@@ -19,7 +19,7 @@
 
     <blockquote>Flaws marked Permanent last until you find a way in game to remove them, otherwise all flaws last until your next <strong>long rest</strong></blockquote>
 
-    <UModal class="my-6">
+    <UModal title="Random flaw" description="Picked at random from the flaw table" class="my-6">
       <UButton color="secondary" @click="pickRandomFlaw">Pick random flaw</UButton>
 
       <template #content>
@@ -56,7 +56,7 @@
                 <span v-if="isPrimitive(row[key])">{{ row[key] }}</span>
                 <ul v-else>
                   <li v-for="val in (row[key] as FlawOption[])" :key="val.key">
-                    {{ val.name }}: {{ val.effect }}
+                    {{ val.name }}<template v-if="val.effect">: {{ val.effect }}</template>
                   </li>
                 </ul>
               </td>

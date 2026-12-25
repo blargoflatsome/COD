@@ -25,7 +25,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/travel', '/dm/lists', '/dm/scrolls']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/travel', '/dm/lists', '/dm/scrolls', '/no-such-page']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -55,6 +55,25 @@ test.describe('Party Finder event pages', () => {
     await page.goto(`/schedule/p/${ev.id}/${playerToken}`)
     await expect(page.getByRole('heading', { name: 'Hey Alex!' })).toBeVisible()
     await expectNoViolations(page)
+  })
+
+  test('a day tapped while saving still counts as unsaved, and nothing covers Save', async ({ page }) => {
+    let finish = () => {}
+    const held = new Promise<void>((resolve) => { finish = resolve })
+    await page.route('**/api/schedule/p/**', async (r) => {
+      if (r.request().method() === 'PUT') await held
+      await r.continue()
+    })
+    await page.goto(`/schedule/p/${ev.id}/${playerToken}`)
+    const days = page.getByRole('button', { name: /, not free$/ })
+    await days.last().click()
+    await expect(page.getByRole('button', { name: 'Back to top' })).toBeVisible()
+    await page.getByRole('button', { name: 'Save' }).click()
+    await days.last().click()
+    finish()
+    await expect(page.getByText('Your DM has been told', { exact: false }).first()).toBeVisible()
+    await expect(page.getByText('Unsaved changes')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled()
   })
 })
 
