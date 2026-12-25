@@ -452,7 +452,9 @@ test('DM Screen: a Shadow Walk takes a player\'s hope, runs to Arrival and a cam
   await page.getByRole('button', { name: 'Pass: Scout Ahead' }).click()
   await expect(page.locator('li', { hasText: 'Scout Ahead, passed. Once a walk.' })).toBeFocused()
   await expect(page.getByRole('button', { name: 'Pass: Forage / Hunt' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Pass: Forage / Hunt' })).toHaveCSS('cursor', 'pointer')
   await expect(page.getByRole('button', { name: 'Success' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Success' })).toHaveCSS('cursor', 'not-allowed')
   await page.getByRole('combobox', { name: 'Who leads' }).click()
   await page.getByRole('option', { name: 'Axe Ava' }).click()
   // DC 13, less 2 Cohesion and 5 Survival
@@ -465,11 +467,11 @@ test('DM Screen: a Shadow Walk takes a player\'s hope, runs to Arrival and a cam
   await expect(page.getByText('Haven: Axe Inn')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pass: Scout Ahead' })).toHaveCount(0)
   await check(page)
-  // Calling it off goes back to planning, and Undo, always in the bar at the bottom, brings it back
+  // Cancel goes back to planning, and Undo, always in the bar at the bottom, brings it back
   page.once('dialog', d => d.accept())
-  await page.getByRole('button', { name: 'Call off the walk' }).click()
+  await page.getByRole('button', { name: 'Cancel the walk' }).click()
   await expect(page.getByRole('heading', { name: 'Plan the walk' })).toBeFocused()
-  await expect(page.getByRole('status').filter({ hasText: 'Called off the walk' })).toBeInViewport()
+  await expect(page.getByRole('status').filter({ hasText: 'Canceled the walk' })).toBeInViewport()
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect(page.getByRole('heading', { name: /^Shift 2, to/ })).toBeFocused()
 

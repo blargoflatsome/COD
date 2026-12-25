@@ -1,8 +1,8 @@
 <template>
-  <div class="space-y-2">
-    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+  <div class="flex flex-col gap-4">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
       <h4 class="!my-0 min-w-0 flex-1 basis-32 text-base wrap-anywhere">{{ person.name }}</h4>
-      <UBadge v-if="!away" color="neutral" :variant="hope.text ? 'solid' : 'outline'" :label="!hope.text ? 'Waiting' : typed ? 'Typed by you' : 'Sent'" />
+      <UBadge v-if="!away" color="neutral" :variant="hope.text ? 'subtle' : 'outline'" :label="!hope.text ? 'Waiting' : typed ? 'Typed by you' : 'Sent'" />
       <UDropdownMenu :items="linkItems">
         <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-link" trailing-icon="i-lucide-chevron-down" label="Link" :aria-label="`Link for ${person.name}`" />
       </UDropdownMenu>
@@ -11,12 +11,12 @@
     <UFormField v-if="!away" :label="`What ${person.name} hopes for`" :ui="{ label: 'sr-only' }">
       <UTextarea v-model="draft" :maxlength="HOPE_MAX" :rows="2" autoresize placeholder="Nothing yet" class="w-full" @change="save" />
     </UFormField>
-    <div v-if="hope.clash && !away" class="rounded-md border border-warning p-3">
-      <p class="!mt-0 text-sm text-muted">They've since sent:</p>
-      <p class="wrap-anywhere whitespace-pre-line">{{ hope.clash.text || 'Nothing. They cleared it.' }}</p>
-      <div class="flex flex-wrap gap-2">
+    <div v-if="hope.clash && !away" class="flex flex-col gap-3 rounded-md border border-warning p-4">
+      <p class="my-0 text-sm text-muted">They've since sent:</p>
+      <p class="my-0 wrap-anywhere whitespace-pre-line">{{ hope.clash.text || 'Nothing. They cleared it.' }}</p>
+      <div class="flex flex-wrap gap-3">
         <UButton color="secondary" label="Use theirs" :aria-label="`Use what ${person.name} sent`" @click="act({ type: 'useSent', person: person.id })" />
-        <UButton color="neutral" variant="outline" label="Keep mine" :aria-label="`Keep what you typed for ${person.name}`" @click="keepMine(hope.clash.at)" />
+        <UButton color="neutral" variant="subtle" label="Keep mine" :aria-label="`Keep what you typed for ${person.name}`" @click="keepMine(hope.clash.at)" />
       </div>
     </div>
   </div>

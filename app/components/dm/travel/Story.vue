@@ -1,11 +1,11 @@
 <template>
-  <ol v-if="walk.shifts.length || walk.events.length || walk.checks.length" class="!my-0 list-none space-y-3 !pl-0">
-    <li v-for="n in count" :key="n" class="!my-0 wrap-anywhere">
+  <ol v-if="walk.shifts.length || walk.events.length || walk.checks.length" class="my-0 flex list-none flex-col gap-4 !pl-0">
+    <li v-for="n in count" :key="n" class="my-0 wrap-anywhere">
       <strong>Shift {{ n }}</strong>
       <span v-if="walk.shifts[n - 1]">: {{ shiftText(walk.shifts[n - 1]!) }}</span>
-      <span v-if="walk.shifts[n - 1]?.note" class="block whitespace-pre-line">{{ walk.shifts[n - 1]!.note }}</span>
-      <span v-for="(c, i) in walk.checks.filter(x => x.shift === n)" :key="i" class="block text-sm text-muted">Road Check: {{ checkText(c) }}</span>
-      <span v-for="e in walk.events.filter(x => x.shift === n)" :key="e.id" class="block text-sm text-muted">{{ EVENT_NAMES[e.kind] }}{{ e.text }}</span>
+      <span v-if="walk.shifts[n - 1]?.note" class="mt-1 block whitespace-pre-line">{{ walk.shifts[n - 1]!.note }}</span>
+      <span v-for="(c, i) in walk.checks.filter(x => x.shift === n)" :key="i" class="mt-1 block text-sm text-muted">Road Check: {{ checkText(c) }}</span>
+      <span v-for="e in walk.events.filter(x => x.shift === n)" :key="e.id" class="mt-1 block text-sm text-muted">{{ EVENT_NAMES[e.kind] }}{{ e.text }}</span>
     </li>
   </ol>
 </template>

@@ -1,5 +1,5 @@
 <template>
-  <div class="flex flex-wrap items-center gap-3">
+  <div class="flex flex-wrap items-center gap-4">
     <p class="!my-0 text-sm wrap-anywhere">
       <strong class="text-highlighted">DC {{ dc }}, Cohesion {{ signed(cohesion) }}</strong>
       <span v-if="missing.length" class="block text-warning">Waiting on {{ missing.length === 1 ? '1 hope' : `${missing.length} hopes` }}</span>

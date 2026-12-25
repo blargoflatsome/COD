@@ -476,7 +476,7 @@ export function travel(state: TravelState, action: TravelAction, { party, sent, 
       const { walk } = state
       if (!walk) throw new DmError('Nobody is walking right now.')
       // Back to the plan as it was, hopes and all. Nothing goes in the Trip log
-      return { state: { ...state, walk: null }, said: `Called off the walk to ${placeOf(state, walk.plan.to)?.name ?? 'somewhere'}` }
+      return { state: { ...state, walk: null }, said: `Canceled the walk to ${placeOf(state, walk.plan.to)?.name ?? 'somewhere'}` }
     }
 
     case 'removeTrip': {
