@@ -133,6 +133,9 @@ export const trackedIn = (state: TrackerState, id: string) => state.people[id] ?
 /** Saves still to make. Someone who has left the party keeps theirs, out of the way, in case they return. */
 export const checksFor = (state: TrackerState, people: Person[]) => state.checks.filter(c => people.some(p => p.id === c.person))
 
+/** A long rest with nobody left to roll: the last one who had to has left the campaign. */
+export const restStuck = (state: TrackerState, people: Person[]) => !!state.rest && !checksFor(state, [...people, ...state.npcs]).length
+
 /** Drugs they're addicted to and not on right now. Each is a level of Exhaustion. */
 export const craving = (t: Tracked) => t.addicted.filter(d => !(d in t.active))
 /** Every level of Exhaustion they have, from being addicted too. */

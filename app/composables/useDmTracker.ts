@@ -1,25 +1,28 @@
 import type { TrackerRequest } from '#shared/dm/undoStore'
 
-/** A DM Screen tracker that's saved for each campaign (drugs, travel): picks the campaign, loads it and changes it one step at a time. */
-export function useDmTracker<V extends { rev: number }, A extends { type: string }>(tool: string, campaigns: Ref<{ value: string }[]>) {
+const campaignKey = (tool: string) => `dm_${tool}_campaign`
+/** Makes a tracker's page open on this campaign. */
+export const rememberDmCampaign = (tool: string, slug: string) => local.set(campaignKey(tool), slug)
+
+/** A DM Screen tracker that's saved for each campaign (drugs, travel): picks the campaign, loads it and changes it one step at a time. Without `remember` it starts on the first campaign and leaves the tracker's page alone. */
+export function useDmTracker<V extends { rev: number }, A extends { type: string }>(tool: string, campaigns: Ref<{ value: string }[]>, { remember = true } = {}) {
   const { loggedIn } = useUserSession()
   const campaign = ref('')
   const view = ref<V | null>(null) as Ref<V | null>
   const error = ref('')
   /** The kind of step last tried, which is what `error` is about. */
   const doing = ref('')
-  const remembered = `dm_${tool}_campaign`
   const url = (slug: string) => `/api/dm/${tool}/${slug}`
 
   onMounted(() => {
-    const last = local.get(remembered, '')
+    const last = remember ? local.get(campaignKey(tool), '') : ''
     campaign.value = campaigns.value.find(c => c.value === last)?.value ?? campaigns.value[0]?.value ?? ''
   })
   watch(campaign, async (slug) => {
     view.value = null
     error.value = ''
     doing.value = ''
-    local.set(remembered, slug)
+    if (remember) rememberDmCampaign(tool, slug)
     await load(slug)
   })
 
