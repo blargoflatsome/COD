@@ -11,7 +11,7 @@
 ## House Rule Clarifications
 Flammable for game purposes will be obvious items like dry grass, leaves, paper, curtains, etc.
 
-Doors, trees, wooden floors, and the like will merely be scorched black unless the fire lasts for a minimun of two rounds. Such as if Oil was applied.At the start of the second round it would have a 10% chance of catching the objects on fire, which could then spread at the top of the following round. If it does not the oil would simply putter out at the end of its second round.
+Doors, trees, wooden floors, and the like will merely be scorched black unless the fire lasts for a minimum of two rounds. Such as if Oil was applied. At the start of the second round it would have a 10% chance of catching the objects on fire, which could then spread at the top of the following round. If it does not the oil would simply putter out at the end of its second round.
 
 | Total Fire Size | Chance of Spread | Distance |
 | --- | --- | --- |

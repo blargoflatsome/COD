@@ -8,7 +8,7 @@ Story Beats are little milestones in your character's story, and advancement is 
 you choose 2 Basic, 1 Advanced and as a group you pick 1 Party Story Beat at the end of each session (and at character creation). If you trigger the circumstances of a Story Beat during play, you gain XP!
 
 ### Be Aware That...
-- Once you've acheived a given Story Beat you can't choose it again.
+- Once you've achieved a given Story Beat you can't choose it again.
 - Two players may not take the same Story Beat at the same time. 
 - A beat that hasn't been achieved may be abandoned at the end of a session and replaced or kept for the next session.
 - You will never have more than 2 Basic, 1 Advanced, and 1 Party Beat active at any time.
@@ -23,7 +23,7 @@ you choose 2 Basic, 1 Advanced and as a group you pick 1 Party Story Beat at the
 - 6 XP = 1 level
 
 > Important:
-> Remember your desperation; Story Beats bring you closer to acheiving your Desperation. They will be interpreted by the DM in that context.
+> Remember your desperation; Story Beats bring you closer to achieving your Desperation. They will be interpreted by the DM in that context.
 
 ### Extra Details
 My goal is to keep each of you roughly the same level, so this system also allows me to see who to focus on and ensure I'm not ignoring anyone as I try to provide each of you opportunities to complete your goals.
@@ -211,7 +211,7 @@ Advanced Story Beats are larger goals you may have to work toward over time. It 
 9.  Rediscover a lost rite, artifact, or belief that restores hope to a populace.
 10. Teach or inspire through shared knowledge: take time to teach a group "how to light a fire," as the saying goes.
 11. Learn an occult rite.
-12. Discover a lost work of knowlege.
+12. Discover a lost work of knowledge.
 13. Put the acquisition of knowledge above preserving the lives of your allies.
 14. Meet someone from your old life who's trying to get you to give up on your quest.
 15. Study and learn something about a creature that helps keep you safe from them.

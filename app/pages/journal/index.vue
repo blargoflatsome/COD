@@ -23,7 +23,12 @@
 <script setup lang="ts">
 import type { TabsItem } from '@nuxt/ui'
 
-useSeoMeta({ title: 'Journal', ogTitle: 'Journal' })
+useSeoMeta({
+  title: 'Journal',
+  ogTitle: 'Journal',
+  description: 'What has happened so far, the quests still open, and where each party stands.',
+  ogDescription: 'What has happened so far, the quests still open, and where each party stands.'
+})
 
 const route = useRoute()
 const router = useRouter()

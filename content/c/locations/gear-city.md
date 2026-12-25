@@ -4,7 +4,7 @@ Floating high above Tier 1 Gear City is home to many retired Travelers and facti
 
 Gear City is a floating market and manufacturing city with cobblestone streets centered on a lake that leads to a waterfall. Smokestacks pump green smog into the air blocking any clear view of the sky, while ships can be seen sailing down the waterfall. Yet no ships ever return.
 
-Surrounding the city is a forest that seems to move on it's own and in that forest is Cassian's Tower.
+Surrounding the city is a forest that seems to move on its own and in that forest is Cassian's Tower.
 
 Places of Interest
 - Town Center
