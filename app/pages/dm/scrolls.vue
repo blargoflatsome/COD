@@ -18,7 +18,7 @@
     <template v-else>
       <h2 ref="ownHeading" tabindex="-1" class="text-lg">Your own spells ({{ own.length }})</h2>
       <p>The generator picks from these as well as the free D&amp;D 5.5 rules. Players can't see them.</p>
-      <DmCollection :items="own" noun="spell" :editing="editing" :error="ownError" :busy="busy" @edit="edit" @remove="remove">
+      <DmCollection :groups="[{ name: '', items: own }]" noun="spell" :editing="editing" :error="ownError" :busy="busy" @edit="edit" @remove="remove">
         <template #about="{ item }">{{ levelName(item.level) }} {{ item.school }}</template>
         <template #form="{ item }">
           <DmSpellForm :spell="item" :error="ownError" :busy="busy" @save="save" @cancel="edit('')" />

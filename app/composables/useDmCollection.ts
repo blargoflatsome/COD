@@ -43,5 +43,28 @@ export function useDmCollection<T extends Saved & { name: string }>(api: string,
     if (window.confirm(`Delete ${item.name}? This can't be undone.`)) send(`${api}/${item.id}`, 'DELETE')
   }
 
-  return { items, error, busy, editing, edit, save, remove }
+  let ordering = false
+  /** Shows a new order right away, then saves it. Moves made while one is saving are saved after it, together. */
+  async function reorder(next: T[]) {
+    if (busy.value && !ordering) return
+    let saved = items.value
+    items.value = next
+    if (ordering) return
+    ordering = busy.value = true
+    error.value = ''
+    try {
+      let sent
+      do {
+        sent = items.value
+        saved = await $fetch<T[]>(`${api}/order`, { method: 'PUT', body: { ids: sent.map(x => x.id) } })
+      } while (items.value !== sent)
+    }
+    catch (e) { error.value = errorText(e) }
+    finally {
+      items.value = saved
+      ordering = busy.value = false
+    }
+  }
+
+  return { items, error, busy, editing, edit, save, remove, reorder }
 }

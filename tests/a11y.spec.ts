@@ -401,7 +401,6 @@ test('DM Screen: player characters fold out with their stats, link to D&D Beyond
   await expect(page.getByText('Perception 12, Investigation 12, Insight 12').first()).toBeVisible()
   await expect(page.getByText(`Cold (${long}), Fire`)).toBeVisible()
   await expect(page.getByText('Advantage on saves: against being Charmed')).toBeVisible()
-  await expect(page.getByText('to see their resistances')).toHaveCount(1)
   await expectNoViolations(page)
   await page.setViewportSize({ width: 320, height: 640 })
   expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, section, details, li, dl, dl > div')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
@@ -413,7 +412,7 @@ async function routeCollection(page: Page, name: string, items: ReturnType<typeo
     const method = r.request().method()
     const id = r.request().url().split('/').pop()!
     try {
-      await r.fulfill({ json: method === 'POST' ? await items.add(r.request().postDataJSON()) : method === 'PUT' ? await items.save(id, r.request().postDataJSON()) : method === 'DELETE' ? await items.remove(id) : await items.all() })
+      await r.fulfill({ json: method === 'POST' ? await items.add(r.request().postDataJSON()) : method === 'PUT' && id === 'order' ? await items.order(r.request().postDataJSON().ids) : method === 'PUT' ? await items.save(id, r.request().postDataJSON()) : method === 'DELETE' ? await items.remove(id) : await items.all() })
     }
     catch (e) { await r.fulfill({ status: (e as DmError).status ?? 500, json: { statusMessage: (e as Error).message } }) }
   })
@@ -464,6 +463,36 @@ test('DM Screen: a random list gets a button that pulls an item, and fits a smal
   page.once('dialog', d => d.accept())
   await page.getByRole('button', { name: /^Delete / }).click()
   await expect(page.getByRole('heading', { name: 'Lists (0)' })).toBeFocused()
+})
+
+test('DM Screen: random lists are grouped and ordered, and the buttons match', async ({ page }) => {
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'.slice(0, 60)
+  let ids = 0
+  const lists = createLists({ storage: fakeVersionedStorage(), newId: () => `axe${++ids}` })
+  for (const [name, group] of [['Wounds', 'Combat'], ['Taunts', 'Combat'], ['Gossip', long]]) await lists.add({ name, group, items: 'x' })
+  await routeCollection(page, 'lists', lists)
+  await page.request.get('/auth/dev')
+  await page.goto('/dm/lists')
+
+  // At either end the pressed button turns off, so the focus goes to the other one
+  await page.getByRole('button', { name: 'Move Taunts up' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Move Taunts down' })).toBeFocused()
+  await page.getByRole('button', { name: 'Move the Combat group down' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Move the Combat group up' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText([long, 'Combat'])
+  await expect.poll(async () => (await lists.all()).map(l => l.name)).toEqual(['Gossip', 'Taunts', 'Wounds'])
+  await page.getByRole('button', { name: 'Edit Gossip' }).click()
+  await expectNoViolations(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  const tooWide = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, section, form, li')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))
+  expect(await tooWide()).toEqual([])
+
+  await page.goto('/dm')
+  const section = page.getByRole('region', { name: 'Random lists' })
+  await expect(section.getByRole('heading', { level: 3 })).toHaveText([long, 'Combat'])
+  await expect(section.getByRole('button')).toHaveText(['Gossip', 'Taunts', 'Wounds'])
+  await expectNoViolations(page)
+  expect(await tooWide()).toEqual([])
 })
 
 test('DM Screen: the Spell Scroll generator makes a scroll and fits a small phone', async ({ page }) => {

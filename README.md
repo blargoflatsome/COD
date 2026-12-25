@@ -138,7 +138,7 @@ Anything players shouldn't know has to be saved data. What's written in the code
 
 A fold-out for each campaign with a card for each character, side by side where there's room. Each card has their standout skills, ability scores, saves, passives, resistances, immunities and what they save against with advantage. A name opens their D&D Beyond sheet in a new window.
 
-- **Best in the party at** lists the skills where their bonus is higher than everyone else's in the campaign. Ties don't count, and neither do characters with no sheet.
+- **Best in the party at** lists the skills where their bonus is +4 or more and higher than everyone else's in the campaign. Ties don't count, and neither do characters with no sheet.
 - The numbers are from the last refresh on the Characters page. Characters saved before resistances were read need one refresh to show them.
 - Resistances and immunities a player added to their sheet by hand count if they're a plain damage type.
 
@@ -202,6 +202,7 @@ Name a list and type its items, one per line. Each list gets a button on the DM 
 
 - Every item is as likely as the others, and pulling one doesn't take it off the list. Type an item twice to make it twice as likely.
 - `shared/dm/lists.ts` has the rules and `collection.ts` the saving, tested in `lists.test.ts`. All the lists are saved together, on the server, so they're the same on every device and players can't read them.
+- A list can have a **group**, like Combat. The arrows move a list within its group, or a whole group. The DM Screen shows the buttons in the same groups and order. Lists in no group come first, and a group goes away with its last list.
 - A list changed on another device since the page loaded can't be saved over.
 
 ### Spell Scroll generator (`/dm/scrolls`)

@@ -51,12 +51,15 @@ export const groupByCampaign = (characters: SavedCharacter[], campaigns: { label
   ...campaigns.map(i => ({ slug: i.value, name: i.label, characters: characters.filter(c => c.campaign === i.value) })),
 ].filter(g => g.characters.length)
 
-/** The skills a character has a higher bonus in than everyone else in `group`, best first. Null if nobody else has a sheet to compare with. */
+/** The lowest bonus that counts as being good at a skill. */
+const BEST_SKILL_MIN = 4
+
+/** The skills a character has +4 or more in, and more than everyone else in `group`, best first. Null if nobody else has a sheet to compare with. */
 export function bestSkills(saved: SavedCharacter, group: SavedCharacter[]): { skill: SheetSkill, bonus: number }[] | null {
   const others = group.flatMap(c => c.sheet && c.character.id !== saved.character.id ? [c.sheet] : [])
   if (!saved.sheet || !others.length) return null
   return (Object.entries(saved.sheet.skills) as [SheetSkill, Sheet['skills'][SheetSkill]][])
-    .filter(([skill, { bonus }]) => others.every(o => bonus > o.skills[skill].bonus))
+    .filter(([skill, { bonus }]) => bonus >= BEST_SKILL_MIN && others.every(o => bonus > o.skills[skill].bonus))
     .map(([skill, { bonus }]) => ({ skill, bonus }))
     .sort((a, b) => b.bonus - a.bonus)
 }
