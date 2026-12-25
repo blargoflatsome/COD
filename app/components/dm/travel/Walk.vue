@@ -47,7 +47,7 @@
               <form v-if="c.id === 'trace'" class="mt-2" novalidate @submit.prevent="saveTrace">
                 <UFormField label="Stealth total" help="Replaces the old total, even if it's worse. Compare it to whoever is following.">
                   <div class="flex gap-2">
-                    <UInput v-model="roll" type="number" inputmode="numeric" class="w-24" />
+                    <UInput v-model.number="roll" type="number" inputmode="numeric" class="w-24" />
                     <UButton type="submit" color="neutral" variant="outline" label="Save" aria-label="Save the Stealth total" />
                   </div>
                 </UFormField>
