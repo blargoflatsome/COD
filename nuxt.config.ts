@@ -38,7 +38,9 @@ export default defineNuxtConfig({
     ],
   },
   typescript: {
-    typeCheck: true,
+    // Not in dev: the checkers run inside the dev server and took it to 6-8 GB of memory after edits and
+    // restarts. The editor, `npm run typecheck`, builds and GitHub's check still show type errors.
+    typeCheck: 'build',
   },
   ui: {
     // The site is always dark: no light mode or colour-mode switching
