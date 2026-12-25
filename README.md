@@ -280,7 +280,7 @@ Players spend the time between sessions on the actions in `content/c/mechanics/d
    Relaxing, busking, a day job, hustling, pick pocket and gambling can be done several times in one go, up to what fits in the time left. Each time has its own roll, gold and Strike. It's one action in the log, so **Undo** takes back all of it.
 5. Gathering information, robbery targets, mid-game scenes and raising an attribute wait in your **Inbox**. Answer, or say no and they get the time back. A robbery is rolled after you allow it. You set how long a scene takes.
 6. **Undo** takes back an action with its time, gold, training and Strike. **Remove a Strike** takes one off at that place.
-7. **Close** stops new actions. The links still show results and answers. Only a downtime nobody has used can be deleted. If you shorten one below what someone has used, they have no time left and keep what they did.
+7. **Close** stops new actions. The links still show results and answers, and a robbery you allow can still be rolled. Only a downtime nobody has used can be deleted. If you shorten one below what someone has used, they have no time left and keep what they did.
 
 Players get a list of gold, items and proficiencies to put on their own sheet, since D&D Beyond can't be written to.
 

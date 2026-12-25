@@ -26,7 +26,7 @@
         <h2 id="done-heading" tabindex="-1" class="scroll-mt-4 text-lg">What you've done</h2>
         <div class="space-y-4">
           <DowntimeEntry v-for="e in view.entries" :key="e.id" :entry="e">
-            <DowntimeFinishForm v-if="view.open && view.sheet && (e.status === 'fight' || e.status === 'ready')" :entry="e" :sheet="view.sheet" :error="finishing === e.id ? error : ''" :busy="busy" @finish="finish(e.id, $event)" />
+            <DowntimeFinishForm v-if="view.sheet && (e.status === 'ready' || (view.open && e.status === 'fight'))" :entry="e" :sheet="view.sheet" :error="finishing === e.id ? error : ''" :busy="busy" @finish="finish(e.id, $event)" />
           </DowntimeEntry>
         </div>
       </section>
