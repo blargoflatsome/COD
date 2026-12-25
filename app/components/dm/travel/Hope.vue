@@ -1,12 +1,15 @@
 <template>
-  <div class="space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h4 class="!my-0 min-w-0 text-base wrap-anywhere">{{ person.name }}</h4>
+  <div class="space-y-2">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <h4 class="!my-0 min-w-0 flex-1 basis-32 text-base wrap-anywhere">{{ person.name }}</h4>
       <UBadge v-if="!away" color="neutral" :variant="hope.text ? 'solid' : 'outline'" :label="!hope.text ? 'Waiting' : typed ? 'Typed by you' : 'Sent'" />
+      <UDropdownMenu :items="linkItems">
+        <UButton color="neutral" variant="ghost" size="sm" icon="i-lucide-link" trailing-icon="i-lucide-chevron-down" label="Link" :aria-label="`Link for ${person.name}`" />
+      </UDropdownMenu>
     </div>
     <UCheckbox :model-value="!away" label="On this trip" :aria-label="`${person.name} is on this trip`" @update:model-value="emit('away', $event !== true)" />
-    <UFormField v-if="!away" :label="`What ${person.name} hopes for`">
-      <UTextarea v-model="draft" :maxlength="HOPE_MAX" :rows="2" autoresize class="w-full" @change="save" />
+    <UFormField v-if="!away" :label="`What ${person.name} hopes for`" :ui="{ label: 'sr-only' }">
+      <UTextarea v-model="draft" :maxlength="HOPE_MAX" :rows="2" autoresize placeholder="Nothing yet" class="w-full" @change="save" />
     </UFormField>
     <div v-if="hope.clash && !away" class="rounded-md border border-warning p-3">
       <p class="!mt-0 text-sm text-muted">They've since sent:</p>
@@ -15,11 +18,6 @@
         <UButton color="secondary" label="Use theirs" :aria-label="`Use what ${person.name} sent`" @click="act({ type: 'useSent', person: person.id })" />
         <UButton color="neutral" variant="outline" label="Keep mine" :aria-label="`Keep what you typed for ${person.name}`" @click="keepMine(hope.clash.at)" />
       </div>
-    </div>
-    <div class="flex flex-wrap gap-2">
-      <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-copy" label="Copy link" :aria-label="`Copy link for ${person.name}`" @click="copy(link())" />
-      <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-share-2" label="Share" :aria-label="`Share link for ${person.name}`" @click="share(link(), 'Your travel page')" />
-      <UButton color="neutral" variant="ghost" size="sm" label="New link" :aria-label="`New link for ${person.name}`" @click="emit('newLink')" />
     </div>
   </div>
 </template>
@@ -38,6 +36,11 @@ const away = computed(() => props.view.state.plan.away.includes(props.person.id)
 const typed = computed(() => !!props.view.state.hopes[props.person.id])
 const hope = computed(() => hopeOf(props.view.state, props.view.sent, props.person.id))
 const link = () => `${location.origin}/travel/${props.view.tokens[props.person.id]}`
+const linkItems = [
+  { label: 'Copy link', icon: 'i-lucide-copy', onSelect: () => copy(link()) },
+  { label: 'Share', icon: 'i-lucide-share-2', onSelect: () => share(link(), 'Your travel page') },
+  { label: 'New link', icon: 'i-lucide-refresh-cw', onSelect: () => emit('newLink') },
+]
 
 const draft = ref(hope.value.text)
 /** The player's version the box was filled from, so a newer one arriving mid-sentence shows as a clash. */

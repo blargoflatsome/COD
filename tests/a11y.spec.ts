@@ -465,6 +465,13 @@ test('DM Screen: a Shadow Walk takes a player\'s hope, runs to Arrival and a cam
   await expect(page.getByText('Haven: Axe Inn')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Pass: Scout Ahead' })).toHaveCount(0)
   await check(page)
+  // Calling it off goes back to planning, and Undo, always in the bar at the bottom, brings it back
+  page.once('dialog', d => d.accept())
+  await page.getByRole('button', { name: 'Call off the walk' }).click()
+  await expect(page.getByRole('heading', { name: 'Plan the walk' })).toBeFocused()
+  await expect(page.getByRole('status').filter({ hasText: 'Called off the walk' })).toBeInViewport()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(page.getByRole('heading', { name: /^Shift 2, to/ })).toBeFocused()
 
   // The player's page catches up by itself
   await expect(player.getByText('Shift 2. 0 of 3 successes.')).toBeVisible({ timeout: 30_000 })
@@ -483,6 +490,10 @@ test('DM Screen: a Shadow Walk takes a player\'s hope, runs to Arrival and a cam
   await page.getByRole('tab', { name: 'Trip log' }).click()
   await page.locator('details > summary').first().click()
   await check(page)
+  page.once('dialog', d => d.accept())
+  await page.getByRole('button', { name: /^Remove from the log/ }).click()
+  await expect(page.getByText('No trips yet.')).toBeVisible()
+  expect((await t.view('c01')).state.trips).toEqual([])
   await page.getByRole('tab', { name: 'Places' }).click()
   await page.getByRole('button', { name: 'Edit Axe Inn' }).click()
   await check(page)

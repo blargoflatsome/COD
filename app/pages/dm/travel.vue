@@ -6,26 +6,21 @@
 
     <p v-if="!view" class="text-muted" role="status">{{ error || 'Loading…' }}</p>
     <template v-else>
-      <div class="my-4 flex min-h-11 flex-wrap items-center gap-3">
-        <p class="!my-0 min-w-0 wrap-anywhere" role="status">{{ view.last ? `${view.last}.` : '' }}</p>
-        <UButton v-if="view.last" color="neutral" variant="outline" size="sm" icon="i-lucide-undo-2" label="Undo" @click="act({ type: 'undo' })" />
-      </div>
-      <!-- Always in sight: the button that went wrong can be far down the page -->
-      <div v-if="error" class="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-md border border-error bg-default p-3">
-        <p class="!my-0 min-w-0 flex-1 text-error wrap-anywhere" role="alert">{{ error }}</p>
-        <UButton color="neutral" variant="outline" size="sm" label="Close" aria-label="Close the message" @click="error = ''" />
-      </div>
       <p v-if="!view.party.length">No characters in this campaign yet. Add them on the <NuxtLink to="/dm/characters">Characters page</NuxtLink>.</p>
 
-      <UTabs :key="campaign" :items="TABS" color="secondary" variant="link" size="xl" class="w-full">
+      <UTabs :key="campaign" v-model="tab" :items="TABS" color="secondary" variant="link" size="xl" class="w-full">
         <template #journey>
           <h2 ref="heading" tabindex="-1" class="scroll-mt-20 text-xl wrap-anywhere">{{ title }}</h2>
           <DmTravelPlan v-if="!view.state.walk" :view="view" :act="act" @new-link="newLink" />
           <DmTravelWalk v-else :view="view" :walk="view.state.walk" :act="act" />
         </template>
         <template #places><DmTravelPlaces :view="view" :act="act" /></template>
-        <template #trips><DmTravelTrips :view="view" /></template>
+        <template #trips><DmTravelTrips :view="view" :act="act" /></template>
       </UTabs>
+
+      <DmTravelBar :last="view.last" :error="error" @undo="act({ type: 'undo' })" @close="error = ''">
+        <DmTravelSetOut v-if="tab === 'journey' && !view.state.walk" :view="view" :act="act" />
+      </DmTravelBar>
     </template>
   </DmPage>
 </template>
@@ -37,13 +32,16 @@ import type { TravelView } from '#shared/dm/travelStore'
 // Runs a Shadow Walk and remembers where the party has been. Rules: shared/dm/travel.ts
 definePageMeta({ navigation: false })
 
-const TABS = [{ label: 'Journey', slot: 'journey' as const }, { label: 'Places', slot: 'places' as const }, { label: 'Trip log', slot: 'trips' as const }]
+const TABS = [{ label: 'Journey', slot: 'journey' as const, value: 'journey' }, { label: 'Places', slot: 'places' as const, value: 'places' }, { label: 'Trip log', slot: 'trips' as const, value: 'trips' }]
 const HOPES_EVERY = 10
 
 const { data: campaigns } = await useAsyncData('campaigns', () => queryCollection('campaigns').order('order', 'ASC').all())
 const campaignItems = computed(() => (campaigns.value ?? []).map(c => ({ label: c.name, value: c.slug })))
 const { campaign, view, error, act, send, refresh } = useDmTracker<TravelView, TravelAction>('travel', campaignItems)
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
+const tab = ref('journey')
+// Focus never lands behind the message bar at the bottom (WCAG 2.4.11)
+useHead({ htmlAttrs: { style: 'scroll-padding-bottom: 8rem' } })
 
 /** Where the journey has got to. */
 const title = computed(() => {

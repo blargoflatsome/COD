@@ -75,6 +75,14 @@ describe('making camp', () => {
   it('turns down a step out of order', () => expect(() => walk(end, camp('quiet'))).toThrow('moved on'))
 })
 
+describe('calling off a walk', () => {
+  it('goes back to the plan, saves no trip and costs nothing', () => {
+    const off = play(out, lose, check('pace', true), { type: 'cancel' })
+    expect([off.walk, off.trips, off.round, off.plan]).toEqual([null, [], 1, planned.plan])
+  })
+  it('needs a walk', () => expect(() => play(planned, { type: 'cancel' })).toThrow('Nobody is walking'))
+})
+
 describe('the end of a trip', () => {
   it('remembers who has been there, and starts the next trip from there', () => {
     const done = play(out, win, win, win, finish())
@@ -138,6 +146,19 @@ describe('the players\' links', () => {
     const fresh = (await t.newLink('c01', 'ava')).tokens.ava!
     await expect(t.playerView(token)).rejects.toThrow('valid')
     expect((await t.playerView(fresh)).name).toBe('Ava')
+  })
+
+  it('a removed trip leaves the log and the player\'s past, and Undo puts it back where it was', async () => {
+    const { t, act, token } = await table()
+    await t.sendHope(token, { hope: 'First' })
+    for (const a of [{ type: 'setOut' }, win, win, win, finish()] as TravelAction[]) await act(a)
+    await act({ type: 'plan', plan: { to: (await t.view('c01')).state.places[0]!.id } })
+    for (const a of [{ type: 'setOut' }, win, win, win, finish()] as TravelAction[]) await act(a)
+    const [first, second] = (await t.view('c01')).state.trips.map(x => x.id)
+    expect((await act({ type: 'removeTrip', trip: first! })).state.trips.map(x => x.id)).toEqual([second])
+    expect((await t.playerView(token)).past).toEqual([])
+    await expect(act({ type: 'removeTrip', trip: first! })).rejects.toThrow('already removed')
+    expect((await act({ type: 'undo' })).state.trips.map(x => x.id)).toEqual([first, second])
   })
 
   it('a hope the DM typed stays until they take the player\'s newer one', async () => {

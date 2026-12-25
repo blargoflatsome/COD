@@ -28,6 +28,8 @@ export const SKILLS: SheetSkill[] = [
 export const NAME_MAX = 60
 export const NOTE_MAX = 500
 const MAX_PLACES = 300
+/** Removed trips kept for Undo, as many as it has steps. */
+const BIN_MAX = 20
 const DC_MIN = 1
 const DC_MAX = 40
 
@@ -124,6 +126,8 @@ export interface TravelState {
   /** Routes the DM anchored, by `routeKey`. */
   anchors: string[]
   trips: Trip[]
+  /** Trips taken out of the log, newest last, so Undo can put them back. */
+  binned?: Trip[]
 }
 
 export type TravelAction =
@@ -142,6 +146,8 @@ export type TravelAction =
   | { type: 'savePlace', place: PlaceInput }
   | { type: 'removePlace', place: string }
   | { type: 'anchor', route: string, on: boolean }
+  | { type: 'cancel' }
+  | { type: 'removeTrip', trip: string }
 
 export interface Traveler { id: string, name: string }
 export interface Around {
@@ -464,6 +470,22 @@ export function travel(state: TravelState, action: TravelAction, { party, sent, 
       if (usesPlace(state, place.id)) throw new DmError(`${place.name} is part of a trip, so it has to stay.`)
       if (usedElsewhere.has(place.id)) throw new DmError(`${place.name} is part of a trip in another campaign, so it has to stay.`)
       return { state: { ...state, places: state.places.filter(p => p !== place) }, said: `Removed ${place.name}` }
+    }
+
+    case 'cancel': {
+      const { walk } = state
+      if (!walk) throw new DmError('Nobody is walking right now.')
+      // Back to the plan as it was, hopes and all. Nothing goes in the Trip log
+      return { state: { ...state, walk: null }, said: `Called off the walk to ${placeOf(state, walk.plan.to)?.name ?? 'somewhere'}` }
+    }
+
+    case 'removeTrip': {
+      const trip = state.trips.find(t => t.id === action.trip)
+      if (!trip) throw new DmError('That trip was already removed.', 404)
+      return {
+        state: { ...state, trips: state.trips.filter(t => t !== trip), binned: [...state.binned ?? [], trip].slice(-BIN_MAX) },
+        said: `Removed the trip to ${placeOf(state, trip.end)?.name ?? 'somewhere unknown'} from the log`,
+      }
     }
 
     case 'anchor': {
