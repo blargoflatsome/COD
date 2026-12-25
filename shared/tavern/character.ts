@@ -8,13 +8,15 @@ export interface Character {
   con: number
   /** Strength modifier, for arm wrestling. */
   str: number
+  /** Dexterity modifier, for darts. */
+  dex: number
   sleight: number
   deception: number
   performance: number
   insight: number
   passivePerception: number
   passiveInsight: number
-  /** Proficiency Bonus, for turning a die in the dice games and lifting an elbow in Arm Wrestle. */
+  /** Proficiency Bonus, for turning a die in the dice games, leaning over the line in darts and lifting an elbow in Arm Wrestle. */
   prof: number
   /** Always rolls the drink save with advantage. */
   poisonAdvantage: boolean
@@ -39,6 +41,7 @@ export const NAME_MAX = 40
 export const CHARACTER_FIELDS: { key: CharacterNumber, label: string, min: number, max: number, start: number }[] = [
   { key: 'con', label: 'Con save', min: -5, max: 20, start: 0 },
   { key: 'str', label: 'Str modifier', min: -5, max: 20, start: 0 },
+  { key: 'dex', label: 'Dex modifier', min: -5, max: 20, start: 0 },
   { key: 'sleight', label: 'Sleight of Hand', min: -5, max: 20, start: 0 },
   { key: 'deception', label: 'Deception', min: -5, max: 20, start: 0 },
   { key: 'performance', label: 'Performance', min: -5, max: 20, start: 0 },
@@ -53,6 +56,9 @@ export const DRINKING_NUMBERS: CharacterNumber[] = ['con', 'sleight', 'deception
 /** Bronze Horde and Threes Away. */
 export const DICE_NUMBERS: CharacterNumber[] = ['sleight', 'passivePerception', 'prof']
 export const ARM_NUMBERS: CharacterNumber[] = ['str', 'sleight', 'deception', 'performance', 'insight', 'passivePerception', 'passiveInsight', 'prof']
+
+/** Both darts games. */
+export const DARTS_NUMBERS: CharacterNumber[] = ['dex', 'sleight', 'performance', 'passivePerception', 'passiveInsight', 'prof']
 
 export const SKILL_LABELS: Record<Skill, string> = {
   sleight: 'Sleight of Hand',

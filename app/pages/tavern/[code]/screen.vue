@@ -8,6 +8,7 @@
         <TavernBronzeBoard v-if="view.game === 'bronze'" :view="view" />
         <TavernThreesBoard v-else-if="view.game === 'threes'" :view="view" />
         <TavernArmBoard v-else-if="view.game === 'arm'" :view="view" />
+        <TavernDartsBoard v-else-if="view.game === 'x01' || view.game === 'grouping'" :view="view" />
         <TavernBoard v-else :board="view.board" :phase="view.phase" :round="view.round" :drink="view.drink" :feed="view.feed" />
 
         <TavernPanel>
@@ -27,7 +28,7 @@
 </template>
 
 <script setup lang="ts">
-// The shared screen everyone watches: the bar, the sea, the dice table or the arms, and how to join. No sign-in, and the room only sends
+// The shared screen everyone watches: the bar, the sea, the dice table, the arms or the dartboard, and how to join. No sign-in, and the room only sends
 // it what the whole table can see (viewFor), so nothing secret can end up on it.
 definePageMeta({ navigation: false, layout: 'tavern' })
 useSeoMeta({ title: 'Tavern Games: shared screen', robots: 'noindex, nofollow' })

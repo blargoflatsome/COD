@@ -48,7 +48,7 @@ Where it lives: pages in `app/pages/schedule/`, the calendar in `app/components/
 
 ## Tavern Games (`/tavern`)
 
-The pub games from the Mini-Games page, played live on everyone's phones. The drinking contest, Bronze Horde, Threes Away and Arm Wrestle so far. The full design is the "Tavern games for the COD site" doc.
+The pub games from the Mini-Games page, played live on everyone's phones. The drinking contest, Bronze Horde, Threes Away, Arm Wrestle and two darts games: 301 and Closest Grouping. The full design is the "Tavern games for the COD site" doc.
 
 **Game night** (the drinking contest; the other games' differences are below)
 
@@ -83,9 +83,17 @@ The pub games from the Mini-Games page, played live on everyone's phones. The dr
 - Someone who joins during the first round takes on a person with a free pass. If there's no such spot, or the second round has started, they watch.
 - Your phone shows both moves and every cheat. The shared screen and the rival's phone get a move only once both have picked. Every clash is explained step by step: on the shared screen, and in the **Log** tab on each phone. Yours has every die. A wrestler's phone has their own dice but only their rival's total, and the shared screen only totals, since the sums would give an elbow off the table away. **Skip** puts a wrestler out, and their rival goes through.
 
+**Darts: 301 and Closest Grouping**
+
+- Make a setup with **New Darts: 301 setup** or **New Darts: Closest Grouping setup**: the stake, who's playing, and which NPCs would cheat. NPCs throw, spend nudges and cheat by themselves. The rules are on the Mini-Games page.
+- **Start the game** once everyone's in; after that it runs itself. In 301 the throwing order is drawn at random and people take turns. In Closest Grouping everyone throws, then spends nudges, at the same time.
+- Someone who joins 301 late throws last. In Closest Grouping they're in straight away, or from the next round if the groups are already showing.
+- Your phone shows every dart and nudge as it happens. The shared screen gets a dart only once it's settled, and what people spent only once everyone has picked, so a lean stays hidden.
+- **Skip** ends someone's turn (301) or sits them out of the round (Closest Grouping). **Edit** changes their score, nudges and numbers.
+
 **How it fits together**
 
-- Rules and what each phone sees: plain TS in `shared/tavern/` (`drinking.ts`, `bronze.ts`, `threes.ts`, `arm.ts` and its `bracket.ts` and `armLog.ts`, what they share in `table.ts` and `pot.ts`, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a drinking cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`. To add a game, add it to `shared/tavern/games.ts` (its name, icon and one-line description there fill the DM's game picker).
+- Rules and what each phone sees: plain TS in `shared/tavern/` (`drinking.ts`, `bronze.ts`, `threes.ts`, `arm.ts` and its `bracket.ts` and `armLog.ts`, `x01.ts` (301) and `grouping.ts` with what they share in `darts.ts`, what they share in `table.ts` and `pot.ts`, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a drinking cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`. To add a game, add it to `shared/tavern/games.ts` (its name, icon and one-line description there fill the DM's game picker).
 - Live rooms: a Cloudflare Worker with one Durable Object per room, in `workers/tavern/`. Every die is rolled there.
 - The site: pages in `app/pages/tavern/`, components in `app/components/tavern/`, the connection in `app/composables/useTavern.ts`, the DM's API in `server/api/tavern/` and `server/utils/tavern.ts`. The characters, setups and running games are kept in Netlify Blobs (`.data/tavern` in dev).
 

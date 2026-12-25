@@ -96,7 +96,7 @@ export function tellCaught(state: TableState, caught: TableSeat[], what: string)
 
 /**
  * A dice cheat: Sleight of Hand against everyone else's Passive Perception. It works whether or not
- * anyone notices, so this only tells the cheat how it went and whoever caught them.
+ * anyone notices, so this only tells the cheat how it went and whoever caught them. Returns who did.
  */
 export function sleightCheck(state: TableState, seat: TableSeat, def: { label: string, caught: string }, dice: Dice) {
   const { character } = seat
@@ -107,6 +107,7 @@ export function sleightCheck(state: TableState, seat: TableSeat, def: { label: s
   else pushAlert(state, seat.alerts, `${def.label}: done. (Sleight of Hand: ${total})`)
   tellCaught(state, caught, `${character.name} ${def.caught}`)
   addLog(state, `${character.name} cheated: “${def.label}” (Sleight of Hand ${total}). ${caught.length ? `Caught by ${listNames(caught)}.` : 'Nobody noticed.'}`)
+  return caught
 }
 
 export function pushAlert(state: TableState, list: Alert[], text: string) {

@@ -14,12 +14,13 @@ export interface TavernSetup {
   title: string
   /** Drinking contest: what's poured. */
   drink: DrinkId
-  /** Bronze Horde: gold everyone puts in the pot. */
+  /** Bronze Horde and darts: gold everyone puts in the pot. */
   stake: number
   /** Bronze Horde: the total each NPC banks at, by NPC id. */
   bankAt: Record<string, number>
-  /** Arm Wrestle: how each NPC picks, and whether they'd cheat, by NPC id. */
+  /** Arm Wrestle: how each NPC picks, by NPC id. */
   style: Record<string, ArmStyle>
+  /** Arm Wrestle and darts: whether each NPC would cheat, by NPC id. */
   wouldCheat: Record<string, boolean>
   /** Party members (from the saved party) playing in this game. */
   characterIds: string[]

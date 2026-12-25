@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Browser, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { SavedCharacter } from '../shared/characters/roster'
 import type { DrugError } from '../shared/dm/drugs'
@@ -680,5 +680,105 @@ test.describe('Tavern Games pages', () => {
 
     await page.request.delete(`/api/tavern/games/${game.code}`)
     await page.request.delete(`/api/tavern/setups/${id}`)
+  })
+
+  /** A darts game with an NPC, joined by Ava, whose Dex gives her nudges to spare. */
+  async function darts(page: Page, browser: Browser, game: 'x01' | 'grouping') {
+    await page.goto('/auth/dev')
+    const { id } = await (await page.request.post('/api/tavern/setups', { data: { game } })).json()
+    const npcs = [{ id: 'npc-axe', name: 'https://example.com/a-very-long-name' }]
+    await page.request.put(`/api/tavern/setups/${id}`, { data: { game, title: 'Axe darts', stake: 10, characterIds: [], npcs, wouldCheat: { 'npc-axe': true } } })
+    await page.goto(`/tavern/dm/${id}`)
+    await expect(page.getByLabel('Stake')).toHaveValue('10')
+    await expect(page.getByRole('checkbox', { name: 'Would cheat' })).toBeChecked()
+    await expectNoViolations(page)
+    // It stays an honest game, so nothing gets in Ava's way
+    await page.request.put(`/api/tavern/setups/${id}`, { data: { game, title: 'Axe darts', stake: 10, characterIds: [], npcs } })
+    const { code } = await (await page.request.post('/api/tavern/games', { data: { setupId: id } })).json()
+    await page.goto(`/tavern/${code}`)
+    const phone = await (await browser.newContext()).newPage()
+    await phone.goto(`/tavern/${code}`)
+    await phone.getByRole('button', { name: 'Someone else' }).click()
+    await phone.getByLabel('Name').fill('Axe Ava')
+    await phone.getByLabel('Dex modifier').fill('20')
+    await phone.getByRole('button', { name: 'Join', exact: true }).click()
+    const screen = await (await browser.newContext()).newPage()
+    await screen.goto(`/tavern/${code}/screen`)
+    await expect(page.getByText('1 player joined')).toBeVisible()
+    await page.getByRole('button', { name: 'Start the game' }).click()
+    await expect(screen.getByText('20 gold', { exact: true })).toBeVisible()
+    const pages = [page, phone, screen]
+    return {
+      phone,
+      screen,
+      check: async () => {
+        for (const p of pages) await expectNoViolations(p)
+        for (const p of [page, phone])
+          expect(await p.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0)
+      },
+      // At 320 px nothing pushes the page sideways
+      checkNarrow: async () => {
+        for (const p of pages) {
+          const size = p.viewportSize()!
+          await p.setViewportSize({ width: 320, height: 640 })
+          expect(await p.evaluate(() => [document.documentElement, ...document.querySelectorAll('.tab-content')].every(e => e.scrollWidth <= e.clientWidth))).toBe(true)
+          await p.setViewportSize(size)
+        }
+      },
+      checkCheat: async (name: string) => {
+        await phone.getByRole('tab', { name: 'Cheats' }).press('Enter')
+        await phone.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+        await expect(phone.getByRole('dialog', { name })).toBeVisible()
+        await expectNoViolations(phone)
+        await phone.getByRole('button', { name: 'Cancel' }).click()
+        await phone.getByRole('tab', { name: 'Darts' }).press('Enter')
+      },
+      clear: async () => {
+        await page.request.delete(`/api/tavern/games/${code}`)
+        await page.request.delete(`/api/tavern/setups/${id}`)
+      },
+    }
+  }
+
+  test('301 setup, DM, shared screen and player pages meet WCAG 2.2 AA', async ({ page, browser }) => {
+    const { phone, screen, check, checkNarrow, checkCheat, clear } = await darts(page, browser, 'x01')
+    await phone.getByRole('button', { name: 'Throw dart 1 of 3' }).click()
+    await expect(phone.getByRole('button', { name: /^Keep/ })).toBeVisible()
+    await check()
+    await checkNarrow()
+    await checkCheat('Heckle')
+    await checkCheat('Lean over the line')
+
+    // With 1 left she needs a double or the bull, so she nudges the dart all the way in
+    await page.getByRole('button', { name: 'Edit Axe Ava' }).click()
+    await page.getByRole('dialog', { name: 'Edit Axe Ava' }).getByLabel('Left').fill('1')
+    await expectNoViolations(page)
+    await page.getByRole('button', { name: 'Save' }).click()
+    await expect(phone.getByText('1 left', { exact: true })).toBeVisible()
+    const further = phone.getByRole('button', { name: /^In to/ })
+    while (await further.count()) await further.click()
+    await phone.getByRole('button', { name: 'Finish on bull and win!' }).click()
+    await expect(phone.getByText('You win the pot: 20 gold.')).toBeVisible()
+    await expect(screen.getByText('Axe Ava wins the pot: 20 gold.')).toBeVisible()
+    await check()
+    await clear()
+  })
+
+  test('Closest Grouping setup, DM, shared screen and player pages meet WCAG 2.2 AA', async ({ page, browser }) => {
+    const { phone, screen, check, checkNarrow, checkCheat, clear } = await darts(page, browser, 'grouping')
+    await phone.getByRole('button', { name: 'Throw your 3 darts' }).click()
+    await expect(phone.getByText(/your group is/)).toBeVisible()
+    await checkCheat('Lean over the line')
+    await phone.getByRole('button', { name: 'Show my group' }).click()
+    await expect(phone.getByLabel('Nudges to spend')).toBeVisible()
+    await expect(screen.getByText(/^Picking nudges: Axe Ava$/)).toBeVisible()
+    await check()
+    await checkNarrow()
+    await phone.getByRole('button', { name: /^Spend 0/ }).click()
+    await expect(phone.getByText(/^Round 1: you/)).toBeVisible()
+    await expect(screen.getByText('Round 2', { exact: true })).toBeVisible()
+    await check()
+    await checkNarrow()
+    await clear()
   })
 })
