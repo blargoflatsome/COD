@@ -164,6 +164,20 @@ Rolls the Fire Spread Rules in `content/c/mechanics/fire.md`. Start a fire with 
 - `shared/dm/fire.ts` has the rules, tested in `fire.test.ts`. A change to the Fire page's table has to be made in `SPREAD` too.
 - Fires are kept in that browser only, so another device starts empty.
 
+### Arena tracker (`/dm/arena`)
+
+Tracks the Favor and the Attitude of the Crowd from Arena Fights in `content/c/mechanics/combat.md`. Add the fighters, then tap what happens. Players roll, and you tap **Pass** or **Fail** next to the DC. Hit points and turns aren't tracked.
+
+**Rules decided**
+
+- Each fighter has their own Attitude. They start Indifferent unless you pick another.
+- A critical hit used for the Critical Bonus Attack doesn't earn Favor back. Tap only the bonus attack under **Spend Favor**, not **Critical hit** as well.
+
+**How it works**
+
+- `shared/dm/arena.ts` has the rules, tested in `arena.test.ts`. A change to the DCs on the Combat page has to be made there too.
+- **Undo** goes back up to 20 steps. The fight is kept in that browser only, so another device starts empty.
+
 ## Characters (`/dm/characters`)
 
 Every player character, grouped by campaign. Only the DM can open it. The tavern games use the same list.
