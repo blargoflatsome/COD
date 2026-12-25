@@ -1,14 +1,14 @@
 <template>
-  <form class="space-y-3" novalidate @submit.prevent="emit('save', { rev: list?.rev, ...form })">
+  <form class="space-y-3" novalidate @submit.prevent="save">
     <UFormField label="Name">
       <UInput v-model="form.name" :maxlength="LIST_NAME_MAX" autocomplete="off" class="w-full" />
     </UFormField>
-    <UFormField label="Group" help="Optional. Pick one you have or type a new one.">
-      <UInput v-model="form.group" :list="groupsId" :maxlength="LIST_NAME_MAX" autocomplete="off" class="w-full" />
+    <UFormField label="Group" help="Optional.">
+      <USelect v-model="picked" :items="choices" :content="content" class="w-full" />
     </UFormField>
-    <datalist :id="groupsId">
-      <option v-for="g in groups" :key="g" :value="g" />
-    </datalist>
+    <UFormField v-if="picked === NEW" label="New group name" :error="groupError || undefined">
+      <UInput ref="newGroupInput" v-model="newGroup" :maxlength="LIST_NAME_MAX" autocomplete="off" class="w-full" />
+    </UFormField>
     <UFormField label="Items" help="One per line.">
       <UTextarea v-model="form.items" :maxlength="LIST_TEXT_MAX" :rows="8" class="w-full" />
     </UFormField>
@@ -21,11 +21,43 @@
 </template>
 
 <script setup lang="ts">
-import { LIST_NAME_MAX, LIST_TEXT_MAX, type RandomList } from '#shared/dm/lists'
+import { groupId, LIST_NAME_MAX, LIST_TEXT_MAX, type RandomList } from '#shared/dm/lists'
 
 // A new random list, or changes to one
 const props = defineProps<{ list?: RandomList, groups: string[], error: string, busy: boolean }>()
 const emit = defineEmits<{ save: [input: object], cancel: [] }>()
-const groupsId = useId()
-const form = reactive({ name: props.list?.name ?? '', group: props.list?.group ?? '', items: props.list?.items.join('\n') ?? '' })
+const form = reactive({ name: props.list?.name ?? '', items: props.list?.items.join('\n') ?? '' })
+
+// Group ids start with "group:", so these can't be one
+const NONE = 'none'
+const NEW = 'new'
+const picked = ref(props.list?.group ? groupId(props.list.group) : NONE)
+const choices = computed(() => [
+  { label: 'No group', value: NONE },
+  ...props.groups.map(name => ({ label: name, value: groupId(name) })),
+  { label: 'Add a new group…', value: NEW, icon: 'i-lucide-plus' },
+])
+const newGroup = ref('')
+const newGroupInput = useTemplateRef<{ inputRef: HTMLInputElement | null }>('newGroupInput')
+const groupError = ref('')
+watch([picked, newGroup], () => { groupError.value = '' })
+
+/** Closing the dropdown puts the focus back on it, unless there's a name to type. */
+const content = {
+  onCloseAutoFocus: (event: Event) => {
+    if (picked.value !== NEW) return
+    event.preventDefault()
+    newGroupInput.value?.inputRef?.focus()
+  },
+}
+
+function save() {
+  if (picked.value === NEW && !newGroup.value.trim()) {
+    groupError.value = 'Give the group a name.'
+    newGroupInput.value?.inputRef?.focus()
+    return
+  }
+  const group = picked.value === NEW ? newGroup.value : props.groups.find(g => groupId(g) === picked.value)
+  emit('save', { rev: props.list?.rev, ...form, group })
+}
 </script>
