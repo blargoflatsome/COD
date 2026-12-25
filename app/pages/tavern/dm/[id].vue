@@ -11,7 +11,7 @@
             <UFormField label="Name">
               <UInput v-model="setup.title" :maxlength="TITLE_MAX" class="w-full" />
             </UFormField>
-            <UFormField v-if="setup.game === 'bronze'" label="Stake" :error="stakeError || undefined" help="Gold each person puts in the pot. 0 for none. Players can add more during the game.">
+            <UFormField v-if="hasStake(setup.game)" label="Stake" :error="stakeError || undefined" help="Gold each person puts in the pot. 0 for none. Players can add more during the game.">
               <UInput id="stake" v-model.number="setup.stake" type="number" inputmode="numeric" min="0" :max="STAKE_MAX" class="w-full" />
             </UFormField>
             <p v-else-if="setup.game === 'threes'" class="!my-0 text-sm text-muted">You type the stake before each round.</p>
@@ -61,8 +61,8 @@
                 <UFormField label="Style" help="Aggressive pushes, and slams when they can. Defensive holds to tire a rival out, then pushes.">
                   <USelect v-model="setup.style[n.id]" :items="styles" class="w-full" />
                 </UFormField>
-                <UCheckbox v-model="setup.wouldCheat[n.id]" label="Would cheat" />
               </template>
+              <UCheckbox v-if="npcsCheat(setup.game)" v-model="setup.wouldCheat[n.id]" label="Would cheat" />
               <TavernButton color="neutral" variant="ghost" size="sm" icon="i-lucide-trash-2" :label="`Remove ${n.name || 'this NPC'}`" @click="setup.npcs.splice(i, 1)" />
             </TavernCharacterForm>
             <TavernButton color="neutral" variant="outline" icon="i-lucide-plus" label="Add an NPC" @click="addNpc" />
@@ -102,7 +102,7 @@ import { ARM_STYLES } from '#shared/tavern/arm'
 import { BANK_AT } from '#shared/tavern/bronze'
 import { blankCharacter, type Character } from '#shared/tavern/character'
 import { DRINKS } from '#shared/tavern/drinking'
-import { gameById } from '#shared/tavern/games'
+import { gameById, hasStake, npcsCheat } from '#shared/tavern/games'
 import { STAKE_MAX } from '#shared/tavern/pot'
 import { PROMPT_MAX, STANDARD_PROMPTS } from '#shared/tavern/prompts'
 import { TITLE_MAX, type TavernGame, type TavernSetup } from '#shared/tavern/setup'
@@ -128,6 +128,8 @@ const numbers = computed(() => gameById(setup.value?.game).numbers)
 const npcHelp = computed(() => {
   switch (setup.value?.game) {
     case 'arm': return 'They pick and roll on their own, and cheat if you say they would. Matches between two NPCs play out by themselves.'
+    case 'x01':
+    case 'grouping': return 'They throw and spend nudges on their own, and cheat if you say they would. When one catches a cheat, only you are told.'
     case 'drinking': return 'They drink and roll on their own. When one catches a cheat, only you are told.'
     default: return 'They throw on their own as the players do, and you can cheat for them. When one catches a cheat, only you are told.'
   }
@@ -168,7 +170,7 @@ async function save(andStart = false) {
     document.getElementById(`npc-${nameless.id}-name`)?.focus()
     return
   }
-  const stakeOk = s.game !== 'bronze' || (Number.isInteger(s.stake) && s.stake >= 0 && s.stake <= STAKE_MAX)
+  const stakeOk = !hasStake(s.game) || (Number.isInteger(s.stake) && s.stake >= 0 && s.stake <= STAKE_MAX)
   stakeError.value = stakeOk ? '' : `A whole number from 0 to ${STAKE_MAX.toLocaleString('en')}.`
   if (!stakeOk) {
     document.getElementById('stake')?.focus()

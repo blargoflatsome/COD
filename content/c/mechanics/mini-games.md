@@ -38,8 +38,22 @@ Objective: Pin your rival's arm 3 notches your way.
 
 ---
 
-## Darts:
-Roll 3 Dex Check. The closest grouping wins. You get 1 reroll per 2 Dex Bonus.
+## Darts: Closest Grouping
+Objective: Win 2 rounds by landing the tightest group of darts.
+
+**Each round:**
+- Everyone rolls 3d20 to throw three darts. Each die is the number that dart hits.
+- Your group is how many wedges it is from your first dart to your last, going the short way round a real dartboard.
+- Once everyone sees the groups, each player secretly picks how many nudges to spend, then all show together. Each nudge makes your group 1 wedge tighter.
+- The tightest group wins the round. On a tie, nobody does.
+
+**Nudges:** you start with 4 plus your Dexterity modifier, for the whole game. Spent nudges are gone, even if you lose the round.
+
+**The board, clockwise from the top:** 20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5.
+
+**Cheats:** each one works once a game.
+- Heckle: Performance check against a rival's Passive Insight. They can't spend nudges this round.
+- Lean over the line: Sleight of Hand check against everyone's Passive Perception. Before you show your group, move one of your darts by up to your Proficiency Bonus in wedges. If anyone catches you, you lose a nudge.
 
 ---
 
@@ -74,13 +88,29 @@ Premise: raid up to 18 coastal villages; your outing score is how many you raid.
 - Score target: first player to reach exactly 100 points wins. An outing that would take you past 100 scores 0.
 - Special: rolling three sixes in a single throw grants an additional +10 points (representing captured slaves).
 
-## Darts
-- Players take turns rolling 1d20 and 1d6 both at once, three times. 
-- The d20 determines what number they hit. 
-- The d6 determines where on that number they hit. 
-- First player to 301 wins the pot.
-  
-> For example, a 1 is the outer ring (double), a 3 is the inner ring (triple), while a 6 is the bull's eye (50). 
+## Darts: 301
+Objective: Be the first to count down from 301 to 0.
+
+**Each turn:** throw three darts, one at a time. For each, roll 1d20 and 1d6 together. The d20 is the number you hit, and the d6 is where on that number.
+
+| d6 | Where | Points |
+| --- | --- | --- |
+| 1 | Outer ring (double) | The number x2 |
+| 2 | Single | The number |
+| 3 | Inner ring (triple) | The number x3 |
+| 4 | Single | The number |
+| 5 | Outer bull | 25 |
+| 6 | Bull's eye | 50 |
+
+**Rules:**
+- Take your points off your score. The first player to reach 0 or below wins the pot.
+- The dart that gets you there must be a double or the bull's eye. If it isn't, you bust: your turn ends and your score goes back to what it was when the turn started.
+- You start with 3 nudges plus half your Dexterity modifier (rounded down), for the whole game. Before your next dart, spend a nudge to move a dart to the next wedge or the next ring. Nudges you spend on a turn that busts are gone.
+- Wedges are in the order of a real dartboard, so 1 and 5 are both next to 20. The full order is under Closest Grouping.
+
+**Cheats:** each one works once a game.
+- Heckle: Performance check against a rival's Passive Insight. They can't nudge their next dart.
+- Lean over the line: Sleight of Hand check against everyone's Passive Perception. Move the dart you just threw by up to your Proficiency Bonus in wedges. If anyone catches you, you lose a nudge.
 
 ## Blackjack
 - Each player has access to the following dice: d20, d12, d10, d8, d6, and d4

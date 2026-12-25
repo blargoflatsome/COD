@@ -87,7 +87,7 @@
 
 <script setup lang="ts">
 import { drinkById } from '#shared/tavern/drinking'
-import { gameById, GAMES, type GameId } from '#shared/tavern/games'
+import { gameById, GAMES, hasStake, type GameId } from '#shared/tavern/games'
 import type { TavernGame, TavernSetup } from '#shared/tavern/setup'
 
 // The DM's home for Tavern Games: running games and saved setups
@@ -122,7 +122,7 @@ onMounted(load)
 function summary(s: TavernSetup) {
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
   return [
-    ...(s.game === 'bronze' ? [`Stake ${s.stake} gold`] : s.game === 'drinking' ? [drinkById(s.drink).name] : []),
+    ...(hasStake(s.game) ? [`Stake ${s.stake} gold`] : s.game === 'drinking' ? [drinkById(s.drink).name] : []),
     count(s.characterIds.length, 'player'),
     ...(s.npcs.length ? [count(s.npcs.length, 'NPC')] : []),
   ].join(', ')

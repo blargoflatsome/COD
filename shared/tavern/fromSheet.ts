@@ -9,6 +9,7 @@ export function fromSheet(sheet: Sheet, newId: string, saved?: Character): Chara
     avatar: saved?.avatar,
     con: abilities.constitution.save,
     str: abilities.strength.modifier,
+    dex: abilities.dexterity.modifier,
     sleight: skills['sleight-of-hand'].bonus,
     deception: skills.deception.bonus,
     performance: skills.performance.bonus,
