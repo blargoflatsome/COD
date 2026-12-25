@@ -24,5 +24,6 @@ const open = defineModel<boolean>({ default: false })
 }
 .dm-dialog :deep(h1) {
   line-height: 1.2;
+  color: var(--color-gray-lighter); /* page titles' slate is too dark on this grey */
 }
 </style>
