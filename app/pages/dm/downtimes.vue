@@ -39,10 +39,7 @@
           <details v-for="p in d.players" :key="p.token" class="rounded-md border border-default bg-black">
             <summary class="min-h-11 cursor-pointer px-3 py-2 wrap-anywhere"><strong>{{ p.name }}</strong>: {{ timeText(p.left) }} left</summary>
             <div class="space-y-4 px-3 pb-3">
-              <div class="flex flex-wrap gap-2">
-                <UButton color="secondary" icon="i-lucide-copy" label="Copy link" :aria-label="`Copy link for ${p.name}`" @click="copy(link(d, p.token))" />
-                <UButton color="neutral" variant="outline" icon="i-lucide-share-2" label="Share" :aria-label="`Share link for ${p.name}`" @click="share(link(d, p.token), d.title)" />
-              </div>
+              <DmPlayerLink :person="{ id: p.characterId, name: p.name }" />
               <p v-if="p.needsSheet" class="!my-0 text-warning">Their sheet needs a refresh or a D&amp;D Beyond link. Do that on the <NuxtLink to="/dm/characters">Characters page</NuxtLink>.</p>
               <DowntimeStrikes v-slot="{ place }" :strikes="p.strikes">
                 <UButton color="neutral" variant="outline" size="sm" label="Remove a Strike" :aria-label="`Remove a Strike from ${p.name} in ${place}`" :disabled="busy" @click="send(d.id, `${api}/strike`, 'POST', { character: p.characterId, place })" />
@@ -75,7 +72,7 @@ definePageMeta({ navigation: false })
 const NEW = 'new'
 const api = '/api/tavern/downtimes'
 const { loggedIn } = useUserSession()
-const { say, copy, share } = useScheduleActions()
+const { say } = useScheduleActions()
 const { data: campaigns } = await useAsyncData('campaigns', () => queryCollection('campaigns').order('order', 'ASC').all())
 const campaignItems = computed(() => (campaigns.value ?? []).map(c => ({ label: c.name, value: c.slug })))
 
@@ -92,7 +89,6 @@ const made = ref(0)
 const inbox = computed(() => (list.value ?? []).flatMap(d => d.players.flatMap(p =>
   p.entries.filter(e => e.status === 'waiting').map(entry => ({ d, name: p.name, left: p.left, entry })))).reverse())
 const places = computed(() => [...new Set((list.value ?? []).map(d => d.place))])
-const link = (d: DmView, token: string) => `${location.origin}/downtime/${d.id}/${token}`
 const entryUrl = (e: Entry) => `${api}/${e.downtimeId}/${e.characterId}/${e.id}`
 
 onMounted(async () => {
@@ -123,7 +119,7 @@ async function save(id: string, input: DowntimeInput) {
   if (await send(id, `${api}/${id}`, 'PUT', input)) editing.value = ''
 }
 function remove(d: DmView) {
-  if (window.confirm(`Delete ${d.title}? The players' links stop working.`)) send(d.id, `${api}/${d.id}`, 'DELETE')
+  if (window.confirm(`Delete ${d.title}? It goes from the players' pages too.`)) send(d.id, `${api}/${d.id}`, 'DELETE')
 }
 function undo(e: Entry, name: string) {
   if (window.confirm(`Undo ${name}'s ${e.title}? They get the time back, and its gold, training and Strike are taken away.`)) send(e.id, entryUrl(e), 'DELETE')

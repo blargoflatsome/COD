@@ -5,6 +5,9 @@ Disallow: /c/npc/bernard-holloway-brief
 Disallow: /schedule
 # Tavern Games: live games joined by room code
 Disallow: /tavern
+# Players' own pages, by code
+Disallow: /p/
+Disallow: /p$
 # Downtimes: private links for players
 Disallow: /downtime
 # Shadow Walk: private links for players

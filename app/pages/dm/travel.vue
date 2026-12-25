@@ -11,7 +11,7 @@
       <UTabs :key="campaign" v-model="tab" :items="TABS" color="secondary" variant="link" size="xl" class="w-full gap-8" :ui="{ trigger: 'data-[state=active]:text-highlighted', indicator: 'h-0.5' }">
         <template #journey>
           <h2 ref="heading" tabindex="-1" class="mt-0 mb-6 scroll-mt-20 text-xl wrap-anywhere">{{ title }}</h2>
-          <DmTravelPlan v-if="!view.state.walk" :view="view" :act="act" @new-link="newLink" />
+          <DmTravelPlan v-if="!view.state.walk" :view="view" :act="act" />
           <DmTravelWalk v-else :view="view" :walk="view.state.walk" :act="act" />
         </template>
         <template #places><DmTravelPlaces :view="view" :act="act" /></template>
@@ -40,7 +40,7 @@ const HOPES_EVERY = 10
 
 const { data: campaigns } = await useAsyncData('campaigns', () => queryCollection('campaigns').order('order', 'ASC').all())
 const campaignItems = computed(() => (campaigns.value ?? []).map(c => ({ label: c.name, value: c.slug })))
-const { campaign, view, error, act, send, refresh } = useDmTracker<TravelView, TravelAction>('travel', campaignItems)
+const { campaign, view, error, act, refresh } = useDmTracker<TravelView, TravelAction>('travel', campaignItems)
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const tab = ref('journey')
 // Neither focus nor Back to top lands on the message bar at the bottom (WCAG 2.4.11)
@@ -70,8 +70,4 @@ watch(title, async (now, old) => {
 
 // Hopes come in while planning. Once they've set out, only the DM changes anything
 usePoll(async () => { if (!view.value?.state.walk) await refresh() }, () => HOPES_EVERY)
-
-function newLink(person: { id: string, name: string }) {
-  if (window.confirm(`Make a new link for ${person.name}? The one they have stops working.`)) send('link', '/link', () => ({ person: person.id }))
-}
 </script>

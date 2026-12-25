@@ -1,2 +1,2 @@
 // A player's own downtime page: only their character
-export default defineDowntimeHandler((d, event) => d.view(getRouterParam(event, 'id'), getRouterParam(event, 'token')))
+export default defineDowntimeHandler(async (d, event) => await d.view(...await downtimePlayerOf(event)))

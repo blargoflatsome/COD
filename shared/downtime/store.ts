@@ -1,6 +1,7 @@
 // Where downtimes are kept. The DM writes the downtime itself; every action is its own key in the
 // character's log, so two saves at the same moment can't overwrite each other. Logs outlive the
 // downtime, since training and strikes carry over.
+import type { DowntimeSummary } from '../characters/links'
 import type { RosterStorage, SavedCharacter } from '../characters/roster'
 import type { Dice } from '../tavern/dice'
 import { answerRequest, daysLeft, daysUsed, finishAction, forPlayer, goldOf, MAX_DAYS, projects, strikes, takeAction, undoBlocked, type ActionInput, type AnswerInput, type Downtime, type Entry, type Progress } from './actions'
@@ -135,6 +136,20 @@ export function createDowntimes({ storage, characters, newId, dice, now }: Tools
 
   // ---- A player's link: only ever their own character ----
 
+  /** A character's token in a downtime, or '' if they aren't in it. */
+  async function tokenOf(id: unknown, characterId: string) {
+    const d = await find(id).catch(() => null)
+    return d?.players.find(p => p.characterId === characterId)?.token ?? ''
+  }
+
+  /** The downtimes a character is in, newest first. */
+  async function listFor(characterId: string): Promise<DowntimeSummary[]> {
+    const [downtimes, log] = await Promise.all([all<Downtime>('downtime'), logOf(characterId)])
+    return downtimes.filter(d => d.players.some(p => p.characterId === characterId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map(d => ({ id: d.id, title: d.title, place: d.place, open: d.open, days: d.days, left: daysLeft(d, log) }))
+  }
+
   async function player(id: unknown, token: unknown) {
     const d = await find(id).catch(() => null)
     const p = d?.players.find(p => p.token === token)
@@ -181,5 +196,5 @@ export function createDowntimes({ storage, characters, newId, dice, now }: Tools
     await storage.setItem(logKey(entry), { ...finishAction(entry, input, { downtime: d, sheet: needSheet(saved), dice }), paidAt: now() })
   }
 
-  return { list, open, edit, remove, answer, undo, removeStrike, view, act, finish }
+  return { list, open, edit, remove, answer, undo, removeStrike, tokenOf, listFor, view, act, finish }
 }

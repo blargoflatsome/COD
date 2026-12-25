@@ -203,7 +203,7 @@ Runs the vault's Travel Rules at the table, one tracker for each campaign with p
 **Using it**
 
 1. Add the places they know under **Places**, and tick who has been there. Every campaign shares the places, so each is typed once.
-2. In **Journey**, copy each player's link (`/travel/<token>`) once. It belongs to the character and never changes, unless you tap **New link**.
+2. In **Journey**, give each player [their link](#players-pages-p) once. It belongs to the character and never changes, unless you tap **New link**.
 3. Pick where from and to, tick the Cohesion and tap **Set out** in the bar at the bottom. That locks the hopes.
 4. Each Shift: the box with the coloured edge is what to do now. Tap any Road Checks they made, pick who leads, then tap Success or Failure. Each button says what it will do. The track at the top shows each Shift on the way. Change the DC whenever you like.
 5. Save the trip at the end. It goes in the **Trip log**, and the next one starts from there.
@@ -270,6 +270,19 @@ How it works:
 - The page refreshes with one request per character, three at a time, to stay inside Netlify's time limit.
 - The old `party` list is copied in the first time the characters are read. The old copy stays in storage and isn't used again.
 
+## Players' pages (`/p`)
+
+Each character has one short link, `/p/<code>`, like `/p/K7MQ-R4TX`. It shows their travels and every downtime they're in, so new ones appear without sending anything.
+
+- **Handing it out:** the **Link** menu next to a player, in the Shadow Walk tracker or a downtime. Copy, share, or show a QR code with the code under it.
+- **Typing it:** players go to `/p` and type the code. Capitals and the dash don't matter, and codes never have 0, O, 1, I or L.
+- **Coming back:** the page is remembered on that device, so `/p` goes straight there. With more than one character it lists them, and **Forget** takes one off that device.
+- **New link** makes a new code. The old one and the character's older travel link stop working.
+- Anyone with the link can act as that character. There's no account.
+- Links from before codes (`/travel/<token>`, `/downtime/<id>/<token>`) still work.
+
+How it works: `shared/characters/links.ts` has the codes, tested in `links.test.ts`. `server/utils/playerLinks.ts` turns a code into the character's travel or downtime token, which never leaves the server. The travel and downtime pages take a code or an old token.
+
 ## Downtimes (`/dm/downtimes`)
 
 Players spend the time between sessions on the actions in `content/c/mechanics/downtimes.md`. That page is the source of the rules; the decisions below fill in the rest.
@@ -277,13 +290,13 @@ Players spend the time between sessions on the actions in `content/c/mechanics/d
 **Using it**
 
 1. On the DM tools page, open **Downtimes** and make one: campaign, title, place and how much time everyone gets. Tick **Gambling is a crime here** if losing should be a Strike.
-2. Open each player in the list and copy or share their private link (`/downtime/<id>/<token>`). No account. They only ever see their own character. **Edit** and save to make links for characters added to the campaign later.
+2. Open each player in the list and give them [their link](#players-pages-p) if they don't have it yet. No account. They only ever see their own character. **Edit** and save to add characters who joined the campaign later.
 3. Players see what they qualify for from their saved sheet, and why not for the rest. Refresh the characters first if a sheet was saved before Downtimes existed.
 4. Every roll is the site's (on the server) or the player's own dice, typed in and marked as such.
    Relaxing, busking, a day job, hustling, pick pocket and gambling can be done several times in one go, up to what fits in the time left. Each time has its own roll, gold and Strike. It's one action in the log, so **Undo** takes back all of it.
 5. Gathering information, robbery targets, mid-game scenes and raising an attribute wait in your **Inbox**. Answer, or say no and they get the time back. A robbery is rolled after you allow it. You set how long a scene takes.
 6. **Undo** takes back an action with its time, gold, training and Strike. **Remove a Strike** takes one off at that place.
-7. **Close** stops new actions. The links still show results and answers, and a robbery you allow can still be rolled. Only a downtime nobody has used can be deleted. If you shorten one below what someone has used, they have no time left and keep what they did.
+7. **Close** stops new actions. Players can still see results and answers, and a robbery you allow can still be rolled. Only a downtime nobody has used can be deleted. If you shorten one below what someone has used, they have no time left and keep what they did.
 
 Players get a list of gold, items and proficiencies to put on their own sheet, since D&D Beyond can't be written to.
 

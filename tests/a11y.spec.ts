@@ -1,5 +1,6 @@
 import { test, expect, type Browser, type Locator, type Page, type Route } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import type { PlayerHome } from '../shared/characters/links'
 import type { SavedCharacter } from '../shared/characters/roster'
 import type { DrugError } from '../shared/dm/drugs'
 import { createDrugTracker } from '../shared/dm/drugStore'
@@ -25,7 +26,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/travel', '/dm/lists', '/dm/scrolls', '/no-such-page']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/p', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/travel', '/dm/lists', '/dm/scrolls', '/no-such-page']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -117,6 +118,48 @@ test('Characters page refreshes, marks a failure and fits a small phone', async 
   expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, article, details, form')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
 })
 
+test('A player types their code, and the device remembers it until the code is replaced', async ({ page }) => {
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'
+  const home: PlayerHome = {
+    name: long.slice(0, 40),
+    travel: { stage: 'planning', destination: long.slice(0, 60), hope: '' },
+    downtimes: [{ id: 'd2', title: long.slice(0, 60), place: long.slice(0, 60), open: true, days: 14, left: 9 }, { id: 'd1', title: 'First', place: 'Home', open: false, days: 7, left: 0 }],
+  }
+  let gone = false
+  await page.route('**/api/p/AAAA-BBBB', r => gone ? r.fulfill({ status: 404, json: { statusMessage: 'Gone' } }) : r.fulfill({ json: home }))
+
+  await page.goto('/p')
+  await page.waitForLoadState('networkidle')
+  const code = page.getByLabel('Your code')
+  await code.fill('AAAA')
+  await page.getByRole('button', { name: 'Open my page' }).click()
+  await expect(code).toBeFocused()
+  await expectNoViolations(page)
+  await code.fill('aaaa bbbb')
+  await page.getByRole('button', { name: 'Open my page' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: home.name })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Open First' })).toHaveAttribute('href', '/downtime/d1/AAAA-BBBB')
+  await expectNoViolations(page)
+  const wide = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, section, form, li')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await wide()).toEqual([])
+
+  // Straight back to the page, unless they ask to pick
+  await page.goto('/p')
+  await expect(page).toHaveURL(/\/p\/AAAA-BBBB$/)
+  await page.getByRole('link', { name: 'Use another character' }).click()
+  await expect(page.getByRole('button', { name: /^Forget/ })).toBeVisible()
+  expect(await wide()).toEqual([])
+  await expectNoViolations(page)
+
+  gone = true
+  await page.goto('/p')
+  await expect(page.getByRole('alert')).toHaveText('Gone')
+  await page.goto('/p')
+  await expect(code).toBeVisible()
+  await expect(page).toHaveURL(/\/p$/)
+})
+
 // The real rules behind made-up routes: a player's link and the DM's page share one downtime in memory
 test('Downtime pages: a player acts and asks, the DM answers and undoes, and both fit a small phone', async ({ page }) => {
   const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all-to-see-if-it-wraps'
@@ -148,6 +191,7 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
     await page.setViewportSize({ width: 320, height: 640 })
     expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, article, details, form')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
   }
+  await page.route('**/api/dm/links', r => r.fulfill({ json: { 'axe-ava': 'AAAA-AAAA' } }))
   const size = page.viewportSize()!
   const form = page.locator('form')
 
@@ -221,6 +265,15 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   await page.locator('details > summary').click()
   await expectNoViolations(page)
   await fits()
+  // The player's one link, as a QR code
+  await page.getByRole('button', { name: /^Link for/ }).click()
+  await page.getByRole('menuitem', { name: 'Show QR code' }).click()
+  await expect(page.getByRole('dialog').getByRole('img', { name: /^QR code/ })).toBeVisible()
+  await expect(page.getByRole('dialog').getByText('AAAA-AAAA')).toBeVisible()
+  await expect(page.locator('[aria-hidden=true] main')).toHaveCount(0)
+  await expectNoViolations(page)
+  await fits()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await page.getByLabel('What they find out').fill(long)
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(page.getByText('Nobody is waiting on you.')).toBeVisible()
@@ -407,12 +460,13 @@ test('DM Screen: a Shadow Walk takes a player\'s hope, crosses a Threshold and e
   const party = [{ id: 'axe-ava', name: 'Axe Ava', skills: { survival: 5 } }, { id: 'axe-ben', name: long.slice(0, 40), skills: null }]
   const t = createTravel({ storage: fakeVersionedStorage(), party: async () => party, newId: () => `axe${++ids}`, now: () => `${++ids}` })
   for (const name of ['Axe Home', long.slice(0, 60)]) await t.change('c01', { rev: (await t.view('c01')).rev, action: { type: 'savePlace', place: { name, tier: 1, kind: 'location', visited: [] } } })
-  const token = (await t.view('c01')).tokens['axe-ava']!
+  const token = (await t.view('c01').then(() => t.tokenOf('axe-ava')))
   const answer = async (r: Route, run: () => Promise<object>) => {
     try { await r.fulfill({ json: await run() }) }
     catch (e) { await r.fulfill({ status: (e as DmError).status ?? 500, json: { statusMessage: (e as Error).message } }) }
   }
   await context.route('**/api/dm/lists', r => r.fulfill({ json: [] }))
+  await context.route('**/api/dm/links', r => r.fulfill({ json: { 'axe-ava': 'AAAA-AAAA', 'axe-ben': 'BBBB-BBBB' } }))
   await context.route('**/api/dm/travel/c01', r => answer(r, () => r.request().method() === 'POST' ? t.change('c01', r.request().postDataJSON()) : t.view('c01')))
   await context.route(`**/api/travel/${token}`, r => answer(r, () => r.request().method() === 'POST' ? t.sendHope(token, r.request().postDataJSON()) : t.playerView(token)))
   const size = page.viewportSize()!

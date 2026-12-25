@@ -44,8 +44,6 @@ const qr = ref('')
 onMounted(async () => {
   if (!isRoomCode(code)) return
   watchRoom()
-  // Loaded only here
-  const QRCode = await import('qrcode')
-  qr.value = await QRCode.toDataURL(joinUrl, { width: 320, margin: 2 })
+  qr.value = await qrImage(joinUrl)
 })
 </script>
