@@ -72,6 +72,8 @@ export interface Sheet {
   advantages: { on: string, when: string }[]
   /** Damage types and conditions, like `poison` and `poisoned`. */
   immunities: string[]
+  /** Damage types they take half of, like `fire`. `when` is as in `advantages`. Missing on older saves. */
+  resistances?: { to: string, when: string }[]
   coins: { cp: number, sp: number, ep: number, gp: number, pp: number }
   items: { name: string, quantity: number, equipped: boolean, attuned: boolean }[]
 }
@@ -115,6 +117,8 @@ interface RawSheet {
   modifiers: Partial<Record<'race' | 'class' | 'background' | 'feat' | 'item' | 'condition', Modifier[]>>
   optionalClassFeatures?: { affectedClassFeatureId?: number | null }[]
   characterValues?: { typeId: number, valueId: string | number | null, value: unknown }[]
+  /** Defenses a player added by hand. Type 2 is damage. */
+  customDefenseAdjustments?: { type: number, adjustmentId: number }[] | null
   customProficiencies?: { type: number, name: string, proficiencyLevel?: number | null }[]
   classSpells?: { characterClassId: number, spells?: RawSpell[] | null }[] | null
   spells?: Partial<Record<'race' | 'class' | 'background' | 'feat' | 'item', RawSpell[] | null>> | null
@@ -185,6 +189,12 @@ const HAND_PROFICIENCY: Record<number, Proficiency> = { 1: 0, 2: 0.5, 3: 1, 4: 2
 const SCORE_NOTES = /^(?:\+\d to (?:score maximum|maximum score)|(?:your maximum is now|maximum of) \d+.*|can't be an ability score you already increased.*|that you do not have saving throw proficiency in\.?|if not already higher)$/i
 const SCORE_CAP = /^(?:your maximum is now|maximum of) (\d+)/i
 
+// D&D Beyond's ids for a resistance or immunity added by hand, which comes with no name. The plain
+// damage types only: the rest are one-off wordings from old monsters and items.
+const DAMAGE = ['bludgeoning', 'piercing', 'slashing', 'lightning', 'thunder', 'poison', 'cold', 'radiant', 'fire', 'necrotic', 'acid', 'psychic']
+const HAND_RESISTANCE: Record<number, string> = { ...Object.fromEntries(DAMAGE.map((d, i) => [1 + i, d])), 47: 'force', 53: 'all' }
+const HAND_IMMUNITY: Record<number, string> = { ...Object.fromEntries(DAMAGE.map((d, i) => [17 + i, d])), 48: 'force' }
+
 const sum = (numbers: number[]) => numbers.reduce((a, b) => a + b, 0)
 const unique = (words: string[]) => [...new Set(words)].sort((a, b) => a.localeCompare(b))
 
@@ -254,6 +264,16 @@ export function readSheet(input: unknown): Sheet {
   const toolMods = mods.filter(m => m.type === 'proficiency' && m.entityTypeId === TOOL_TYPE).map(m => m.friendlySubtypeName ?? m.subType)
   const withExpertise = (names: string[]) => unique(names).map(name => ({ name, expertise: expert.has(name) }))
 
+  const handDefenses = (ids: Record<number, string>) => (raw.customDefenseAdjustments ?? [])
+    .filter(d => d.type === 2)
+    .map(d => ids[d.adjustmentId])
+    .filter(d => d !== undefined)
+  // The same resistance often comes from two places, like a species and an item
+  const resistances = new Map([
+    ...mods.filter(m => m.type === 'resistance').map(m => ({ to: m.subType, when: m.restriction ?? '' })),
+    ...handDefenses(HAND_RESISTANCE).map(to => ({ to, when: '' })),
+  ].map(r => [`${r.to}|${r.when}`, r]))
+
   const modifiers = ABILITIES.map(a => abilities[a].modifier)
   const spells = knownSpells(raw)
   const [str, dex] = modifiers as [number, number]
@@ -299,7 +319,8 @@ export function readSheet(input: unknown): Sheet {
     spells: spells.map(({ name, level, prepared, spellbook }) => ({ name, level, prepared, spellbook })),
     languages: unique([...named('language'), ...custom.filter(p => p.type === 3).map(p => p.name)]),
     advantages: mods.filter(m => m.type === 'advantage').map(m => ({ on: m.subType, when: m.restriction ?? '' })),
-    immunities: unique(always.filter(m => m.type === 'immunity').map(m => m.subType)),
+    immunities: unique([...always.filter(m => m.type === 'immunity').map(m => m.subType), ...handDefenses(HAND_IMMUNITY)]),
+    resistances: [...resistances.values()].sort((a, b) => a.to.localeCompare(b.to)),
     coins: { cp: 0, sp: 0, ep: 0, gp: 0, pp: 0, ...raw.currencies },
     items: (raw.inventory ?? []).map(i => ({ name: i.definition.name, quantity: i.quantity ?? 1, equipped: !!i.equipped, attuned: !!i.isAttuned })),
   }

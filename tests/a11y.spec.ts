@@ -379,6 +379,34 @@ test('DM Screen: the drug tracker doses, calls for saves, undoes and fits a smal
   await expect(page.getByRole('button', { name: 'Save drug' })).toHaveCount(0)
 })
 
+test('DM Screen: player characters fold out with their stats, link to D&D Beyond and fit a small phone', async ({ page }) => {
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'
+  const mod = (type: string, subType: string, restriction = '') => ({ type, subType, restriction })
+  const person = (id: number, name: string, sheet: SavedCharacter['sheet']): SavedCharacter => ({
+    character: { id: `axe-${id}`, name, avatar: { species: 'human', cls: 'bard', skin: 0, hair: 0 }, con: 2, str: 2, sleight: 2, deception: 2, performance: 2, insight: 2, passivePerception: 12, passiveInsight: 12, prof: 3, poisonAdvantage: false, poisonImmune: false },
+    campaign: 'c01', sheet, sheetAt: null, changes: null, error: null, addedAt: '2026-01-01T12:00:00.000Z',
+  })
+  const ava = testSheet(1, 'Axe Ava', { modifiers: { race: [mod('resistance', 'fire'), mod('resistance', 'cold', long), mod('advantage', 'saving-throws', 'against being Charmed'), mod('proficiency', 'wisdom-saving-throws')] } })
+  await page.route('**/api/tavern/characters', r => r.fulfill({ json: [person(1, 'Axe Ava', ava), person(2, long.slice(0, 40), { ...testSheet(2, 'Axe Ben'), resistances: undefined }), person(3, 'Axe Cy', null)] }))
+  await page.request.get('/auth/dev')
+  await page.goto('/dm')
+  const link = page.getByRole('link', { name: /^Axe Ava/ })
+  await expect(page.getByRole('heading', { name: 'Player characters' })).toBeVisible()
+  await expect(link).toBeHidden()
+  await page.getByText('3 characters').click()
+  await expect(link).toHaveAttribute('href', 'https://www.dndbeyond.com/characters/1')
+  await expect(link).toHaveAttribute('target', '_blank')
+  await expect(link).toHaveCSS('cursor', 'pointer')
+  await expect(page.getByText('Save +5')).toHaveCount(1)
+  await expect(page.getByText('Perception 12, Investigation 12, Insight 12').first()).toBeVisible()
+  await expect(page.getByText(`Cold (${long}), Fire`)).toBeVisible()
+  await expect(page.getByText('Advantage on saves: against being Charmed')).toBeVisible()
+  await expect(page.getByText('to see their resistances')).toHaveCount(1)
+  await expectNoViolations(page)
+  await page.setViewportSize({ width: 320, height: 640 })
+  expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, section, details, li, dl, dl > div')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
+})
+
 /** Answers a DM Screen tool's routes from memory, so nothing saved is touched. */
 async function routeCollection(page: Page, name: string, items: ReturnType<typeof createLists> | ReturnType<typeof createOwnSpells>) {
   await page.route(new RegExp(`/api/dm/${name}`), async (r) => {

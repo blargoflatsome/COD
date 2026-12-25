@@ -55,6 +55,11 @@ export function changesBetween(before: Numbers, after: Numbers): string[] {
   gainedAndLost(named(was), named(now), out)
   gainedAndLost(was.languages, now.languages, out)
   gainedAndLost(was.immunities.map(i => `${i} immunity`), now.immunities.map(i => `${i} immunity`), out)
+  // Not on sheets saved before they were read, so there's nothing to compare
+  if (was.resistances && now.resistances) {
+    const words = (sheet: Sheet) => sheet.resistances!.map(r => `${r.to} resistance${r.when ? ` (${r.when})` : ''}`)
+    gainedAndLost(words(was), words(now), out)
+  }
   for (const c of ['pp', 'gp', 'ep', 'sp', 'cp'] as const) arrow(c, was.coins[c], now.coins[c])
 
   const [had, has] = [countItems(was), countItems(now)]

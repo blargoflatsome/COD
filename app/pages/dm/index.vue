@@ -13,6 +13,7 @@
         </UCard>
       </li>
     </ul>
+    <DmPlayers :campaigns="campaignItems" />
     <DmListButtons />
   </DmPage>
 </template>
@@ -22,4 +23,7 @@ import { DM_TOOLS } from '~/utils/dm/tools'
 
 // The DM's tools for running a session. Add one in app/utils/dm/tools.ts.
 definePageMeta({ navigation: false })
+
+const { data: campaigns } = await useAsyncData('campaigns', () => queryCollection('campaigns').order('order', 'ASC').all())
+const campaignItems = computed(() => (campaigns.value ?? []).map(c => ({ label: c.name, value: c.slug })))
 </script>
