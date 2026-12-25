@@ -1,5 +1,5 @@
 import type { RosterStorage } from '../shared/characters/roster'
-import type { VersionedStorage } from '../shared/dm/drugStore'
+import type { VersionedStorage } from '../shared/dm/undoStore'
 
 /** Nitro's storage, kept in a Map the test can look into. */
 export const fakeStorage = (data: Map<string, unknown>): RosterStorage => ({

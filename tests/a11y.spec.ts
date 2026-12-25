@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Browser, type Locator, type Page, type Route } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { SavedCharacter } from '../shared/characters/roster'
 import type { DrugError } from '../shared/dm/drugs'
@@ -6,6 +6,7 @@ import { createDrugTracker } from '../shared/dm/drugStore'
 import type { DmError } from '../shared/dm/error'
 import { createLists } from '../shared/dm/lists'
 import { createOwnSpells } from '../shared/dm/ownSpells'
+import { createTravel } from '../shared/dm/travelStore'
 import { createDowntimes } from '../shared/downtime/store'
 import { fakeStorage, fakeVersionedStorage } from './fakeStorage'
 import { testSheet } from './testSheet'
@@ -24,7 +25,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/lists', '/dm/scrolls']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/travel', '/dm/lists', '/dm/scrolls']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -377,6 +378,93 @@ test('DM Screen: the drug tracker doses, calls for saves, undoes and fits a smal
   await page.getByRole('button', { name: 'Save drug' }).click()
   await expect(page.getByRole('alert')).toContainText('another device')
   await expect(page.getByRole('button', { name: 'Save drug' })).toHaveCount(0)
+})
+
+// The real rules behind made-up routes: the DM's page and a player's link share one tracker in memory
+test('DM Screen: a Shadow Walk takes a player\'s hope, runs to Arrival and a camp, and both pages fit a small phone', async ({ page, context }) => {
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'
+  const paragraph = `${'It goes on and on. '.repeat(12)}${long}`
+  let ids = 0
+  const party = [{ id: 'axe-ava', name: 'Axe Ava', skills: { survival: 5 } }, { id: 'axe-ben', name: long.slice(0, 40), skills: null }]
+  const t = createTravel({ storage: fakeVersionedStorage(), party: async () => party, newId: () => `axe${++ids}`, now: () => `${++ids}` })
+  for (const name of ['Axe Home', long.slice(0, 60)]) await t.change('c01', { rev: (await t.view('c01')).rev, action: { type: 'savePlace', place: { name, tier: 1, kind: 'location', visited: [] } } })
+  const token = (await t.view('c01')).tokens['axe-ava']!
+  const answer = async (r: Route, run: () => Promise<object>) => {
+    try { await r.fulfill({ json: await run() }) }
+    catch (e) { await r.fulfill({ status: (e as DmError).status ?? 500, json: { statusMessage: (e as Error).message } }) }
+  }
+  await context.route('**/api/dm/lists', r => r.fulfill({ json: [] }))
+  await context.route('**/api/dm/travel/c01', r => answer(r, () => r.request().method() === 'POST' ? t.change('c01', r.request().postDataJSON()) : t.view('c01')))
+  await context.route(`**/api/travel/${token}`, r => answer(r, () => r.request().method() === 'POST' ? t.sendHope(token, r.request().postDataJSON()) : t.playerView(token)))
+  const size = page.viewportSize()!
+  const fits = async (p: Page) => {
+    await p.setViewportSize({ width: 320, height: 640 })
+    expect(await p.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, section, details, form, li')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
+    await p.setViewportSize(size)
+  }
+  const check = async (p: Page) => {
+    await p.evaluate(() => window.scrollTo(0, 0))
+    await expectNoViolations(p)
+    await fits(p)
+  }
+
+  const player = await context.newPage()
+  await player.goto(`/travel/${token}`)
+  await player.getByRole('textbox').fill(paragraph)
+  await player.getByRole('button', { name: 'Send to the DM' }).click()
+  await expect(player.getByText('Sent. You can change it')).toBeVisible()
+  await check(player)
+
+  await page.request.get('/auth/dev')
+  await page.goto('/dm/travel')
+  await expect(page.getByLabel('What Axe Ava hopes for')).toHaveValue(paragraph)
+  await page.getByRole('combobox', { name: 'To', exact: true }).click()
+  await page.getByRole('option', { name: long.slice(0, 60) }).click()
+  await page.getByRole('checkbox', { name: /Detailed records/ }).click()
+  await expect(page.getByText('DC 15, Cohesion +2')).toBeVisible()
+  await expect(page.locator('[aria-hidden=true] main')).toHaveCount(0)
+  await check(page)
+  // Typed and then straight to Set out: the hope still gets saved first
+  await page.getByLabel(`What ${long.slice(0, 40)} hopes for`).fill('Quiet')
+  await page.getByRole('button', { name: 'Set out' }).click()
+  await expect(page.getByRole('heading', { name: /^Shift 1, to/ })).toBeFocused()
+  expect((await t.view('c01')).state.walk!.hopes['axe-ben']).toBe('Quiet')
+
+  await page.getByRole('button', { name: 'Pass: Scout Ahead' }).click()
+  await expect(page.getByRole('button', { name: 'Pass: Forage / Hunt' })).toBeDisabled()
+  await page.getByRole('combobox', { name: 'Who leads' }).click()
+  await page.getByRole('option', { name: 'Axe Ava' }).click()
+  // DC 13, less 2 Cohesion and 5 Survival
+  await expect(page.getByText('They need 6 or more on the d20.')).toBeVisible()
+  await page.getByRole('button', { name: 'Failure' }).click()
+  await expect(page.getByRole('heading', { name: /^Shift 2, to/ })).toBeFocused()
+  await page.getByLabel('What manifested').fill(paragraph)
+  await page.getByLabel('A Haven\'s name').fill('Axe Inn')
+  await page.getByRole('button', { name: 'Add Haven' }).click()
+  await expect(page.getByText('Haven: Axe Inn')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pass: Scout Ahead' })).toBeDisabled()
+  await check(page)
+
+  // The player's page catches up by itself
+  await expect(player.getByText('Shift 2. 0 of 3 successes.')).toBeVisible({ timeout: 30_000 })
+  await expect(player.locator('s', { hasText: 'Scout Ahead' })).toBeVisible()
+  await check(player)
+
+  await page.getByRole('button', { name: 'End the walk' }).click()
+  await page.getByRole('button', { name: 'Failure' }).click()
+  await page.getByRole('button', { name: 'Rest anyway' }).click()
+  await page.getByRole('button', { name: 'Pass', exact: true }).click()
+  await expect(page.getByText('Everyone gains 2 Exhaustion.')).toBeVisible()
+  await check(page)
+  await page.getByRole('button', { name: 'Save the trip' }).click()
+  await expect(page.getByRole('heading', { name: 'Plan the walk' })).toBeFocused()
+
+  await page.getByRole('tab', { name: 'Trip log' }).click()
+  await page.locator('details > summary').first().click()
+  await check(page)
+  await page.getByRole('tab', { name: 'Places' }).click()
+  await page.getByRole('button', { name: 'Edit Axe Inn' }).click()
+  await check(page)
 })
 
 test('DM Screen: player characters fold out with their stats, link to D&D Beyond and fit a small phone', async ({ page }) => {

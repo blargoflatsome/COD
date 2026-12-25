@@ -1,5 +1,5 @@
 // Saves a DM Screen tool's own things (random lists, spells), all together under one key.
-import type { VersionedStorage } from './drugStore'
+import type { VersionedStorage } from './undoStore'
 import { DmError } from './error'
 
 /** What a saved thing has besides its own fields. */

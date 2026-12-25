@@ -42,6 +42,9 @@ export function niceDate(s: string, long = false) {
     : { weekday: 'short', month: 'short', day: 'numeric' })
 }
 
+/** With the year, for things kept a long time. */
+export const longDate = (s: string) => parseDate(s).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+
 export function datesIn(ym: string) {
   const [y, m] = ym.split('-').map(Number) as [number, number]
   const n = new Date(y, m, 0).getDate()

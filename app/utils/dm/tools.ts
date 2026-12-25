@@ -39,6 +39,12 @@ export const DM_TOOLS: DmTool[] = [
     to: '/dm/arena',
   },
   {
+    name: 'Shadow Walk tracker',
+    about: 'Run a trip Shift by Shift with your players\' hopes, and keep where they\'ve been.',
+    icon: 'i-lucide-footprints',
+    to: '/dm/travel',
+  },
+  {
     name: 'Random lists',
     about: 'Make your own lists, then pull a random item with the buttons below.',
     icon: 'i-lucide-list',

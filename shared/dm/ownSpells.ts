@@ -1,6 +1,6 @@
 // Spells the DM adds to the Spell Scroll generator.
 import { createCollection, type Saved } from './collection'
-import type { VersionedStorage } from './drugStore'
+import type { VersionedStorage } from './undoStore'
 import { DmError } from './error'
 import { SCHOOLS, SCROLLS, type SpellFacts } from './scrolls'
 

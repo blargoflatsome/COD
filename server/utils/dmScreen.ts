@@ -1,24 +1,35 @@
 // The DM Screen's saved data (Netlify Blobs, .data/dmscreen in dev). Each tool keeps its own keys,
-// starting with the tool's name. Everything here is for the DM only: every route needs requireAdmin.
+// starting with the tool's name. Every route needs requireAdmin, except a player's own travel link.
 import type { H3Event } from 'h3'
 import { createDrugTracker } from '#shared/dm/drugStore'
 import { DmError } from '#shared/dm/error'
 import { createLists } from '#shared/dm/lists'
 import { createOwnSpells } from '#shared/dm/ownSpells'
+import { createTravel } from '#shared/dm/travelStore'
+
+/** The characters in a campaign. */
+const partyOf = async (campaign: string) => (await roster().list()).filter(c => c.campaign === campaign)
 
 const drugTracker = () => createDrugTracker({
   storage: versionedStorage('dmscreen'),
-  party: async campaign => (await roster().list())
-    .filter(c => c.campaign === campaign)
-    .map(({ character: { id, name } }) => ({ id, name })),
+  party: async campaign => (await partyOf(campaign)).map(({ character: { id, name } }) => ({ id, name })),
   newId,
+})
+const travelTracker = () => createTravel({
+  storage: versionedStorage('dmscreen'),
+  party: async campaign => (await partyOf(campaign)).map(({ character: { id, name }, sheet }) => ({
+    id,
+    name,
+    skills: sheet && Object.fromEntries(Object.entries(sheet.skills).map(([skill, { bonus }]) => [skill, bonus])),
+  })),
+  newId,
+  now: () => new Date().toISOString(),
 })
 const randomLists = () => createLists({ storage: versionedStorage('dmscreen'), newId })
 const ownSpells = () => createOwnSpells({ storage: versionedStorage('dmscreen'), newId })
 
-/** A DM-only route. The tools' own errors reach the page as messages. */
-const defineDmHandler = <T>(run: (event: H3Event) => Promise<T>) => defineEventHandler(async (event) => {
-  await requireAdmin(event)
+/** The tools' own errors reach the page as messages. */
+const defineToolHandler = <T>(run: (event: H3Event) => Promise<T>) => defineEventHandler(async (event) => {
   try {
     return await run(event)
   }
@@ -26,6 +37,12 @@ const defineDmHandler = <T>(run: (event: H3Event) => Promise<T>) => defineEventH
     if (e instanceof DmError) throw createError({ statusCode: e.status, statusMessage: e.message, message: e.message })
     throw e
   }
+})
+
+/** A DM-only route. */
+const defineDmHandler = <T>(run: (event: H3Event) => Promise<T>) => defineToolHandler(async (event) => {
+  await requireAdmin(event)
+  return await run(event)
 })
 
 /** A DM-only drug tracker route. */
@@ -39,3 +56,11 @@ export const defineListsHandler = <T>(run: (lists: ReturnType<typeof randomLists
 /** A DM-only route for the DM's own spells. */
 export const defineSpellsHandler = <T>(run: (spells: ReturnType<typeof ownSpells>, event: H3Event) => Promise<T>) =>
   defineDmHandler(event => run(ownSpells(), event))
+
+/** A DM-only travel tracker route. */
+export const defineTravelHandler = <T>(run: (t: ReturnType<typeof travelTracker>, campaign: string, event: H3Event) => Promise<T>) =>
+  defineDmHandler(event => run(travelTracker(), getRouterParam(event, 'campaign') ?? '', event))
+
+/** A player's travel route. Their private link only reaches their own character. */
+export const definePlayerTravelHandler = <T>(run: (t: ReturnType<typeof travelTracker>, token: string, event: H3Event) => Promise<T>) =>
+  defineToolHandler(event => run(travelTracker(), getRouterParam(event, 'token') ?? '', event))
