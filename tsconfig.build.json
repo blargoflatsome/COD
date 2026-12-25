@@ -1,0 +1,10 @@
+{
+  // tsconfig.json for `nuxt build` / `nuxt generate`: the types the build just wrote (see nuxt.config.ts)
+  "files": [],
+  "references": [
+    { "path": "./.nuxt-build/tsconfig.app.json" },
+    { "path": "./.nuxt-build/tsconfig.server.json" },
+    { "path": "./.nuxt-build/tsconfig.shared.json" },
+    { "path": "./.nuxt-build/tsconfig.node.json" }
+  ]
+}

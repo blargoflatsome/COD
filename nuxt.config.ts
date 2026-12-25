@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import tailwind from '@tailwindcss/vite'
 
 // `nuxt build` / `nuxt generate` use their own folder and content database, so a build never
@@ -38,9 +39,17 @@ export default defineNuxtConfig({
     ],
   },
   typescript: {
-    // Not in dev: the checkers run inside the dev server and took it to 6-8 GB of memory after edits and
-    // restarts. The editor, `npm run typecheck`, builds and GitHub's check still show type errors.
-    typeCheck: 'build',
+    // Builds run their own check (hooks, below). Not in dev: the checkers run inside the dev server and took
+    // it to 6-8 GB of memory after edits and restarts. The editor, `npm run typecheck`, builds and GitHub's
+    // check still show type errors.
+    typeCheck: false,
+  },
+  hooks: {
+    // Type-check a build against the types it just wrote. Nuxt's own check (typeCheck: 'build') follows
+    // tsconfig.json to .nuxt, which a build doesn't refresh: it can be out of date or hold dev-only types.
+    'build:done': () => {
+      if (isBuild) execSync('npx vue-tsc -b tsconfig.build.json', { stdio: 'inherit' })
+    },
   },
   ui: {
     // The site is always dark: no light mode or colour-mode switching
