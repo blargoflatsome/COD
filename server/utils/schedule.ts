@@ -86,7 +86,21 @@ export async function getOwner(key: unknown): Promise<Owner | null> {
   if (!ownerKeyOk(key)) return null
   return (await store().getItem<Owner>(`owner:${key}`)) ?? { events: [], people: [] }
 }
-export const saveOwner = (key: string, o: Owner) => store().setItem(`owner:${key}`, o)
+
+/** Changes the DM's list. If someone else saved it meanwhile, `change` runs again on what they saved, so it may run more than once. */
+export async function changeOwner<T>(key: unknown, change: (o: Owner) => T): Promise<T | null> {
+  if (!ownerKeyOk(key)) return null
+  const storage = versionedStorage('partyfinder')
+  for (let tries = 0; tries < 10; tries++) {
+    // A short, uneven wait, so two saves don't keep running into each other
+    if (tries) await new Promise(done => setTimeout(done, Math.random() * 50 * tries))
+    const { value, tag } = await storage.read(`owner:${key}`)
+    const o = value as Owner | null ?? { events: [], people: [] }
+    const result = change(o)
+    if (await storage.write(`owner:${key}`, o, tag)) return result
+  }
+  throw createError({ statusCode: 503, statusMessage: 'Too many people saved at once. Try again.' })
+}
 
 // Find someone on the list by name (any case), or add them
 export function rosterPerson(o: Owner, name: string, isHost = false) {
@@ -131,17 +145,17 @@ function allDates(ym: string) {
 // After someone saves, remember their days on the DM's list for next time
 export async function rememberDays(ev: ScheduleEvent, person: Person, r: ScheduleResponse) {
   if (!ev.ownerKey || !person.rosterId) return
-  const o = await getOwner(ev.ownerKey)
-  const p = o?.people.find(x => x.id === person.rosterId)
-  if (!o || !p) return
-  const kept = Object.entries(p.days).filter(([d]) => !ev.months.includes(d.slice(0, 7)))
-  p.days = { ...Object.fromEntries(kept), ...r.days }
-  // Keep only the last 6 months of answers
-  p.months = [...new Set([...p.months, ...ev.months])].sort().slice(-6)
-  p.days = Object.fromEntries(Object.entries(p.days).filter(([d]) => p.months.includes(d.slice(0, 7))))
-  p.note = r.note
-  p.savedAt = r.savedAt
-  await saveOwner(ev.ownerKey, o)
+  await changeOwner(ev.ownerKey, (o) => {
+    const p = o.people.find(x => x.id === person.rosterId)
+    if (!p) return
+    const kept = Object.entries(p.days).filter(([d]) => !ev.months.includes(d.slice(0, 7)))
+    p.days = { ...Object.fromEntries(kept), ...r.days }
+    // Keep only the last 6 months of answers
+    p.months = [...new Set([...p.months, ...ev.months])].sort().slice(-6)
+    p.days = Object.fromEntries(Object.entries(p.days).filter(([d]) => p.months.includes(d.slice(0, 7))))
+    p.note = r.note
+    p.savedAt = r.savedAt
+  })
 }
 
 export const getResponse = (id: string, token: string) => store().getItem<ScheduleResponse>(respKey(id, token))
