@@ -232,7 +232,6 @@ async function load() {
   topic.value = data.value.ntfyTopic
 }
 
-let timer: ReturnType<typeof setInterval> | undefined
 onMounted(async () => {
   lastSeen.value = local.get<string | null>(seenKey, null)
   hostUrl.value = hostLink(id, key)
@@ -248,22 +247,17 @@ onMounted(async () => {
     loadError.value = errorText(e)
   }
   loading.value = false
-
-  // Check for new answers every 30 seconds while the page is open
-  timer = setInterval(async () => {
-    if (document.hidden || !data.value) return
-    try {
-      const fresh = await $fetch<HostData>(api)
-      if (fresh.lastChangeAt !== data.value.lastChangeAt) {
-        data.value = fresh
-        say('New availability came in', 'success')
-        local.set(seenKey, new Date().toISOString())
-      }
-    }
-    catch { /* try again next time */ }
-  }, 30000)
 })
-onBeforeUnmount(() => clearInterval(timer))
+
+// Checks for new answers while the page is open. A failed check waits for the next one
+usePoll(async () => {
+  if (!data.value) return
+  const fresh = await $fetch<HostData>(api).catch(() => null)
+  if (!fresh || fresh.lastChangeAt === data.value.lastChangeAt) return
+  data.value = fresh
+  say('New availability came in', 'success')
+  local.set(seenKey, new Date().toISOString())
+}, () => 30)
 
 async function addPlayer() {
   const name = newName.value.trim()

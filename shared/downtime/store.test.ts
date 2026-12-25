@@ -164,6 +164,15 @@ describe('training', () => {
     await answer(ask.id, { answer: 'Fine' })
     expect(await act({ action: 'attribute', project: ask.project!.id, days: 6 })).toMatchObject({ status: 'done', result: 'Raise Strength: finished!' })
   })
+
+  it('an attribute can be raised again, but only one time at once', async () => {
+    const { act, answer } = await start({ days: 120 })
+    const first = await act({ action: 'attribute', pick: 'Strength', note: 'Lifting', days: 56 })
+    await answer(first.id, { answer: 'Fine' })
+    const second = await act({ action: 'attribute', pick: 'Strength', note: 'Lifting more', days: 7 })
+    await answer(second.id, { answer: 'Fine' })
+    await expect(act({ action: 'attribute', pick: 'Strength', note: 'Even more', days: 7 })).rejects.toThrow('already started')
+  })
 })
 
 describe('who qualifies', () => {
@@ -343,6 +352,15 @@ describe('asking the DM', () => {
     await expect(finish(e.id, { dice: [20, 20] })).rejects.toThrow()
     await answer(e.id, { answer: 'It\'s in the vault' })
     expect(await finish(e.id, { dice: [15, 18] })).toMatchObject({ answer: 'It\'s in the vault', result: 'You got away with an item worth 200 gp.', strike: null })
+  })
+  it('a robbery allowed after the downtime is closed can still be rolled, but a pit fight can\'t go on', async () => {
+    const { id, act, answer, finish } = await start()
+    const robbery = await act({ action: 'robbery', note: 'The crown' })
+    const fight = await act({ action: 'pit', pick: 'basic' })
+    await dt.edit(id, { open: false })
+    await answer(robbery.id, { answer: 'It\'s in the vault' })
+    expect(await finish(robbery.id, { dice: [15, 18] })).toMatchObject({ status: 'done', result: 'You got away with an item worth 200 gp.' })
+    await expect(finish(fight.id, { back: true })).rejects.toThrow('This downtime is over.')
   })
   it('a no gives the time back', async () => {
     const { act, answer, view } = await start()

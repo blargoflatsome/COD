@@ -37,7 +37,7 @@
         </UFormField>
       </UCard>
 
-      <div class="fixed inset-x-0 bottom-0 z-40 border-t border-default bg-default/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
+      <div class="bottom-bar fixed inset-x-0 bottom-0 z-40 border-t border-default bg-default/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
         <UContainer class="flex items-center justify-between gap-3 py-3">
           <span class="text-sm text-muted" aria-live="polite">{{ status }}</span>
           <UButton color="secondary" size="lg" label="Save" :loading="saving" :disabled="!dirty && !!savedAt" @click="save" />
@@ -71,9 +71,10 @@ const saving = ref(false)
 const backLink = ref('')
 const prefilled = ref(false)
 
-const status = computed(() => dirty.value ? 'Unsaved changes' : savedAt.value ? `Saved ${timeAgo(savedAt.value)}` : 'Not saved yet')
+const status = computed(() => saving.value ? 'Saving…' : dirty.value ? 'Unsaved changes' : savedAt.value ? `Saved ${timeAgo(savedAt.value)}` : 'Not saved yet')
 
 onMounted(async () => {
+  window.addEventListener('beforeunload', guard)
   try {
     const r = await $fetch<PlayerInfo>(`/api/schedule/p/${id}/${token}`)
     info.value = r
@@ -95,13 +96,12 @@ onMounted(async () => {
     loadError.value = errorText(e)
   }
   loading.value = false
-  window.addEventListener('beforeunload', guard)
 })
 onBeforeUnmount(() => window.removeEventListener('beforeunload', guard))
-onBeforeRouteLeave(() => !dirty.value || window.confirm('You have unsaved changes. Leave anyway?'))
+onBeforeRouteLeave(() => !(dirty.value || saving.value) || window.confirm('You have unsaved changes. Leave anyway?'))
 
 function guard(e: BeforeUnloadEvent) {
-  if (dirty.value) e.preventDefault()
+  if (dirty.value || saving.value) e.preventDefault()
 }
 
 function cell(date: string): Cell {
@@ -140,13 +140,15 @@ function clearAll() {
 
 async function save() {
   saving.value = true
+  // Before the wait, so a day tapped while it's saving still counts as unsaved
+  dirty.value = false
   try {
     const r = await $fetch<{ savedAt: string }>(`/api/schedule/p/${id}/${token}`, { method: 'PUT', body: { days: days.value, note: note.value } })
     savedAt.value = r.savedAt
-    dirty.value = false
     say(info.value?.isHost ? 'Your days are saved' : 'Saved! Your DM has been told.', 'success')
   }
   catch (e) {
+    dirty.value = true
     say(errorText(e), 'error')
   }
   saving.value = false

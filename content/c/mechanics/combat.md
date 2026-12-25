@@ -5,7 +5,7 @@ Homebrew mechanics are labeled with **(HB)**
 1) Each player and NPC rolls Initiative per usual.
 2) This determines Ally Actions vs Enemy Actions.
 3) Any player/Ally may act during an Ally Action, but none may act more than once during a round. (unless a special ability allows it.)
-4) Any Enemy may act during a Enemy Action, but none may act more than once during a round. (unless a special ability allows it.)
+4) Any Enemy may act during an Enemy Action, but none may act more than once during a round. (unless a special ability allows it.)
 
 ## Attack Action Options
 
@@ -97,7 +97,7 @@ You lose these benefits if you have the Incapacitated condition or if your Speed
 ---
 
 ### Disarm (HB)
-`Make an Attack Rull to initiate`
+`Make an Attack Roll to initiate`
 
 You may use an Action to disarm your target. You must first succeed on an Attack Roll causing your target to make a Strength or Dexterity Save.
 
@@ -171,7 +171,7 @@ Deal bludgeoning damage →
 `Athletics or Acrobatics vs Target's Acrobatics`
 Creature must be Two Or More Size Categories Larger
 
-**Success** Move onto the targets space. You move with the target and have **Advantage** on attack rolls against it. 
+**Success** Move onto the target's space. You move with the target and have **Advantage** on attack rolls against it. 
 
 Movement on the target is treated as difficult terrain.
 
@@ -203,7 +203,7 @@ That extra attack must be made with a **different Light weapon**, and you don't 
 - **Damage:** 1d4  
 - **Range:** 20/60 ft  
 - DM may treat object as a similar weapon
-- Some Feets may modify these rules.
+- Some Feats may modify these rules.
 
 ---
 

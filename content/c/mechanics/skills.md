@@ -3,7 +3,7 @@ One player may aid another player making a skill check. This gives the player ma
 
 **Example**
 
-A player proficient in Deception may attempt to aid a player making a Persuade skill check by using their skill in lying to quickly back up the player persuading. Providing cover stories should their attempt draw scrutiny they were unprepare for. Alternatively a player who is also proficient in Persuasion may just help lay it on thick.
+A player proficient in Deception may attempt to aid a player making a Persuade skill check by using their skill in lying to quickly back up the player persuading. Providing cover stories should their attempt draw scrutiny they were unprepared for. Alternatively a player who is also proficient in Persuasion may just help lay it on thick.
 
 ## Critical Success or Failure
 Per the book Crits/Fumbles do not impact skill checks. That is lame. If you do not have any chance to succeed, I simply won't let you roll for it. If I DO allow a roll then a Crit will succeed and a Fumble will fail. Often spectacularly.
@@ -30,7 +30,7 @@ A skill check has failed and there is not time for another player to **Try Again
 - You have failed your Athletics check to hold the gate open, meaning it will fall and trap everyone inside. You can try again, but you will suffer exhaustion. A different player may try to help in order to grant advantage but the gate will fully close if you fail.
 
 ## Target Success/Failures
-A difficult action is being attempted. A target number of successes is set and the player will continue making skill checks until they acheive that target number. Optionally a failure counter can also be set, where if they fail a number of times before succeeding a number of times the challenge is lost.
+A difficult action is being attempted. A target number of successes is set and the player will continue making skill checks until they achieve that target number. Optionally a failure counter can also be set, where if they fail a number of times before succeeding a number of times the challenge is lost.
 
 **Example**
 

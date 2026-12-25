@@ -9,8 +9,8 @@ Cassian was a defense lawyer who passed the threshold to be absolved of his guil
 Cassian also leads an organization known as The Ledger. A sort of bounty hunter/karmic justice group that ensures moral judgement reaches those skilled at escaping the law.
 
 ## Character Relations
-Greeted the party in his tower before it was interupted by a strange figure in dark robes wielding psionic power. During the attack his life was saved by the combined efforts of Beef, Tofu, and Bob. Bob discovered his power to heal but the wound refused to bind, while Beef and Tofu used their combined knowledge of medical training to treat the wound the old fashioned way.
+Greeted the party in his tower before it was interrupted by a strange figure in dark robes wielding psionic power. During the attack his life was saved by the combined efforts of Beef, Tofu, and Bob. Bob discovered his power to heal but the wound refused to bind, while Beef and Tofu used their combined knowledge of medical training to treat the wound the old fashioned way.
 
 To aid his guests in dealing with the mysterious robed figure he gifted Tofu with gauntlets of thieving and then swore they could claim any treasure they desired within his tower as payment for not simply abandoning him and his men. He also requested that they not kill his men who had fallen under the mental control of the intruder.
 
-To their credit they knocked out two of his men in the stairwell, then locked them inside the cell with Cassian. They releaved them of their weapons and copper first, of course.
+To their credit they knocked out two of his men in the stairwell, then locked them inside the cell with Cassian. They relieved them of their weapons and copper first, of course.

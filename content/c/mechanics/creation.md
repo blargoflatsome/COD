@@ -115,7 +115,7 @@ You will pick real world languages.
 - Latin
 - spanish
 - Scots Gaelic
-- Irish Gealic
+- Irish Gaelic
 - Romani
 - German
 - French
