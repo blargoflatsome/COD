@@ -1,6 +1,8 @@
 // The drug tracker's rules. Source: content/c/mechanics/drugs.md, with the gaps filled by README
 // "Drug tracker". Players roll their own dice; this says what to roll and what each result does.
 
+import { DmError } from './error'
+
 export interface Drug {
   id: string
   name: string
@@ -84,13 +86,7 @@ export interface DrugInput {
 
 export interface Person { id: string, name: string }
 
-export class DrugError extends Error {
-  status: number
-  constructor(message: string, status = 400) {
-    super(message)
-    this.status = status
-  }
-}
+export class DrugError extends DmError {}
 
 export const ROUND = 6
 export const MINUTE = 60
