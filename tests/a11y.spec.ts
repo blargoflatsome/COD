@@ -465,6 +465,7 @@ test('DM Screen: a Shadow Walk takes a player\'s hope, runs to Arrival and a cam
   await page.getByLabel('A Haven\'s name').fill('Axe Inn')
   await page.getByRole('button', { name: 'Add Haven' }).click()
   await expect(page.getByText('Haven: Axe Inn')).toBeVisible()
+  await expect(page.getByLabel('What manifested')).toHaveValue(paragraph)
   await expect(page.getByRole('button', { name: 'Pass: Scout Ahead' })).toHaveCount(0)
   await check(page)
   // Cancel goes back to planning, and Undo, always in the bar at the bottom, brings it back

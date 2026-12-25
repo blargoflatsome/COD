@@ -16,7 +16,7 @@
             <p v-if="asked.hope" class="my-0 wrap-anywhere whitespace-pre-line"><span class="text-muted">They hoped for:</span> {{ asked.hope }}</p>
           </template>
           <UFormField :label="last.passed ? 'What changed' : 'What manifested'" class="mt-2">
-            <UTextarea :key="walk.shifts.length" :default-value="last.note" :maxlength="NOTE_MAX" :rows="2" autoresize class="w-full" @change="act({ type: 'note', shift: walk.shifts.length - 1, text: ($event.target as HTMLTextAreaElement).value })" />
+            <UTextarea :key="walk.shifts.length" :model-value="last.note" :maxlength="NOTE_MAX" :rows="2" autoresize class="w-full" @change="act({ type: 'note', shift: walk.shifts.length - 1, text: ($event.target as HTMLTextAreaElement).value })" />
           </UFormField>
         </UCard>
 
