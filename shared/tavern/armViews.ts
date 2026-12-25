@@ -113,7 +113,7 @@ export function armPlayerView(state: ArmState, seatId: string | null): ArmPlayer
     kind: 'player',
     ...base(state),
     open: state.seats.filter(x => !x.npc && !x.claimed).map(x => x.character),
-    log: state.feed.map(({ id, round, text, own }) => ({ id, round, text: (s && own?.[s.id]) || text })),
+    log: state.feed.map(({ id, round, text, own, cheats }) => ({ id, round, text: (s && own?.[s.id]) || text, cheats })),
     you: s ? { seat: s.id, character: s.character, wrestler: w ? { ...w, elbow: undefined } : null, last: state.match?.clashes.at(-1)?.sides[side] ?? null } : null,
   }
 }

@@ -2,7 +2,7 @@
   <TavernPhone v-model="tab" label="You" :notices="notices" :tabs="TABS">
     <template #top>
       <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-        <p class="name">{{ you.character.name }}</p>
+        <p class="name"><TavernDartsKey :look="look" />{{ you.character.name }}</p>
         <p class="score">Won {{ you.wins }} of {{ ROUNDS_TO_WIN }}</p>
       </div>
       <p class="!my-0 text-highlighted" role="status">{{ turnText }}</p>
@@ -19,7 +19,7 @@
     <template #turn>
       <div class="grid gap-4 text-center">
         <template v-if="playing && you.darts.length">
-          <TavernDartsDartboard :darts="asDarts(you.darts)" :throw-key="you.rolls" :still="still" class="mx-auto max-w-60" />
+          <TavernDartsDartboard :darts="asDarts(you.darts)" :look="look" :throw-key="you.rolls" :still="still" class="mx-auto max-w-60" />
           <p class="!my-0" role="status">{{ you.darts.join(', ') }}: your group is {{ wedgesText(size) }}.</p>
         </template>
 
@@ -90,6 +90,7 @@ const others = computed(() => props.view.board.filter(s => s.id !== you.value.se
 const showing = computed(() => others.value.filter(s => s.size !== null))
 // In the throwing stage everyone can still be heckled, ready or not
 const rivals = computed(() => others.value.filter(s => !s.heckled && (props.view.stage === 'throw' || s.waiting)).map(s => ({ label: `${s.name} (${nudgesText(s.nudges)})`, value: s.id })))
+const look = computed(() => props.view.board.find(s => s.id === you.value.seat)?.look ?? 0)
 const notices = computed(() => you.value.alerts.map(a => ({ key: `alert-${a.id}`, ...a })))
 
 const turnText = computed(() => {

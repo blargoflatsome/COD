@@ -1,10 +1,10 @@
 // Arm Wrestle rules (Mini-Games page and Tavern Games spec "Arm Wrestle details").
 // Pure functions: the game room on Cloudflare runs them, and Vitest checks them with fixed dice.
 import { fillFreePass, makeBracket, matchName, nextMatch, winMatch, type Bracket, type MatchSpot } from './bracket'
-import { beforeClash, clashLines, clashPush } from './armLog'
+import { beforeClash, clashLines, clashPush, elbowCaught } from './armLog'
 import { ARM_NUMBERS, editNumbers, type Character } from './character'
 import { rollD20, type D20Roll, type Dice } from './dice'
-import { addFeed, addLog, asRecord, inGame, joinTable, listNames, noticedBy, seatEveryone, type Actor, type Alert, type LogEntry, type Phase, type TableSeat } from './table'
+import { addFeed, addLog, asRecord, inGame, joinTable, listNames, noticedBy, seatEveryone, type Actor, type Alert, type CheatSeen, type LogEntry, type Phase, type TableSeat } from './table'
 
 /** Notches your way that pin the rival. The balance was simulated with this: don't change it alone. */
 export const PIN = 3
@@ -316,6 +316,7 @@ function cheat(state: ArmState, side: 0 | 1, id: unknown, dice: Dice) {
   w.cheat = def.id
   const total = dice(20) + me.character[def.skill]
   let outcome: string
+  let cheats: CheatSeen[] | undefined
   switch (def.id) {
     case 'read': {
       const deception = dice(20) + them.character.deception
@@ -338,11 +339,12 @@ function cheat(state: ArmState, side: 0 | 1, id: unknown, dice: Dice) {
       w.elbow = { caughtBy: caught.map(s => s.character.name) }
       w.note = `+${me.character.prof} to your roll this clash. You'll find out then if anyone saw.`
       outcome = caught.length ? `caught by ${listNames(caught)}` : 'nobody noticed'
+      cheats = [{ text: outcome, caught: !!caught.length }]
       break
     }
   }
   w.note = `${w.note} (${def.skillLabel}: ${total})`.trim()
-  addLog(state, `${me.character.name} cheats: “${def.label}” (${def.skillLabel} ${total}), ${outcome}.`)
+  addLog(state, `${me.character.name} cheats: “${def.label}” (${def.skillLabel} ${total}), ${outcome}.`, false, cheats)
 }
 
 /** Both have picked: roll, move the arm, and set up the next clash. */
@@ -380,8 +382,11 @@ function logClash(state: ArmState, clash: Clash) {
   const names = sides.map(w => nameOf(state, w.seat))
   const tell = (sees: (side: 0 | 1) => boolean) =>
     clashLines(names, clash, beforeClash(clashes, clash.n), i => sees(i) ? clash.sides[i] : null).join('\n')
-  addLog(state, tell(() => true))
-  addFeed(state, tell(() => false))
+  // Everyone hears about a caught elbow. One nobody noticed adds nothing, or the table would know
+  const caught = clash.sides.map((side, i) => elbowCaught(names[i]!, side)).filter(Boolean)
+  const cheats = caught.length ? caught.map(text => ({ text, caught: true })) : undefined
+  addLog(state, tell(() => true), false, cheats)
+  addFeed(state, tell(() => false), undefined, cheats)
   const own = [0, 1].filter(i => !seatOf(state, sides[i as 0 | 1].seat).npc)
   const entry: ArmFeedEntry = state.feed.at(-1)!
   entry.own = Object.fromEntries(own.map(i => [sides[i as 0 | 1].seat, tell(side => side === i)]))

@@ -4,7 +4,7 @@ import { CHARACTER_FIELDS, editNumbers, SKILL_LABELS, type Character, type Skill
 import { CHEATS } from './cheats'
 import { cleanPrompts } from './prompts'
 import { rollD20, type Dice, type Edge } from './dice'
-import { addFeed, addLog, inGame, joinTable, listNames, noticedBy, pushAlert, seatEveryone, tellCaught, type Actor, type Alert, type LogEntry, type Phase, type TableSeat } from './table'
+import { addFeed, addLog, inGame, joinTable, listNames, logCheat, noticedBy, pushAlert, seatEveryone, tellCaught, type Actor, type Alert, type LogEntry, type Phase, type TableSeat } from './table'
 
 export const DRINKS = [
   { id: 'ale', name: 'Ale', dc: 10, points: 1 },
@@ -512,7 +512,7 @@ function cheat(state: DrinkingState, seat: Seat, a: Record<string, unknown>, dic
   else pushAlert(state, seat.alerts, `${told} (${SKILL_LABELS[skill]}: ${total})`)
 
   tellCaught(state, caught, `${name} ${def.caught(target)}`)
-  addLog(state, `${name} tried “${def.label}”${target ? ` on ${target.character.name}` : ''} (${SKILL_LABELS[skill]} ${total}). ${caught.length ? `Caught by ${listNames(caught)}.` : 'Nobody noticed.'}`)
+  logCheat(state, `${name} tried “${def.label}”${target ? ` on ${target.character.name}` : ''} (${SKILL_LABELS[skill]} ${total}).`, caught)
   if (works && def.id === 'distract') {
     addLog(state, `A commotion! ${target!.character.name} doesn't have to drink this round.`, true)
   }

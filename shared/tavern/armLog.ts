@@ -42,6 +42,9 @@ function gripLine(name: string, move: Move, before: number, after: number) {
   return after > before ? `${name} gets 1 Grip back: ${after} now.` : `${name}'s Grip is already full.`
 }
 
+/** Who caught someone's elbow, in words. Empty if nobody did. */
+export const elbowCaught = (name: string, { caughtBy }: SeenSide) => caughtBy.length ? `${list(caughtBy)} caught ${name} lifting an elbow off the table` : ''
+
 /**
  * One clash, a short sentence or two a line, the moves first. `diceOf` gives a side's dice to whoever
  * may see them. Leave it null for the rest: the sums would give away an elbow nobody noticed.
@@ -69,8 +72,8 @@ export function clashLines(names: string[], clash: SeenClash, before: Before, di
     lines.push(`${names[winner]} wins the clash. ${moved}`)
   }
   for (const i of sides) {
-    const { caughtBy } = clash.sides[i]!
-    if (caughtBy.length) lines.push(`${list(caughtBy)} caught ${names[i]} lifting an elbow off the table: the arm moves 1 toward ${names[i]}.`)
+    const caught = elbowCaught(names[i]!, clash.sides[i]!)
+    if (caught) lines.push(`${caught}: the arm moves 1 toward ${names[i]}.`)
   }
 
   const ahead = clash.arm > 0 ? 0 : 1

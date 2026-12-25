@@ -14,6 +14,8 @@ interface BoardSeat {
   avatar: Avatar
   npc: boolean
   nudges: number
+  /** Which darts are theirs: their place at the table, which never changes, not the throwing order. */
+  look: number
 }
 export interface X01BoardSeat extends BoardSeat {
   left: number
@@ -82,7 +84,9 @@ export type GroupingPlayerView = GroupingBase & PlayerPart<GroupingYou>
 export type GroupingDmView = GroupingBase & DmPart<GroupingDmSeat>
 export type GroupingView = GroupingPlayerView | GroupingDmView | (GroupingBase & ScreenPart)
 
-const boardSeat = ({ id, character, npc, nudges }: DartsSeat): BoardSeat => ({ id, name: character.name, avatar: character.avatar, npc, nudges })
+const boardSeat = (state: DartsState, s: DartsSeat): BoardSeat => ({
+  id: s.id, name: s.character.name, avatar: s.character.avatar, npc: s.npc, nudges: s.nudges, look: state.seats.indexOf(s),
+})
 const base = (state: DartsState) => ({
   title: state.title,
   phase: state.phase,
@@ -98,10 +102,10 @@ const player = (state: DartsState) => ({ kind: 'player' as const, open: state.se
 const dm = (state: DartsState) => ({ kind: 'dm' as const, alerts: state.dmAlerts, log: state.log })
 const dmSeat = ({ character, partyId, claimed, used, wouldCheat }: DartsSeat): DmSeat => ({ character, partyId, claimed, used, wouldCheat })
 
-const x01Seat = (s: X01Seat): X01BoardSeat => ({ ...boardSeat(s), left: s.left, darts: s.darts, bust: s.bust, heckled: s.heckled || (s.noNudge && !!s.thrown) })
+const x01Seat = (state: X01State, s: X01Seat): X01BoardSeat => ({ ...boardSeat(state, s), left: s.left, darts: s.darts, bust: s.bust, heckled: s.heckled || (s.noNudge && !!s.thrown) })
 function x01Base(state: X01State): X01Base {
   const at = (s: X01Seat) => state.order.indexOf(s.id)
-  return { game: 'x01', ...base(state), turn: state.turn, shown: state.shown, board: state.seats.filter(inGame).sort((a, b) => at(a) - at(b)).map(x01Seat) }
+  return { game: 'x01', ...base(state), turn: state.turn, shown: state.shown, board: state.seats.filter(inGame).sort((a, b) => at(a) - at(b)).map(s => x01Seat(state, s)) }
 }
 
 export const x01ScreenView = (state: X01State): X01View => ({ kind: 'screen', ...x01Base(state) })
@@ -115,13 +119,13 @@ export function x01PlayerView(state: X01State, seatId: string | null): X01Player
   }
 }
 export const x01DmView = (state: X01State): X01DmView => ({
-  ...x01Base(state), ...dm(state), seats: state.seats.map(s => ({ ...x01Seat(s), ...dmSeat(s), thrown: s.thrown })),
+  ...x01Base(state), ...dm(state), seats: state.seats.map(s => ({ ...x01Seat(state, s), ...dmSeat(s), thrown: s.thrown })),
 })
 
 function groupingSeat(state: GroupingState, s: GroupingSeat): GroupingBoardSeat {
   const showing = state.phase === 'round' && state.stage === 'spend' && !s.skipped
   return {
-    ...boardSeat(s),
+    ...boardSeat(state, s),
     wins: s.wins,
     waiting: state.phase === 'round' && holdingUp(state, s),
     darts: showing ? s.darts : null,
