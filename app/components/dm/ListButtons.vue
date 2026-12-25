@@ -2,9 +2,12 @@
   <p v-if="error" class="text-error" role="alert">Couldn't load your random lists. {{ error }}</p>
   <section v-if="lists.length" aria-labelledby="lists-heading">
     <h2 id="lists-heading" class="text-lg">Random lists</h2>
-    <div class="flex flex-wrap gap-2">
-      <UButton v-for="l in lists" :key="l.id" color="secondary" size="lg" icon="i-lucide-dices" :label="l.name" class="max-w-full" :ui="{ label: 'whitespace-normal wrap-anywhere text-left' }" @click="pull(l)" />
-    </div>
+    <template v-for="g in groupLists(lists)" :key="g.name">
+      <h3 v-if="g.name" class="!mt-4 !mb-2 text-base wrap-anywhere">{{ g.name }}</h3>
+      <div class="flex flex-wrap gap-2">
+        <UButton v-for="l in g.lists" :key="l.id" color="secondary" size="lg" icon="i-lucide-dices" :label="l.name" class="max-w-full" :ui="{ label: 'whitespace-normal wrap-anywhere text-left' }" @click="pull(l)" />
+      </div>
+    </template>
     <DmDialog v-model="open" :title="list?.name ?? ''">
       <p class="!my-0 text-xl text-highlighted wrap-anywhere" role="status">{{ item }}</p>
       <template v-if="others.length" #actions>
@@ -15,10 +18,10 @@
 </template>
 
 <script setup lang="ts">
-import type { RandomList } from '#shared/dm/lists'
+import { groupLists, type RandomList } from '#shared/dm/lists'
 import { pick } from '#shared/dm/random'
 
-// A button for each random list: tap it to pull an item
+// A button for each random list, grouped and ordered as on the Random lists page: tap it to pull an item
 const lists = ref<RandomList[]>([])
 const error = ref('')
 const open = ref(false)

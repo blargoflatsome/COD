@@ -28,12 +28,13 @@ beforeEach(() => {
   })
 })
 
-it('finds the skills a character beats everyone else at, best first', async () => {
+it('finds the skills a character has +4 or more in and beats everyone else at, best first', async () => {
   const skilled = (...skills: [string, string][]) => ({ modifiers: { race: skills.map(([type, subType]) => ({ type, subType })) } })
-  sheets[7] = testSheet(7, 'Bob', skilled(['proficiency', 'stealth'], ['proficiency', 'arcana'], ['expertise', 'arcana'], ['proficiency', 'history']))
+  sheets[7] = testSheet(7, 'Bob', skilled(['proficiency', 'stealth'], ['half-proficiency', 'nature'], ['proficiency', 'arcana'], ['expertise', 'arcana'], ['proficiency', 'history']))
   sheets[8] = testSheet(8, 'Tami', skilled(['proficiency', 'history']))
   const bob = await roster.add('bob', { link: LINK })
   const tami = await roster.add('tami', { link: LINK.replace('7', '8') })
+  expect(bob.sheet!.skills.nature.bonus).toBe(3)
   expect(bestSkills(bob, [bob, tami])!.map(b => b.skill)).toEqual(['arcana', 'stealth'])
   expect(bestSkills(tami, [bob, tami])).toEqual([])
   expect(bestSkills(bob, [bob, { ...tami, sheet: null }])).toBeNull()

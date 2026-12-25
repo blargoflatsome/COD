@@ -21,7 +21,6 @@
         <dd class="inline text-highlighted">{{ l.words.join(', ') || 'None' }}</dd>
       </div>
     </dl>
-    <p v-if="!sheet.resistances" class="!mt-3 !mb-0 text-sm text-warning">Refresh them on the <NuxtLink to="/dm/characters">Characters page</NuxtLink> to see their resistances.</p>
   </template>
 </template>
 
