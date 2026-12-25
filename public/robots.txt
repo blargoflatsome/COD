@@ -7,5 +7,7 @@ Disallow: /schedule
 Disallow: /tavern
 # Downtimes: private links for players
 Disallow: /downtime
+# Shadow Walk: private links for players
+Disallow: /travel
 # DM Screen: only the DM can use it
 Disallow: /dm

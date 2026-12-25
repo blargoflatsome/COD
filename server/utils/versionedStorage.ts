@@ -1,6 +1,6 @@
 // Saves only if nobody else saved since the read. unstorage can't do that, so this uses Netlify Blobs directly.
 import type { Store } from '@netlify/blobs'
-import type { VersionedStorage } from '#shared/dm/drugStore'
+import type { VersionedStorage } from '#shared/dm/undoStore'
 
 /** One of the storages in nuxt.config.ts. In dev it's files on one computer, which can't check. */
 export function versionedStorage(name: string): VersionedStorage {

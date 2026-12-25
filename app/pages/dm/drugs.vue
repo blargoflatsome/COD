@@ -91,15 +91,12 @@ const STEPS = [
   { label: '+1 hour', seconds: HOUR },
 ]
 
-const { loggedIn } = useUserSession()
 const { data: campaigns } = await useAsyncData('campaigns', () => queryCollection('campaigns').order('order', 'ASC').all())
 const campaignItems = computed(() => (campaigns.value ?? []).map(c => ({ label: c.name, value: c.slug })))
 
-const campaign = ref('')
-const view = ref<TrackerView | null>(null)
-const error = ref('')
+const { campaign, view, error, doing, act, isWaiting } = useDmTracker<TrackerView, DrugAction>('drugs', campaignItems)
 /** The error is about the drug form, so it shows there. */
-const errorInForm = ref(false)
+const errorInForm = computed(() => doing.value === 'saveDrug')
 const formError = computed(() => errorInForm.value ? error.value : '')
 const npcName = ref('')
 /** The id of the drug being edited, or NEW. */
@@ -113,62 +110,16 @@ const stuck = computed(() => !!view.value?.state.rest && !checks.value.length)
 const nameOf = (id: string) => people.value.find(p => p.id === id)?.name ?? ''
 const drugName = (id: string) => (view.value ? drugsIn(view.value.state) : []).find(d => d.id === id)?.name ?? ''
 
-onMounted(() => {
-  const last = local.get('dm_drugs_campaign', '')
-  campaign.value = campaignItems.value.find(c => c.value === last)?.value ?? campaignItems.value[0]?.value ?? ''
-})
-watch(campaign, async (slug) => {
-  view.value = null
-  editing.value = ''
-  error.value = ''
-  local.set('dm_drugs_campaign', slug)
-  await load(slug)
-})
+watch(campaign, () => { editing.value = '' })
 
 // The drug being edited can go: Undo, or another device
 watch(view, (v) => {
   if (v && editing.value !== NEW && !v.state.drugs.some(d => d.id === editing.value)) editing.value = ''
 })
 
-async function load(slug: string) {
-  if (!loggedIn.value) return
-  try {
-    const loaded = await $fetch<TrackerView>(`/api/dm/drugs/${slug}`)
-    if (slug === campaign.value) view.value = loaded
-  }
-  catch (e) { if (slug === campaign.value) error.value = errorText(e) }
-}
-
-// Taps wait their turn, so tapping "+1 round" three times quickly counts three times
-let queue: Promise<unknown> = Promise.resolve()
-let waiting = 0
-/** Does one thing on the server, which answers with the whole tracker. True if it worked. */
-function act(action: DrugAction | { type: 'undo' }): Promise<boolean> {
-  const slug = campaign.value
-  waiting++
-  const turn = queue.then(async () => {
-    if (slug !== campaign.value || !view.value) return false
-    error.value = ''
-    errorInForm.value = action.type === 'saveDrug'
-    try {
-      const next = await $fetch<TrackerView>(`/api/dm/drugs/${slug}`, { method: 'POST', body: { rev: view.value.rev, action } })
-      if (slug === campaign.value) view.value = next
-      return true
-    }
-    catch (e) {
-      // Changed on another device: catch up first, then say so
-      if ((e as { statusCode?: number }).statusCode === 409) await load(slug)
-      if (slug === campaign.value) error.value = errorText(e)
-      return false
-    }
-  }).finally(() => { waiting-- })
-  queue = turn
-  return turn
-}
-
 /** Unlike the other taps, a double tap is one long rest. */
 function rest(e: MouseEvent) {
-  if (!waiting && e.detail < 2) act({ type: 'rest' })
+  if (!isWaiting() && e.detail < 2) act({ type: 'rest' })
 }
 async function answer(check: string, passed: boolean) {
   // The button goes away with its save, so the focus moves to the list

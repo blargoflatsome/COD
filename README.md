@@ -163,7 +163,7 @@ Tracks the rules in `content/c/mechanics/drugs.md`, one tracker for each campaig
 
 **How it works**
 
-- `shared/dm/drugs.ts` has the drugs and rules, `drugStore.ts` the saving and Undo. Both are tested in `drugs.test.ts`. A change to the Drugs page has to be made in `KNOWN_DRUGS` too.
+- `shared/dm/drugs.ts` has the drugs and rules, `drugStore.ts` the saving. Both are tested in `drugs.test.ts`. A change to the Drugs page has to be made in `KNOWN_DRUGS` too.
 - If two devices save at the same moment, one is turned down and told to try again. `server/utils/versionedStorage.ts` does that with Netlify Blobs' conditional saves. In dev it's plain files, which can't check for it.
 
 ### Fire tracker (`/dm/fire`)
@@ -195,6 +195,40 @@ Tracks the Favor and the Attitude of the Crowd from Arena Fights in `content/c/m
 
 - `shared/dm/arena.ts` has the rules, tested in `arena.test.ts`. A change to the DCs on the Combat page has to be made there too.
 - **Undo** goes back up to 20 steps. The fight is kept in that browser only, so another device starts empty.
+
+### Shadow Walk tracker (`/dm/travel`)
+
+Runs the vault's Travel Rules at the table, one tracker for each campaign, and remembers where the party has been. Players roll; you tap what happened. It isn't linked to the Drug tracker's Exhaustion.
+
+**Using it**
+
+1. Add the places they know under **Places**, and tick who has been there.
+2. In **Journey**, copy each player's link (`/travel/<token>`) once. It belongs to the character and never changes, unless you tap **New link**.
+3. Pick where from and to, tick the Cohesion and tap **Set out**. That locks the hopes.
+4. Each Shift: tap the Road Check, if they made one, then the Lead Walker's result. Change the DC whenever you like.
+5. Save the trip at the end. It goes in the **Trip log**, and the next one starts from there.
+
+**Rules decided**
+
+- Cohesion is added to the Lead Walker's roll only. All its bonuses stack. Blind Travel has no number, only a reminder.
+- A walk takes 3 successes, however many Shifts that is. It costs 1 Exhaustion, plus 1 for each failed Shift, all when it ends. It never goes below 0.
+- No failed Shifts is a True Arrival, any is a Shifted Arrival, and ending the walk is Drift.
+- One Road Check a Shift, never by the Lead Walker, against the DC without Cohesion. Scout Ahead (DC -2) and Manage Pace (-1 Exhaustion) are once a walk, passed or failed. Forage / Hunt (-1 Exhaustion) and Leave no Trace can be repeated. A new Stealth total always replaces the old one.
+- Making camp ends the walk. If the search fails they can keep looking (+1 Exhaustion), rest anyway with someone on watch, or not rest. A failed watch is an attack, or a nightmare (+1 Exhaustion, no rest).
+- An anchored route is DC 5 both ways, for that way of traveling.
+- A trip that crosses a Threshold ends there. The next one starts from it with the same destination and hopes, but new Cohesion, Shifts and Road Checks.
+
+**Hopes**
+
+- What a player sends fills in by itself. If you typed one and they send a newer one, you see both and pick.
+- Players see their own hopes, the Shift, successes, Exhaustion, the party's Stealth and the Road Checks. They never see the DC, Cohesion, notes, other players' hopes, or the destination unless you tick **Show players the destination**.
+
+**How it works**
+
+- `shared/dm/travel.ts` has the rules, `roadChecks.ts` the Road Checks (the player page loads only that) and `travelStore.ts` the saving, tested in `travel.test.ts`. `undoStore.ts` is the saving and Undo it shares with the Drug tracker.
+- Hopes and links have their own keys, so a player can't get in the way of the DM saving. A hope counts for one round, and each trip's end starts a new one, so hopes clear by themselves.
+- Open pages ask the server for news: every 5 seconds for players on the road, 20 otherwise, and 10 for the DM while planning. Hidden tabs stop asking.
+- Still to come: a trail map of the places and routes.
 
 ### Random lists (`/dm/lists`)
 

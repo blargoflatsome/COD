@@ -1,6 +1,6 @@
 // The DM's random lists: named lists of things to pull one of at the table.
 import { createCollection, type Saved } from './collection'
-import type { VersionedStorage } from './drugStore'
+import type { VersionedStorage } from './undoStore'
 import { DmError } from './error'
 
 export const LIST_NAME_MAX = 60
