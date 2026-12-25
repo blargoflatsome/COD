@@ -1,6 +1,6 @@
 <img src="/images/locations/refuge-map-ruined.webp" alt="Map of the City of Refuge, in ruins" width="1536" height="1024" class="w-full h-auto rounded-lg border mb-6" />
 
-The city of Refuge is more ruin than city with billowing pyre smoke chocking the air and coating the lands in soot. The graveyard bordering the lake is littered in half-dug graves, overturned caskets, and robed clergy shouting over one another as they attempt to hold competing service for the dead. 
+The city of Refuge is more ruin than city with billowing pyre smoke choking the air and coating the lands in soot. The graveyard bordering the lake is littered in half-dug graves, overturned caskets, and robed clergy shouting over one another as they attempt to hold competing services for the dead. 
 
 Twelve faiths all call the lake near the city sacred and compete over their devotion and ruling of the city. Among them is The Held, the new religion of Silas Hale.
 

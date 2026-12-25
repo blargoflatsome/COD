@@ -74,7 +74,12 @@ import { flaws } from '../../tables/flaws.json'
 type FlawOption = { key: string, name: string, effect?: string }
 type Flaw = { id: number, name: string, permanent: boolean, description?: string, options?: FlawOption[] }
 
-useSeoMeta({ title: 'Despair', ogTitle: 'Despair' })
+useSeoMeta({
+  title: 'Despair',
+  ogTitle: 'Despair',
+  description: 'This world has a draining effect on the body and mind. How you gain and lose Despair, and the Flaws it brings.',
+  ogDescription: 'This world has a draining effect on the body and mind. How you gain and lose Despair, and the Flaws it brings.'
+})
 
 const items: Flaw[] = Array.isArray(flaws) ? flaws : []
 const headers = items.length ? (Object.keys(items[0]!) as (keyof Flaw)[]) : []

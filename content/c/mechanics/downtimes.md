@@ -1,6 +1,6 @@
-Downtimes are an optional way for you to stay enganged in the game between sessions and a way for your PC's to pursue goals, grow in power, and engage in the world in ways impossible during a typical once a month session.
+Downtimes are an optional way for you to stay engaged in the game between sessions and a way for your PCs to pursue goals, grow in power, and engage in the world in ways impossible during a typical once a month session.
 
-Downtime is determined at the end of a session. You won't get downtime between games if your session ends mid encounter, but if you in a city and decide as a group that you want to stay in that city for a few days or weeks before setting off on your next adventure. Those days or weeks would be considered Downtime. You may also gain some Downtime when traveling long distances.
+Downtime is determined at the end of a session. You won't get downtime between games if your session ends mid encounter, but if you're in a city and decide as a group that you want to stay in that city for a few days or weeks before setting off on your next adventure. Those days or weeks would be considered Downtime. You may also gain some Downtime when traveling long distances.
 
 **Time as a Resource:**
 
@@ -20,7 +20,7 @@ Actions are the things you can spend *Time* on during a *Downtime*. Some may als
 #tab-0
 ### Training Actions
 
-**New Languange**
+**New Language**
 - Requirements: 1 Trainer or 1 Book on the subject
 - Time: 4 weeks
 
@@ -30,7 +30,7 @@ Actions are the things you can spend *Time* on during a *Downtime*. Some may als
 
 **New Skill Proficiency**
 - Requirements: 2 trainers or 3 Books on the subject
-- Time: 2 week
+- Time: 2 weeks
 
 **New Armor/Weapon Proficiency**
 - Requirements: 1 trainer
@@ -49,7 +49,7 @@ Actions are the things you can spend *Time* on during a *Downtime*. Some may als
 
 **Gathering Information**
 - Time: 1 Day
-- Gathering information could be anything from time spent eaves dropping to studying a library. It only requires 1 Day but spending more time may increase the chance of success.
+- Gathering information could be anything from time spent eavesdropping to studying a library. It only requires 1 Day but spending more time may increase the chance of success.
 - You tell the DM what questions you are trying to have answered, how you are going about the research, and how much time you are willing to spend on it. The DM will inform you of what happens.
 
 **Relax and Heal**
@@ -86,7 +86,7 @@ Actions are the things you can spend *Time* on during a *Downtime*. Some may als
 
 #tab-3
 ### Criminal Actions
-You define to the DM what sort of Crime you want to be doing. If it fits into a table below; its a simple roll. The tables list what Abilities you must be Proficient in in order to perform the crime. Some crimes may require multiple ability checks.
+You define to the DM what sort of Crime you want to be doing. If it fits into a table below; it's a simple roll. The tables list what Abilities you must be Proficient in in order to perform the crime. Some crimes may require multiple ability checks.
 
 If it is more complex it may require a Scene between games.
 
@@ -94,7 +94,7 @@ If it is more complex it may require a Scene between games.
 
 Crime failures result in Strikes. You may have up to 5 strikes in any one location; though it will complicate your life within that location.
 
-If you get 5 strikes in two of more locations your reputation may begin to proceed you.
+If you get 5 strikes in two or more locations your reputation may begin to precede you.
 
 *Strikes*
 

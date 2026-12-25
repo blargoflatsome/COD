@@ -1,5 +1,5 @@
 ## What is Inspiration
-Inspiration is a meta-currency. Typically the DM will award it to reward behavior they like to see in game. Players may also nominate each other when they see someone doing something swell. This is intented as a way to keep things friendly above table even if they get tense in game.
+Inspiration is a meta-currency. Typically the DM will award it to reward behavior they like to see in game. Players may also nominate each other when they see someone doing something swell. This is intended as a way to keep things friendly above table even if they get tense in game.
 
 ## Gaining Inspiration
 Anytime a player does something epic they may get an Inspiration. This could be bringing snacks to game, having an intense RP scene, coming up with a plan that actually works, or any number of other things.
