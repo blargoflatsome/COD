@@ -44,7 +44,12 @@ onUnmounted(() => {
   align-items: center;
   cursor: pointer;
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-  z-index: 1000; /* Ensure it stays on top */
+  z-index: 30; /* Under a page's own bars and messages (z-40) */
+}
+
+/* On a page with a bar along the bottom, sit above it */
+:global(:root:has(.bottom-bar) .back-to-top) {
+  bottom: calc(80px + env(safe-area-inset-bottom));
 }
 
 .back-to-top svg {

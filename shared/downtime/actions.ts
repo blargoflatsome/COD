@@ -246,8 +246,8 @@ export function takeAction(input: ActionInput, c: Context): Entry {
     const known = action === 'language' ? sheet.languages : action === 'tool' || action === 'armor' ? sheet.proficiencies.map(p => p.name) : []
     if (known.some(k => same(k, subject))) fail(`You already have ${subject}.`, 409)
     const name = action === 'attribute' ? `Raise ${subject}` : action === 'expertise' ? `Expertise in ${subject}` : `Train ${subject}`
-    const before = projects(log).find(p => p.action === action && same(p.name, name))
-    // An attribute can be raised again; the rest are learned once
+    // An attribute can be raised again, so go by the latest; the rest are learned once
+    const before = projects(log).findLast(p => p.action === action && same(p.name, name))
     if (before && !(before.finished && action === 'attribute')) fail(before.finished ? `You already finished ${name}.` : `You've already started ${name}. Carry on with it instead.`, 409)
     if (action === 'attribute') {
       if (!note) fail('Tell your DM how you train it.')

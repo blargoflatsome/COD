@@ -20,7 +20,7 @@ During a long rest an Inspiration may be spent to remove 1 level of Despair.
 These Inspiration points may also be used to 'haggle' with the DM to influence the narrative. This may be to allow you an action you wouldn't normally get because it would be cool for the scene or character, or even to influence something small such as 'if I give up 2 inspiration could there be a lore book in this bookshelf to help me accomplish my Story Beat?' **The DM has final say and does not need to be consistent.**
 
 ### Occult Rites
-You may learn Occult Rites in game. Inspiration is how you power them. To learn more see [Occult Rites](/c/mechanics/occult-rites/)
+You may learn Occult Rites in game. Inspiration is how you power them. To learn more see [Occult Rites](/c/mechanics/occult-rites)
 
 ### More?
 Other uses for Inspiration may reveal themselves during play.
