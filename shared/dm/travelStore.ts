@@ -4,7 +4,7 @@
 import { DmError } from './error'
 import { applyChanges, changesBetween, mergePlaces, pointTo, reversed, type PlaceChange } from './places'
 import { HOPE_MAX, ROAD_CHECKS, type RoadCheckId } from './roadChecks'
-import { arrived, checkTried, cleanText, emptyTravel, placeOf, shiftNumber, stealth, successes, travel, usesPlace, type Place, type SentHope, type TravelAction, type Traveler, type TravelState } from './travel'
+import { arrived, atThreshold, checkTried, cleanText, emptyTravel, legSuccesses, placeOf, shiftNumber, stealth, travel, usesPlace, type Place, type SentHope, type TravelAction, type Traveler, type TravelState } from './travel'
 import { createUndoStore, type Tracked, type TrackerRequest, type VersionedStorage } from './undoStore'
 
 /** A character as the DM's page needs them. */
@@ -43,7 +43,7 @@ export interface TravelView {
   last: string | null
 }
 
-export type Stage = 'planning' | 'walking' | 'camp' | 'arrived' | 'away'
+export type Stage = 'planning' | 'walking' | 'threshold' | 'camp' | 'arrived' | 'away'
 /** What a player sees. Never the DC, the Cohesion, other players' hopes or who's following. */
 export interface PlayerTravel {
   name: string
@@ -53,7 +53,10 @@ export interface PlayerTravel {
   hope: string
   walk: {
     shift: number
+    /** On this leg: to the Threshold if there is one, then past it. */
     successes: number
+    /** They've gone through a Threshold. */
+    crossed: boolean
     exhaustion: number
     stealth: number | null
     /** Road Checks they can't make right now, and how they went. Null for one without a pass or fail. */
@@ -201,7 +204,7 @@ export function createTravel({ storage, party, newId, now }: Setup) {
   function stageOf({ walk }: TravelState, id: string): Stage {
     if (!walk) return 'planning'
     if (!(id in walk.names)) return 'away'
-    return walk.camp ? 'camp' : arrived(walk) ? 'arrived' : 'walking'
+    return walk.camp ? 'camp' : atThreshold(walk) ? 'threshold' : arrived(walk) ? 'arrived' : 'walking'
   }
 
   async function playerView(token: unknown): Promise<PlayerTravel> {
@@ -218,7 +221,8 @@ export function createTravel({ storage, party, newId, now }: Setup) {
       walk: walk && stage !== 'away'
         ? {
             shift: shiftNumber(walk),
-            successes: successes(walk),
+            successes: legSuccesses(walk),
+            crossed: !!walk.crossed,
             exhaustion: walk.exhaustion,
             stealth: stealth(walk),
             used: ROAD_CHECKS.map(({ id }) => checkTried(walk, id)).filter(c => !!c).map(({ id, passed }) => ({ id, passed })),

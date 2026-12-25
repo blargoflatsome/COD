@@ -20,7 +20,7 @@
       </div>
       <p v-if="anchored" class="my-0">This route is anchored, so the DC is {{ dc }}.</p>
       <div class="flex flex-col gap-5">
-        <UCheckbox :model-value="plan.threshold" label="It crosses a Threshold" description="The walk ends at the archway. They walk on from there with the same destination DC." @update:model-value="set({ threshold: $event === true })" />
+        <UCheckbox :model-value="plan.threshold" label="It crosses a Threshold" description="3 successes reach the Threshold, then 3 more reach the destination. It's all one walk." @update:model-value="set({ threshold: $event === true })" />
         <UCheckbox :model-value="plan.show" label="Show players the destination" @update:model-value="set({ show: $event === true })" />
       </div>
       <details class="rounded-md border border-default">

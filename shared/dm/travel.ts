@@ -12,6 +12,7 @@ export const STABILITY: Record<Stability, { name: string, dc: number, about: str
   wild: { name: 'Wild', dc: 20, about: 'a forgotten realm, or somewhere no living mortal has seen' },
 }
 export const ANCHORED_ROUTE_DC = 5
+/** Successes to reach somewhere: a Threshold on the way, then the destination past it. */
 export const SHIFTS_NEEDED = 3
 export const SCOUT_BONUS = 2
 /** Exhaustion that kills, and when to warn about it. */
@@ -55,7 +56,7 @@ export interface Plan {
   stability: Stability
   /** Players see where they're going on their page. */
   show: boolean
-  /** This walk ends at a Threshold on the way. */
+  /** There's a Threshold on the way, which makes two legs of the walk. */
   threshold: boolean
   anchor: boolean
   /** Null goes by who has been there. */
@@ -67,7 +68,7 @@ export interface Plan {
   away: string[]
 }
 
-export interface WalkEvent { id: string, shift: number, kind: 'haven' | 'encounter' | 'dc', text: string }
+export interface WalkEvent { id: string, shift: number, kind: 'haven' | 'encounter' | 'dc' | 'threshold', text: string }
 export interface Shift {
   lead: string
   skill: string
@@ -95,6 +96,8 @@ export interface Walk {
   /** Where making camp has got to. Null while walking. */
   camp: Camp | null
   rest: Rest | null
+  /** The place id of the Threshold they've gone through. Missing until then, and on walks without one. */
+  crossed?: string
 }
 
 export type Outcome = 'true' | 'shifted' | 'drift'
@@ -140,6 +143,7 @@ export type TravelAction =
   | { type: 'shift', lead: string, skill: string, passed: boolean }
   | { type: 'note', shift: number, text: string }
   | { type: 'event', kind: 'haven' | 'encounter', text: string }
+  | { type: 'cross', place: string, tier: number | null }
   | { type: 'endWalk' }
   | { type: 'camp', step: 'found' | 'nothing' | 'again' | 'rest' | 'dontRest' | 'quiet' | 'disturbed' | 'attack' | 'nightmare' }
   | { type: 'finish', date: string, place: string, tier: number | null, change: string }
@@ -167,10 +171,18 @@ export const emptyTravel = (): TravelState => ({ round: 1, plan: emptyPlan(), ho
 export const placeOf = (state: TravelState, id: string | null) => state.places.find(p => p.id === id)
 /** Whether a plan, walk or trip goes by this place. */
 export const usesPlace = ({ plan, walk, trips }: TravelState, id: string) =>
-  [plan, ...(walk ? [walk.plan] : []), ...trips.map(t => t.plan)].some(p => p.from === id || p.to === id) || trips.some(t => t.end === id)
+  [plan, ...(walk ? [walk.plan] : []), ...trips.map(t => t.plan)].some(p => p.from === id || p.to === id) || walk?.crossed === id || trips.some(t => t.end === id || t.crossed === id)
 export const travelers = (plan: Plan, party: Traveler[]) => party.filter(p => !plan.away.includes(p.id))
 export const successes = (walk: Walk) => walk.shifts.filter(s => s.passed).length
-export const arrived = (walk: Walk) => successes(walk) >= SHIFTS_NEEDED
+/** The successes on the leg they're on, out of `SHIFTS_NEEDED`. */
+export const legSuccesses = (walk: Walk) => successes(walk) - (walk.crossed ? SHIFTS_NEEDED : 0)
+/** Whether they're at the Threshold and haven't gone through yet. */
+export const atThreshold = (walk: Walk) => walk.plan.threshold && !walk.crossed && !walk.camp && legSuccesses(walk) >= SHIFTS_NEEDED
+export const arrived = (walk: Walk) => legSuccesses(walk) >= SHIFTS_NEEDED && (!walk.plan.threshold || !!walk.crossed)
+/** Whether they're between places, with Shifts still to make. */
+export const onTheRoad = (walk: Walk) => !walk.camp && !arrived(walk) && !atThreshold(walk)
+/** The Tier they're walking through. */
+export const tierOf = (state: TravelState, walk: Walk) => placeOf(state, walk.crossed ? walk.plan.to : walk.plan.from)?.tier ?? null
 /** The Shift they're on, from 1. */
 export const shiftNumber = (walk: Walk) => walk.shifts.length + 1
 /** The Road Check that stops this one being made now: the same one this Shift, or this walk if it's once a walk. */
@@ -302,7 +314,8 @@ export function travel(state: TravelState, action: TravelAction, { party, sent, 
   /** The walk, if it's still going. */
   const walking = (): Walk => {
     if (!state.walk) throw new DmError('Nobody is walking right now.')
-    if (state.walk.camp || arrived(state.walk)) throw new DmError('This walk is over.')
+    if (atThreshold(state.walk)) throw new DmError('They\'re at the Threshold. Name it and go through first.')
+    if (!onTheRoad(state.walk)) throw new DmError('This walk is over.')
     return state.walk
   }
   const withWalk = (walk: Walk, said: string) => ({ state: { ...state, walk }, said })
@@ -402,8 +415,20 @@ export function travel(state: TravelState, action: TravelAction, { party, sent, 
       if (!text) throw new DmError(haven ? 'Give the Haven a name.' : 'Say what they ran into.')
       const events = [...walk.events, { id: newId(), shift: Math.max(1, walk.shifts.length), kind: haven ? 'haven' as const : 'encounter' as const, text }]
       const going = travelers(walk.plan, party).map(p => p.id)
-      const base = haven ? visit(state, text, { tier: placeOf(state, walk.plan.from)?.tier ?? null, kind: 'haven' }, going, newId).state : state
+      const base = haven ? visit(state, text, { tier: tierOf(state, walk), kind: 'haven' }, going, newId).state : state
       return { state: { ...base, walk: { ...walk, events } }, said: haven ? `They came to ${text}` : 'Added an encounter' }
+    }
+
+    case 'cross': {
+      const { walk } = state
+      if (!walk || !atThreshold(walk)) throw new DmError('They aren\'t at a Threshold.')
+      const text = line(action.place)
+      if (!text) throw new DmError('Give the Threshold a name.')
+      const going = travelers(walk.plan, party).map(p => p.id)
+      const { state: next, id } = visit(state, text, { tier: cleanTier(action.tier), kind: 'threshold' }, going, newId)
+      if (id === walk.plan.from || id === walk.plan.to) throw new DmError(`${text} is where they ${id === walk.plan.to ? 'are going' : 'started'}. Give the Threshold its own name.`)
+      const events = [...walk.events, { id: newId(), shift: walk.shifts.length, kind: 'threshold' as const, text }]
+      return { state: { ...next, walk: { ...walk, events, crossed: id } }, said: `They went through ${text}` }
     }
 
     case 'endWalk':
@@ -421,26 +446,22 @@ export function travel(state: TravelState, action: TravelAction, { party, sent, 
       if (!walk || !(arrived(walk) || walk.camp === 'over')) throw new DmError('This walk isn\'t over yet.')
       if (!/^\d{4}-\d{2}-\d{2}$/.test(action.date)) throw new DmError('Pick the date.')
       const outcome = outcomeOf(walk)
-      const crossing = outcome !== 'drift' && walk.plan.threshold
       const going = travelers(walk.plan, party).map(p => p.id)
       const target = placeOf(state, walk.plan.to)
-      const from = placeOf(state, walk.plan.from)
       const typed = line(action.place)
-      if (crossing && !typed) throw new DmError('Give the Threshold a name.')
       // A true or shifted arrival is where they were headed. Anything else is what the DM typed
-      const place = outcome === 'drift' || crossing ? typed : target?.name ?? typed
+      const place = outcome === 'drift' ? typed : target?.name ?? typed
       let next = state
       let end: string | null = null
       if (place) {
-        const seen = visit(state, place, { tier: cleanTier(action.tier) ?? from?.tier ?? null, kind: crossing ? 'threshold' : 'location' }, going, newId)
+        const seen = visit(state, place, { tier: cleanTier(action.tier) ?? tierOf(state, walk), kind: 'location' }, going, newId)
         next = seen.state
         end = seen.id
       }
       const trip: Trip = { ...walk, id: newId(), date: action.date, outcome, end, change: cleanText(action.change, NOTE_MAX) }
       const plan: Plan = { ...emptyPlan(), method: walk.plan.method, away: walk.plan.away, from: end ?? '' }
-      if (crossing) Object.assign(plan, { to: walk.plan.to, stability: walk.plan.stability, show: walk.plan.show, blind: walk.plan.blind })
       return {
-        state: { ...next, walk: null, plan, trips: [...state.trips, trip], ...(crossing ? {} : { round: state.round + 1, hopes: {} }) },
+        state: { ...next, walk: null, plan, trips: [...state.trips, trip], round: state.round + 1, hopes: {} },
         said: place ? `They reached ${place}` : 'The trip is over',
       }
     }

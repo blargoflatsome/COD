@@ -62,6 +62,7 @@
           </section>
         </UCard>
         <DmTravelCamp v-else-if="walk.camp && walk.camp !== 'over'" :walk="walk" :act="act" class="ring-2 ring-secondary" />
+        <DmTravelThreshold v-else-if="atThreshold(walk)" :view="view" :walk="walk" :act="act" class="ring-2 ring-secondary" />
         <DmTravelFinish v-else :view="view" :walk="walk" :act="act" class="ring-2 ring-secondary" />
       </div>
 
@@ -72,9 +73,11 @@
           <UFormField label="Why it changed" hint="Optional" help="Type this first. It goes in the story.">
             <UInput v-model="why" :maxlength="NOTE_MAX" autocomplete="off" class="w-full" />
           </UFormField>
-          <div class="flex flex-wrap gap-3">
-            <UButton color="neutral" variant="subtle" icon="i-lucide-minus" :label="`Lower to ${walk.dc - 1}`" @click="changeDc(-1)" />
-            <UButton color="neutral" variant="subtle" icon="i-lucide-plus" :label="`Raise to ${walk.dc + 1}`" @click="changeDc(1)" />
+          <!-- The new DC is read out by the message bar (Bar.vue) -->
+          <div class="flex items-center gap-4">
+            <UButton color="neutral" variant="subtle" size="xl" square icon="i-lucide-minus" aria-label="Lower the DC" @click="changeDc(-1)" />
+            <p class="!my-0 min-w-10 text-center text-2xl font-bold text-highlighted"><span class="sr-only">DC </span>{{ walk.dc }}</p>
+            <UButton color="neutral" variant="subtle" size="xl" square icon="i-lucide-plus" aria-label="Raise the DC" @click="changeDc(1)" />
           </div>
         </UCard>
 
@@ -109,13 +112,13 @@
 import { sheetWord, signed } from '#shared/characters/changes'
 import type { SheetSkill } from '#shared/dndbeyond/sheet'
 import { ROAD_CHECKS, type RoadCheck } from '#shared/dm/roadChecks'
-import { arrived, checkText, checkTried, NOTE_MAX, outcomeOf, OUTCOMES, SCOUT_BONUS, SHIFTS_NEEDED, SKILLS, successes, type TravelAction, type Walk } from '#shared/dm/travel'
+import { arrived, atThreshold, checkText, checkTried, legSuccesses, NOTE_MAX, onTheRoad, outcomeOf, OUTCOMES, SCOUT_BONUS, SHIFTS_NEEDED, SKILLS, type TravelAction, type Walk } from '#shared/dm/travel'
 import type { TravelView } from '#shared/dm/travelStore'
 
 // A walk under way: Road Checks, Shifts, the DC, and what happens on the road
 const props = defineProps<{ view: TravelView, walk: Walk, act: (action: TravelAction) => Promise<boolean> }>()
 
-const going = computed(() => !props.walk.camp && !arrived(props.walk))
+const going = computed(() => onTheRoad(props.walk))
 const checks = computed(() => ROAD_CHECKS.map(c => ({ ...c, tried: checkTried(props.walk, c.id) })))
 async function makeCheck(action: Extract<TravelAction, { type: 'check' }>) {
   if (!await props.act(action)) return false
@@ -135,10 +138,15 @@ const asked = computed(() => {
 })
 
 const why = ref('')
+/** The DC being saved, so quick taps each count. */
+let saving: number | null = null
 async function changeDc(by: number) {
   const reason = why.value
   why.value = ''
-  if (!await props.act({ type: 'dc', dc: props.walk.dc + by, why: reason })) why.value = reason
+  const dc = (saving ?? props.walk.dc) + by
+  saving = dc
+  if (!await props.act({ type: 'dc', dc, why: reason })) why.value ||= reason
+  if (saving === dc) saving = null
 }
 
 const roll = ref<number | string>('')
@@ -171,7 +179,8 @@ function shiftEffect(passed: boolean) {
   const { walk } = props
   if (!passed) return `Exhaustion goes from ${walk.exhaustion} to ${walk.exhaustion + 1}, something manifests, and Shift ${walk.shifts.length + 2} starts.`
   const next: Walk = { ...walk, shifts: [...walk.shifts, { lead: lead.value, skill: skill.value, passed, note: '' }] }
-  const count = `That's ${successes(next)} of ${SHIFTS_NEEDED} successes`
+  const count = `That's ${legSuccesses(next)} of ${SHIFTS_NEEDED} successes`
+  if (atThreshold(next)) return `${count}, so they reach the Threshold.`
   return arrived(next) ? `${count}, so the walk ends in a ${OUTCOMES[outcomeOf(next)]}.` : `${count}, and Shift ${next.shifts.length + 1} starts.`
 }
 /** What tapping Pass or Fail on a Road Check does. */

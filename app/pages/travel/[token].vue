@@ -30,7 +30,7 @@
       <template v-if="view.walk">
         <UCard as="section" class="my-6" aria-label="How it's going">
           <p class="!my-0 text-lg" role="status">{{ progress }}</p>
-          <p class="!mb-0">{{ view.stage === 'walking' ? 'You\'ll have' : 'You have' }} <strong>{{ view.walk.exhaustion }} Exhaustion</strong> {{ view.stage === 'walking' ? 'when the walk ends.' : 'from this walk.' }}{{ view.walk.stealth === null ? '' : ` Your party's Stealth is ${view.walk.stealth}.` }}</p>
+          <p class="!mb-0">{{ onTheWay ? 'You\'ll have' : 'You have' }} <strong>{{ view.walk.exhaustion }} Exhaustion</strong> {{ onTheWay ? 'when the walk ends.' : 'from this walk.' }}{{ view.walk.stealth === null ? '' : ` Your party's Stealth is ${view.walk.stealth}.` }}</p>
         </UCard>
 
         <UCard v-if="view.stage === 'walking'" as="section" class="my-6" aria-labelledby="checks-heading">
@@ -85,15 +85,19 @@ const draft = ref('')
 const heading = computed(() => {
   const { stage, destination } = view.value!
   if (stage === 'planning') return destination ? `Next: ${destination}` : 'The next location'
+  if (stage === 'threshold') return 'You\'ve reached a Threshold'
   if (stage === 'camp') return 'You\'ve ended the walk'
   if (stage === 'arrived') return 'The walk is over'
   return destination ? `You're on the road to ${destination}` : 'You\'re on the road'
 })
 const progress = computed(() => {
   const { stage, walk } = view.value!
-  if (stage === 'walking') return `Shift ${walk!.shift}. ${walk!.successes} of 3 successes.`
-  return stage === 'camp' ? 'You\'re looking for somewhere to rest.' : 'You have all 3 successes.'
+  if (stage === 'walking') return `Shift ${walk!.shift}. ${walk!.successes} of 3 successes${walk!.crossed ? ' since the Threshold' : ''}.`
+  if (stage === 'threshold') return 'You have all 3 successes to get here. You need 3 more on the other side.'
+  return stage === 'camp' ? 'You\'re looking for somewhere to rest.' : `You have all ${walk!.crossed ? 6 : 3} successes.`
 })
+/** The walk isn't over yet, so its Exhaustion hasn't landed. */
+const onTheWay = computed(() => view.value?.stage === 'walking' || view.value?.stage === 'threshold')
 const checks = computed(() => ROAD_CHECKS.map(c => ({ ...c, used: view.value!.walk?.used.find(u => u.id === c.id) })))
 
 /** Shows what the server sent. What they're still typing stays. */
@@ -110,7 +114,7 @@ usePoll(async () => {
   if (!view.value || busy.value) return
   const next = await $fetch<PlayerTravel>(api).catch(() => null)
   if (next && !busy.value) show(next)
-}, () => view.value?.stage === 'walking' ? EVERY.walking : EVERY.waiting)
+}, () => onTheWay.value ? EVERY.walking : EVERY.waiting)
 
 async function send() {
   busy.value = true

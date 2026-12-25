@@ -29,14 +29,17 @@
 
 <script setup lang="ts">
 import { signed } from '#shared/characters/changes'
-import { arrived, DEADLY, placeOf, SHIFTS_NEEDED, stealth, successes, WARN_AT, type TravelAction, type Walk } from '#shared/dm/travel'
+import { arrived, atThreshold, DEADLY, legSuccesses, onTheRoad, placeOf, SHIFTS_NEEDED, stealth, WARN_AT, type TravelAction, type Walk } from '#shared/dm/travel'
 import type { TravelView } from '#shared/dm/travelStore'
 
 // Where the walk has got to at a glance: each Shift on the road from one place to the other, and the numbers that matter
 const props = defineProps<{ view: TravelView, walk: Walk, act: (action: TravelAction) => Promise<boolean> }>()
 
-const going = computed(() => !props.walk.camp && !arrived(props.walk))
+const going = computed(() => onTheRoad(props.walk))
 const nameOf = (id: string) => placeOf(props.view.state, id)?.name
+
+/** The successes up to and including a Shift. */
+const successesBy = (index: number) => props.walk.shifts.slice(0, index + 1).filter(s => s.passed).length
 
 interface Step { label: string, short?: string, icon: string, tint: string, box: string }
 const steps = computed<Step[]>(() => {
@@ -49,23 +52,36 @@ const steps = computed<Step[]>(() => {
     tint: s.passed ? 'text-success' : 'text-error',
     box: plain,
   }))
-  const left = SHIFTS_NEEDED - successes(walk)
+  const left = SHIFTS_NEEDED - legSuccesses(walk)
+  const needed: Step = { label: 'A success still needed', short: '?', icon: 'i-lucide-circle-dashed', tint: 'text-muted', box: 'border-dashed border-default text-muted' }
   const ahead: Step[] = []
   if (going.value) {
     ahead.push({ label: `Shift ${walk.shifts.length + 1}: now`, icon: 'i-lucide-footprints', tint: 'text-highlighted', box: 'border-secondary text-highlighted' })
-    for (let i = 1; i < left; i++) ahead.push({ label: 'A success still needed', short: '?', icon: 'i-lucide-circle-dashed', tint: 'text-muted', box: 'border-dashed border-default text-muted' })
+    for (let i = 1; i < left; i++) ahead.push(needed)
   }
   else if (walk.camp) ahead.push({ label: walk.camp === 'over' ? 'Camp' : 'Making camp', icon: 'i-lucide-tent', tint: 'text-highlighted', box: 'border-secondary text-highlighted' })
+  if (walk.plan.threshold) {
+    const here = atThreshold(walk)
+    const door: Step = {
+      label: walk.crossed ? nameOf(walk.crossed) ?? 'The Threshold' : here ? 'The Threshold: now' : 'The Threshold',
+      icon: 'i-lucide-door-open',
+      tint: walk.crossed ? 'text-success' : here ? 'text-highlighted' : 'text-muted',
+      box: here ? 'border-secondary text-highlighted' : plain,
+    }
+    // Behind them it follows the success that reached it. Ahead of them, the second leg is still to come
+    if (walk.crossed) done.splice(walk.shifts.findIndex((_, i) => successesBy(i) === SHIFTS_NEEDED) + 1, 0, door)
+    else ahead.push(door, ...(walk.camp ? [] : Array<Step>(SHIFTS_NEEDED).fill(needed)))
+  }
   return [
     { label: nameOf(walk.plan.from) ?? 'Where they started', icon: 'i-lucide-map-pin', tint: 'text-muted', box: plain },
     ...done,
     ...ahead,
-    { label: nameOf(walk.plan.to) ?? 'Where they\'re going', icon: walk.plan.threshold ? 'i-lucide-door-open' : 'i-lucide-flag', tint: arrived(walk) ? 'text-success' : 'text-muted', box: plain },
+    { label: nameOf(walk.plan.to) ?? 'Where they\'re going', icon: 'i-lucide-flag', tint: arrived(walk) ? 'text-success' : 'text-muted', box: plain },
   ]
 })
 
 const stats = computed(() => [
-  { label: 'Successes', value: `${successes(props.walk)} of ${SHIFTS_NEEDED}` },
+  { label: !props.walk.plan.threshold ? 'Successes' : props.walk.crossed ? 'Successes since the Threshold' : 'Successes to the Threshold', value: `${legSuccesses(props.walk)} of ${SHIFTS_NEEDED}` },
   { label: 'DC', value: props.walk.dc },
   { label: 'Cohesion', value: signed(props.walk.cohesion) },
   { label: 'Exhaustion when it ends', value: props.walk.exhaustion },
