@@ -138,6 +138,7 @@ Anything players shouldn't know has to be saved data. What's written in the code
 
 A fold-out for each campaign with a card for each character, side by side where there's room. Each card has their standout skills, ability scores, saves, passives, resistances, immunities and what they save against with advantage. A name opens their D&D Beyond sheet in a new window.
 
+- Pick a drug on a character and tap **Take** to give them a dose. What they're on, and for how long, shows under it. **Pass time for everyone** is above each campaign's characters. Both are the Drug tracker's own, so the two pages always match. Saves, Undo and everything else stay on the Drug tracker; a link says when there are saves to call for. Characters in no campaign don't have these.
 - **Best in the party at** lists the skills where their bonus is +4 or more and higher than everyone else's in the campaign. Ties don't count, and neither do characters with no sheet.
 - The numbers are from the last refresh on the Characters page. Characters saved before resistances were read need one refresh to show them.
 - Resistances and immunities a player added to their sheet by hand count if they're a plain damage type.
@@ -163,7 +164,7 @@ Tracks the rules in `content/c/mechanics/drugs.md`, one tracker for each campaig
 
 **How it works**
 
-- `shared/dm/drugs.ts` has the drugs and rules, `drugStore.ts` the saving. Both are tested in `drugs.test.ts`. A change to the Drugs page has to be made in `KNOWN_DRUGS` too.
+- `shared/dm/drugs.ts` has the drugs and rules, `drugStore.ts` the saving. Both are tested in `drugs.test.ts`. `DmDrugTime` is the time buttons, shared with `/dm`. A change to the Drugs page has to be made in `KNOWN_DRUGS` too.
 - If two devices save at the same moment, one is turned down and told to try again. `server/utils/versionedStorage.ts` does that with Netlify Blobs' conditional saves. In dev it's plain files, which can't check for it.
 
 ### Fire tracker (`/dm/fire`)

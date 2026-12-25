@@ -33,10 +33,7 @@
 
       <UCard as="section" class="my-6" aria-labelledby="time-heading">
         <h2 id="time-heading" class="!mt-0 !mb-2 text-lg">Pass time for everyone</h2>
-        <div class="flex flex-wrap gap-2">
-          <UButton v-for="s in STEPS" :key="s.label" color="neutral" variant="outline" size="lg" :label="s.label" :disabled="!!view.state.rest" @click="act({ type: 'time', seconds: s.seconds })" />
-          <UButton color="secondary" size="lg" icon="i-lucide-moon" :label="stuck ? 'Finish long rest' : 'Long rest'" :disabled="!!view.state.rest && !stuck" @click="rest" />
-        </div>
+        <DmDrugTime :view="view" :is-waiting="isWaiting" @act="act" />
       </UCard>
 
       <p v-if="!view.party.length">No characters in this campaign yet. Add them on the <NuxtLink to="/dm/characters">Characters page</NuxtLink>.</p>
@@ -77,19 +74,13 @@
 </template>
 
 <script setup lang="ts">
-import { CHECK_NAMES, CHECK_RESULTS, checksFor, drugsIn, HOUR, MINUTE, NAME_MAX, ROUND, type Drug, type DrugAction, type DrugInput, type Person } from '#shared/dm/drugs'
+import { CHECK_NAMES, CHECK_RESULTS, checksFor, drugsIn, NAME_MAX, restStuck, type Drug, type DrugAction, type DrugInput, type Person } from '#shared/dm/drugs'
 import type { TrackerView } from '#shared/dm/drugStore'
 
 // Who took what, what's wearing off and which saves to call for. Rules: shared/dm/drugs.ts
 definePageMeta({ navigation: false })
 
 const NEW = 'new'
-const STEPS = [
-  { label: '+1 round', seconds: ROUND },
-  { label: '+1 min', seconds: MINUTE },
-  { label: '+10 min', seconds: 10 * MINUTE },
-  { label: '+1 hour', seconds: HOUR },
-]
 
 const { data: campaigns } = await useAsyncData('campaigns', () => queryCollection('campaigns').order('order', 'ASC').all())
 const campaignItems = computed(() => (campaigns.value ?? []).map(c => ({ label: c.name, value: c.slug })))
@@ -105,8 +96,7 @@ const checksHeading = useTemplateRef<HTMLHeadingElement>('checksHeading')
 
 const people = computed(() => view.value ? [...view.value.party, ...view.value.state.npcs] : [])
 const checks = computed(() => view.value ? checksFor(view.value.state, people.value) : [])
-/** A long rest with nobody left to roll: the last one who had to has left the campaign. */
-const stuck = computed(() => !!view.value?.state.rest && !checks.value.length)
+const stuck = computed(() => !!view.value && restStuck(view.value.state, view.value.party))
 const nameOf = (id: string) => people.value.find(p => p.id === id)?.name ?? ''
 const drugName = (id: string) => (view.value ? drugsIn(view.value.state) : []).find(d => d.id === id)?.name ?? ''
 
@@ -117,10 +107,6 @@ watch(view, (v) => {
   if (v && editing.value !== NEW && !v.state.drugs.some(d => d.id === editing.value)) editing.value = ''
 })
 
-/** Unlike the other taps, a double tap is one long rest. */
-function rest(e: MouseEvent) {
-  if (!isWaiting() && e.detail < 2) act({ type: 'rest' })
-}
 async function answer(check: string, passed: boolean) {
   // The button goes away with its save, so the focus moves to the list
   if (await act({ type: 'answer', check, passed })) checksHeading.value?.focus()
