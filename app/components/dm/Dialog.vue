@@ -2,6 +2,7 @@
   <BaseDialog v-model="open" class="dm-dialog" :title="title" focus-title>
     <slot />
     <template #actions>
+      <slot name="actions" />
       <UButton color="secondary" size="lg" label="Close" @click="open = false" />
     </template>
   </BaseDialog>
