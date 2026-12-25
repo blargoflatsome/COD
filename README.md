@@ -202,7 +202,9 @@ Name a list and type its items, one per line. Each list gets a button on the DM 
 
 - Every item is as likely as the others, and pulling one doesn't take it off the list. Type an item twice to make it twice as likely.
 - `shared/dm/lists.ts` has the rules and `collection.ts` the saving, tested in `lists.test.ts`. All the lists are saved together, on the server, so they're the same on every device and players can't read them.
-- A list can have a **group**, like Combat. The arrows move a list within its group, or a whole group. The DM Screen shows the buttons in the same groups and order. Lists in no group come first, and a group goes away with its last list.
+- A list can have a **group**, like Combat. Add groups at the top of the page, or in the **Group** dropdown when you edit a list.
+- Drag a list by its dots to sort it or put it in another group, and a group by its dots to move it. The arrows do the same by keyboard, within a group. The DM Screen shows the buttons in the same groups and order. Lists in no group come first.
+- A group stays when it's empty, until you delete it. The DM Screen leaves empty groups out. Each group has its own entry in the saved lists (`kind: 'group'`).
 - A list changed on another device since the page loaded can't be saved over.
 
 ### Spell Scroll generator (`/dm/scrolls`)

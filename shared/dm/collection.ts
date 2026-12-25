@@ -17,7 +17,7 @@ interface Setup<T> {
   noun: string
   /** Checks and tidies what the form sent. Throws a DmError if it can't be saved. */
   parse: (input: Record<string, unknown>) => T
-  /** Puts them in the order they're saved in, given how they were before the change. Without it, new ones go last. */
+  /** Puts them in the order they're saved in, given how they were before the change (the same ones if only their order changed). Without it, new ones go last. */
   arrange?: (items: (T & Saved)[], before: (T & Saved)[]) => (T & Saved)[]
 }
 
@@ -29,13 +29,15 @@ export function createCollection<T extends object>({ storage, key, newId, noun, 
   type Item = T & Saved
   const read = async () => {
     const { value, tag } = await storage.read(key)
-    return { items: value as Item[] | null ?? [], tag }
+    const items = value as Item[] | null ?? []
+    return { items: arrange(items, items), tag }
   }
 
-  async function change(run: (items: Item[]) => Item[]) {
+  async function change(run: (items: Item[]) => Item[], ordering = false) {
     for (let i = 0; i < TRIES; i++) {
       const { items, tag } = await read()
-      const next = arrange(run(items), items)
+      const changed = run(items)
+      const next = arrange(changed, ordering ? changed : items)
       if (await storage.write(key, next, tag)) return next
     }
     throw new DmError('Another device was saving too. Try again.', 409)
@@ -59,11 +61,10 @@ export function createCollection<T extends object>({ storage, key, newId, noun, 
       })
     },
 
-    /** Puts them in the order of these ids. Any that aren't in it, like one another device just added, go last. */
-    order: async (ids: unknown) => {
-      if (!Array.isArray(ids)) throw new DmError('Send the new order.')
+    /** Puts them in the order of these ids, changing each with `update`. Any that aren't in it, like one another device just added, go last. */
+    order: async (ids: string[], update: (item: Item) => Item = item => item) => {
       const place = new Map(ids.map((id, i) => [id, i]))
-      return change(items => items.toSorted((a, b) => (place.get(a.id) ?? ids.length) - (place.get(b.id) ?? ids.length)))
+      return change(items => items.map(update).toSorted((a, b) => (place.get(a.id) ?? ids.length) - (place.get(b.id) ?? ids.length)), true)
     },
 
     remove: (id: string) => change(items => items.filter(x => x.id !== id)),

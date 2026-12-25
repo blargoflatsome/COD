@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fakeVersionedStorage } from '../../tests/fakeStorage'
-import { createLists, groupLists, LIST_NAME_MAX, LIST_TEXT_MAX, moveGroup, moveList, parseList } from './lists'
+import { createLists, groupId, groupLists, LIST_NAME_MAX, LIST_TEXT_MAX, parseList, placeGroup, placeList, type ListEntry } from './lists'
 import { pick } from './random'
 
 const setup = (storage = fakeVersionedStorage()) => {
@@ -18,6 +18,7 @@ describe('what the form sends', () => {
     [{ name: 5, items: 'Rope' }, 'name'],
     [{ name: 'x'.repeat(LIST_NAME_MAX + 1), items: 'Rope' }, 'name'],
     [{ name: 'Loot', items: 'Rope', group: 'x'.repeat(LIST_NAME_MAX + 1) }, 'group'],
+    [{ kind: 'group', name: ' ' }, 'group'],
     [{ name: 'Loot', items: ' \n ' }, 'item'],
     [{ name: 'Loot' }, 'item'],
     [{ name: 'Loot', items: 'x'.repeat(LIST_TEXT_MAX + 1) }, 'items'],
@@ -59,7 +60,7 @@ describe('groups', () => {
     for (const [name, group] of [['a1', 'A'], ['b1', 'B'], ['a2', 'a'], ['loose', '']]) await lists.add({ name, group, items: 'x' })
     return lists
   }
-  const shown = (all: Parameters<typeof groupLists>[0]) => groupLists(all).map(g => `${g.name}: ${g.lists.map(l => l.name).join(' ')}`)
+  const shown = (all: ListEntry[]) => groupLists(all).map(g => `${g.name}: ${g.lists.map(l => l.name).join(' ')}`)
 
   it('keep their lists together whatever the capitals, after the lists in no group', async () => {
     expect(shown(await (await setupGroups()).all())).toEqual([': loose', 'A: a1 a2', 'B: b1'])
@@ -67,19 +68,41 @@ describe('groups', () => {
 
   it('stay in place when a list changes group, and it goes last in the new one', async () => {
     const lists = await setupGroups()
-    expect(shown(await lists.save('l1', { rev: 1, name: 'a1', group: 'B', items: 'x' }))).toEqual([': loose', 'a: a2', 'B: b1 a1'])
+    expect(shown(await lists.save('l1', { rev: 1, name: 'a1', group: 'B', items: 'x' }))).toEqual([': loose', 'A: a2', 'B: b1 a1'])
   })
 
   it('and their lists move, and the order is saved', async () => {
     const lists = await setupGroups()
-    const moved = moveGroup(moveList(await lists.all(), 'l3', -1), 'B', -1)
-    await lists.order(moved.map(l => l.id))
-    expect(shown(await lists.all())).toEqual([': loose', 'B: b1', 'a: a2 a1'])
+    await lists.order(placeGroup(placeList(await lists.all(), 'l3', 'A', 0), 'B', 0))
+    expect(shown(await lists.all())).toEqual([': loose', 'B: b1', 'A: a2 a1'])
+  })
+
+  it('take a list dropped at any place in them, and a form opened before that can\'t undo it', async () => {
+    const lists = await setupGroups()
+    await lists.order(placeList(await lists.all(), 'l2', 'A', 1))
+    expect(shown(await lists.all())).toEqual([': loose', 'A: a1 b1 a2', 'B: '])
+    await expect(lists.save('l2', { rev: 1, name: 'b1', group: 'B', items: 'x' })).rejects.toMatchObject({ status: 409 })
+    expect(shown(await lists.order(placeList(await lists.all(), 'l2', '', 0)))).toEqual([': b1 loose', 'A: a1 a2', 'B: '])
+  })
+
+  it('are added empty, never twice, and only deleted once empty', async () => {
+    const lists = await setupGroups()
+    await lists.add({ kind: 'group', name: ' New ' })
+    expect(shown(await lists.add({ kind: 'group', name: 'NEW' }))).toEqual([': loose', 'A: a1 a2', 'B: b1', 'New: '])
+    expect(shown(await lists.remove(groupId('b')))).toContain('B: b1')
+    expect(shown(await lists.remove(groupId('new')))).toEqual([': loose', 'A: a1 a2', 'B: b1'])
+  })
+
+  it('saved before groups had their own entry keep their place', async () => {
+    const storage = fakeVersionedStorage()
+    await storage.write('lists:all', [{ id: 'l1', rev: 1, name: 'b1', group: 'B', items: ['x'] }, { id: 'l2', rev: 1, name: 'a1', group: 'A', items: ['x'] }], undefined)
+    const lists = setup(storage)
+    expect(shown(await lists.order(placeList(await lists.all(), 'l1', '', 0)))).toEqual([': b1', 'B: ', 'A: a1'])
   })
 
   it('keep a list another device added while they were being ordered', async () => {
     const lists = await setupGroups()
-    expect(shown(await lists.order(['l2', 'l1', 'gone']))).toEqual([': loose', 'B: b1', 'A: a1 a2'])
+    expect(shown(await lists.order([{ id: groupId('B') }, { id: 'l2', group: 'B' }, { id: 'l1', group: 'A' }, { id: 'gone' }]))).toEqual([': loose', 'B: b1', 'A: a1 a2'])
     await expect(lists.order(undefined)).rejects.toMatchObject({ status: 400 })
   })
 })

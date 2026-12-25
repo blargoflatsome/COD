@@ -4,7 +4,7 @@ import type { Saved } from '#shared/dm/collection'
 export const NEW_ITEM = 'new'
 
 /** The DM's own things (random lists, spells) on a page: loads them, and adds, changes and deletes them one at a time. */
-export function useDmCollection<T extends Saved & { name: string }>(api: string, heading: Readonly<Ref<HTMLElement | null>>) {
+export function useDmCollection<T extends Saved & { name: string, group?: string }>(api: string, heading: Readonly<Ref<HTMLElement | null>>) {
   const { loggedIn } = useUserSession()
   const items = ref<T[] | null>(null) as Ref<T[] | null>
   const error = ref('')
@@ -23,7 +23,7 @@ export function useDmCollection<T extends Saved & { name: string }>(api: string,
     editing.value = id
   }
 
-  /** Every change answers with all of them. */
+  /** Every change answers with all of them. True once it's saved. */
   async function send(url: string, method: 'POST' | 'PUT' | 'DELETE', body?: object) {
     if (busy.value) return
     busy.value = true
@@ -33,14 +33,17 @@ export function useDmCollection<T extends Saved & { name: string }>(api: string,
       if (method !== 'DELETE') editing.value = ''
       // The button goes away with its form or item, so the focus moves to the heading
       heading.value?.focus()
+      return true
     }
     catch (e) { error.value = errorText(e) }
     finally { busy.value = false }
   }
 
-  const save = (input: object) => editing.value === NEW_ITEM ? send(api, 'POST', input) : send(`${api}/${editing.value}`, 'PUT', input)
+  const add = (input: object) => send(api, 'POST', input)
+  const save = (input: object) => editing.value === NEW_ITEM ? add(input) : send(`${api}/${editing.value}`, 'PUT', input)
+  const removeNow = (id: string) => send(`${api}/${encodeURIComponent(id)}`, 'DELETE')
   function remove(item: T) {
-    if (window.confirm(`Delete ${item.name}? This can't be undone.`)) send(`${api}/${item.id}`, 'DELETE')
+    if (window.confirm(`Delete ${item.name}? This can't be undone.`)) removeNow(item.id)
   }
 
   let ordering = false
@@ -56,7 +59,7 @@ export function useDmCollection<T extends Saved & { name: string }>(api: string,
       let sent
       do {
         sent = items.value
-        saved = await $fetch<T[]>(`${api}/order`, { method: 'PUT', body: { ids: sent.map(x => x.id) } })
+        saved = await $fetch<T[]>(`${api}/order`, { method: 'PUT', body: { order: sent.map(({ id, group }) => ({ id, group })) } })
       } while (items.value !== sent)
     }
     catch (e) { error.value = errorText(e) }
@@ -66,5 +69,5 @@ export function useDmCollection<T extends Saved & { name: string }>(api: string,
     }
   }
 
-  return { items, error, busy, editing, edit, save, remove, reorder }
+  return { items, error, busy, editing, edit, add, save, remove, removeNow, reorder }
 }

@@ -1,4 +1,4 @@
-import { test, expect, type Browser, type Page } from '@playwright/test'
+import { test, expect, type Browser, type Locator, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import type { SavedCharacter } from '../shared/characters/roster'
 import type { DrugError } from '../shared/dm/drugs'
@@ -410,9 +410,9 @@ test('DM Screen: player characters fold out with their stats, link to D&D Beyond
 async function routeCollection(page: Page, name: string, items: ReturnType<typeof createLists> | ReturnType<typeof createOwnSpells>) {
   await page.route(new RegExp(`/api/dm/${name}`), async (r) => {
     const method = r.request().method()
-    const id = r.request().url().split('/').pop()!
+    const id = decodeURIComponent(r.request().url().split('/').pop()!)
     try {
-      await r.fulfill({ json: method === 'POST' ? await items.add(r.request().postDataJSON()) : method === 'PUT' && id === 'order' ? await items.order(r.request().postDataJSON().ids) : method === 'PUT' ? await items.save(id, r.request().postDataJSON()) : method === 'DELETE' ? await items.remove(id) : await items.all() })
+      await r.fulfill({ json: method === 'POST' ? await items.add(r.request().postDataJSON()) : method === 'PUT' && id === 'order' ? await (items as ReturnType<typeof createLists>).order(r.request().postDataJSON().order) : method === 'PUT' ? await items.save(id, r.request().postDataJSON()) : method === 'DELETE' ? await items.remove(id) : await items.all() })
     }
     catch (e) { await r.fulfill({ status: (e as DmError).status ?? 500, json: { statusMessage: (e as Error).message } }) }
   })
@@ -479,8 +479,8 @@ test('DM Screen: random lists are grouped and ordered, and the buttons match', a
   await expect(page.getByRole('button', { name: 'Move Taunts down' })).toBeFocused()
   await page.getByRole('button', { name: 'Move the Combat group down' }).press('Enter')
   await expect(page.getByRole('button', { name: 'Move the Combat group up' })).toBeFocused()
-  await expect(page.getByRole('heading', { level: 3 })).toHaveText([long, 'Combat'])
-  await expect.poll(async () => (await lists.all()).map(l => l.name)).toEqual(['Gossip', 'Taunts', 'Wounds'])
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['No group', long, 'Combat'])
+  await expect.poll(async () => (await lists.all()).map(l => l.name)).toEqual([long, 'Gossip', 'Combat', 'Taunts', 'Wounds'])
   await page.getByRole('button', { name: 'Edit Gossip' }).click()
   await expectNoViolations(page)
   await page.setViewportSize({ width: 320, height: 640 })
@@ -493,6 +493,62 @@ test('DM Screen: random lists are grouped and ordered, and the buttons match', a
   await expect(section.getByRole('button')).toHaveText(['Gossip', 'Taunts', 'Wounds'])
   await expectNoViolations(page)
   expect(await tooWide()).toEqual([])
+})
+
+test('DM Screen: groups are added on the page, and lists and groups are dragged into place', async ({ page }) => {
+  let ids = 0
+  const lists = createLists({ storage: fakeVersionedStorage(), newId: () => `axe${++ids}` })
+  for (const [name, group] of [['Wounds', 'Combat'], ['Taunts', 'Combat'], ['Gossip', '']]) await lists.add({ name, group, items: 'x' })
+  await routeCollection(page, 'lists', lists)
+  await page.request.get('/auth/dev')
+  await page.goto('/dm/lists')
+  const saved = async () => (await lists.all()).map(l => l.name)
+
+  const name = page.getByLabel('New group', { exact: true })
+  await name.fill('combat')
+  await name.press('Enter')
+  await expect(page.getByText('You already have a group called Combat.')).toBeVisible()
+  await name.fill('Town / inn')
+  await name.press('Enter')
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['No group', 'Combat', 'Town / inn'])
+  await expect(name).toBeFocused()
+  await expect(name).toHaveValue('')
+  await expectNoViolations(page)
+
+  /** Drags the handle in one element onto the middle of another. */
+  const drag = async (from: Locator, to: Locator) => {
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+    await from.scrollIntoViewIfNeeded()
+    const [a, b] = [(await from.boundingBox())!, (await to.boundingBox())!]
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 12 })
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 2, { steps: 4 })
+    await page.mouse.up()
+  }
+  const handle = (list: string) => page.getByRole('listitem').filter({ hasText: list }).locator('[data-drag-handle]')
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 1400 })
+  await drag(handle('Wounds'), page.locator('[data-drag-list="Town / inn"]'))
+  await expect.poll(saved).toEqual(['Gossip', 'Combat', 'Taunts', 'Town / inn', 'Wounds'])
+  await expect(page.getByRole('listitem')).toContainText(['Gossip', 'Taunts', 'Wounds'])
+  await drag(page.locator('[data-drag-id="Town / inn"] [data-drag-handle="group"]'), page.getByRole('heading', { name: 'Combat' }))
+  await expect.poll(saved).toEqual(['Gossip', 'Town / inn', 'Wounds', 'Combat', 'Taunts'])
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText(['No group', 'Town / inn', 'Combat'])
+
+  // The form's dropdown picks a group or makes one
+  await page.getByRole('button', { name: 'Edit Taunts' }).click()
+  await page.getByLabel('Group', { exact: true }).click()
+  await page.getByRole('option', { name: 'Add a new group' }).click()
+  const newGroup = page.getByLabel('New group name')
+  await expect(newGroup).toBeFocused()
+  await page.getByRole('button', { name: 'Save list' }).click()
+  await expect(page.getByText('Give the group a name.')).toBeVisible()
+  await expectNoViolations(page)
+  await newGroup.fill('Villains')
+  await page.getByRole('button', { name: 'Save list' }).click()
+  await expect.poll(saved).toEqual(['Gossip', 'Town / inn', 'Wounds', 'Combat', 'Villains', 'Taunts'])
+  await page.getByRole('button', { name: 'Delete the Combat group' }).click()
+  await expect.poll(saved).toEqual(['Gossip', 'Town / inn', 'Wounds', 'Villains', 'Taunts'])
 })
 
 test('DM Screen: the Spell Scroll generator makes a scroll and fits a small phone', async ({ page }) => {
@@ -520,6 +576,8 @@ test('DM Screen: the Spell Scroll generator makes a scroll and fits a small phon
   await page.getByLabel('Classes').click()
   await page.getByRole('option', { name: 'Wizard' }).click()
   await page.keyboard.press('Escape')
+  // The page is hidden from screen readers until it has closed
+  await expect(page.getByRole('listbox')).toHaveCount(0)
   await page.getByLabel('Description').fill(`<b>${long}</b>\nSecond line`)
   await expectNoViolations(page)
   await page.getByRole('button', { name: 'Save spell' }).click()
