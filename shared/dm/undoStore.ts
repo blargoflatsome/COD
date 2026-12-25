@@ -32,6 +32,9 @@ interface Setup<S, B> {
   unpack: (before: B, now: S) => S
 }
 
+/** Saves what a step changed outside the tracker, just before the tracker. Answers with how to take it back if the tracker can't be saved. */
+type Alongside<S> = (now: S, next: S, undone: boolean) => Promise<() => Promise<unknown>>
+
 const behind = () => new DmError('This was changed on another device. You\'re up to date now, so try again.', 409)
 
 /** Reads and changes the trackers in `storage`. */
@@ -45,7 +48,7 @@ export function createUndoStore<S, A extends { type: string }, B = S>({ storage,
   return {
     read: async (campaign: string) => (await read(campaign)).saved,
 
-    change: async (campaign: string, { rev, action }: TrackerRequest<A>, run: (state: S, action: A) => { state: S, said: string }) => {
+    change: async (campaign: string, { rev, action }: TrackerRequest<A>, run: (state: S, action: A) => { state: S, said: string }, alongside?: Alongside<S>) => {
       const { saved, tag } = await read(campaign)
       if (rev !== saved.rev) throw behind()
       if (!action || typeof action !== 'object') throw new DmError('The tracker doesn\'t know that one.')
@@ -60,7 +63,11 @@ export function createUndoStore<S, A extends { type: string }, B = S>({ storage,
         next = { rev: saved.rev + 1, state, history: [...saved.history, { said, before: pack(saved.state) }].slice(-UNDO_STEPS) }
       }
       // Another device can save between the read and here
-      if (!await storage.write(`${prefix}:${campaign}`, next, tag)) throw behind()
+      const takeBack = await alongside?.(saved.state, next.state, action.type === 'undo')
+      if (!await storage.write(`${prefix}:${campaign}`, next, tag)) {
+        await takeBack?.()
+        throw behind()
+      }
       return next
     },
   }

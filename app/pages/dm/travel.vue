@@ -10,7 +10,11 @@
         <p class="!my-0 min-w-0 wrap-anywhere" role="status">{{ view.last ? `${view.last}.` : '' }}</p>
         <UButton v-if="view.last" color="neutral" variant="outline" size="sm" icon="i-lucide-undo-2" label="Undo" @click="act({ type: 'undo' })" />
       </div>
-      <p v-if="error" class="text-error" role="alert">{{ error }}</p>
+      <!-- Always in sight: the button that went wrong can be far down the page -->
+      <div v-if="error" class="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-xl items-center gap-3 rounded-md border border-error bg-default p-3">
+        <p class="!my-0 min-w-0 flex-1 text-error wrap-anywhere" role="alert">{{ error }}</p>
+        <UButton color="neutral" variant="outline" size="sm" label="Close" aria-label="Close the message" @click="error = ''" />
+      </div>
       <p v-if="!view.party.length">No characters in this campaign yet. Add them on the <NuxtLink to="/dm/characters">Characters page</NuxtLink>.</p>
 
       <UTabs :key="campaign" :items="TABS" color="secondary" variant="link" size="xl" class="w-full">

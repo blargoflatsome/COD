@@ -119,6 +119,7 @@ export interface TravelState {
   plan: Plan
   hopes: Record<string, DmHope>
   walk: Walk | null
+  /** Every campaign shares these (places.ts). */
   places: Place[]
   /** Routes the DM anchored, by `routeKey`. */
   anchors: string[]
@@ -147,6 +148,8 @@ export interface Around {
   party: Traveler[]
   /** This round's hopes from the players' links. */
   sent: Record<string, SentHope>
+  /** Places in other campaigns' trips, which can't be removed. */
+  usedElsewhere: Set<string>
   newId: () => string
 }
 
@@ -156,14 +159,16 @@ export const emptyTravel = (): TravelState => ({ round: 1, plan: emptyPlan(), ho
 // ---- Reading the state ----
 
 export const placeOf = (state: TravelState, id: string | null) => state.places.find(p => p.id === id)
+/** Whether a plan, walk or trip goes by this place. */
+export const usesPlace = ({ plan, walk, trips }: TravelState, id: string) =>
+  [plan, ...(walk ? [walk.plan] : []), ...trips.map(t => t.plan)].some(p => p.from === id || p.to === id) || trips.some(t => t.end === id)
 export const travelers = (plan: Plan, party: Traveler[]) => party.filter(p => !plan.away.includes(p.id))
 export const successes = (walk: Walk) => walk.shifts.filter(s => s.passed).length
 export const arrived = (walk: Walk) => successes(walk) >= SHIFTS_NEEDED
 /** The Shift they're on, from 1. */
 export const shiftNumber = (walk: Walk) => walk.shifts.length + 1
-export const checkNow = (walk: Walk) => walk.checks.find(c => c.shift === shiftNumber(walk))
-/** Once-a-walk Road Checks that have been tried. */
-export const isUsedUp = (walk: Walk, id: RoadCheckId) => !!ROAD_CHECKS.find(c => c.id === id)?.once && walk.checks.some(c => c.id === id)
+/** The Road Check that stops this one being made now: the same one this Shift, or this walk if it's once a walk. */
+export const checkTried = (walk: Walk, id: RoadCheckId) => walk.checks.findLast(c => c.id === id && (c.shift === shiftNumber(walk) || ROAD_CHECKS.find(r => r.id === id)?.once))
 /** A Road Check that's been made, in words. */
 export const checkText = ({ id, passed, roll }: RoadCheckDone) => `${ROAD_CHECKS.find(c => c.id === id)?.name}, ${roll === null ? passed ? 'passed' : 'failed' : `Stealth ${roll}`}`
 /** The party's Stealth: their latest roll. */
@@ -218,7 +223,7 @@ const line = (v: unknown, max = NAME_MAX) => String(v ?? '').trim().replace(/\s+
 export const cleanText = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max)
 const oneOf = <T extends string>(v: unknown, from: Record<T, unknown>): v is T => typeof v === 'string' && Object.hasOwn(from, v)
 const cleanTier = (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 4 ? v : null
-const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+export const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
 
 function cleanPlan(state: TravelState, change: Partial<Plan>): Plan {
   const old = state.plan
@@ -283,7 +288,7 @@ const CAMP: Record<Extract<TravelAction, { type: 'camp' }>['step'], { at: Camp, 
 export const rested = (walk: Pick<Walk, 'rest'>) => walk.rest === 'safe' || walk.rest === 'watched'
 
 /** Does one thing. Answers with how things are now, and what happened in a few words. */
-export function travel(state: TravelState, action: TravelAction, { party, sent, newId }: Around): { state: TravelState, said: string } {
+export function travel(state: TravelState, action: TravelAction, { party, sent, usedElsewhere, newId }: Around): { state: TravelState, said: string } {
   const name = (id: string) => party.find(p => p.id === id)?.name
   const planning = () => {
     if (state.walk) throw new DmError('They\'ve already set out.')
@@ -353,8 +358,7 @@ export function travel(state: TravelState, action: TravelAction, { party, sent, 
       const walk = walking()
       const check = ROAD_CHECKS.find(c => c.id === action.check)
       if (!check) throw new DmError('That isn\'t a Road Check.')
-      if (checkNow(walk)) throw new DmError('They\'ve made this Shift\'s Road Check.')
-      if (isUsedUp(walk, check.id)) throw new DmError(`${check.name} is once a walk.`)
+      if (checkTried(walk, check.id)) throw new DmError(`${check.name} is once a ${check.once ? 'walk' : 'Shift'}.`)
       const shift = shiftNumber(walk)
       if (check.id === 'trace') {
         const roll = Number(action.roll)
@@ -440,11 +444,14 @@ export function travel(state: TravelState, action: TravelAction, { party, sent, 
       const placeName = line(input.name)
       if (!placeName) throw new DmError('Give the place a name.')
       if (state.places.some(p => p.id !== input.id && sameName(p.name, placeName))) throw new DmError(`You already have a place called ${placeName}.`)
+      // The form only shows this campaign's characters, so the others' visits stay as they are
+      const ours = (id: unknown): id is string => party.some(p => p.id === id)
+      const others = placeOf(state, input.id ?? null)?.visited.filter(id => !ours(id)) ?? []
       const fields = {
         name: placeName,
         tier: cleanTier(input.tier),
         kind: oneOf(input.kind, PLACE_KINDS) ? input.kind : 'location' as const,
-        visited: Array.isArray(input.visited) ? input.visited.filter(x => typeof x === 'string').slice(0, 60) : [],
+        visited: [...others, ...Array.isArray(input.visited) ? new Set(input.visited.filter(ours)) : []],
       }
       if (!input.id) return { state: addPlace(state, { ...fields, id: newId() }), said: `Added ${placeName}` }
       if (!placeOf(state, input.id)) throw new DmError('That place was removed.', 404)
@@ -454,8 +461,8 @@ export function travel(state: TravelState, action: TravelAction, { party, sent, 
     case 'removePlace': {
       const place = placeOf(state, action.place)
       if (!place) throw new DmError('That place was removed.', 404)
-      const used = [state.plan, ...(state.walk ? [state.walk.plan] : []), ...state.trips.map(t => t.plan)]
-      if (used.some(p => p.from === place.id || p.to === place.id) || state.trips.some(t => t.end === place.id)) throw new DmError(`${place.name} is part of a trip, so it has to stay.`)
+      if (usesPlace(state, place.id)) throw new DmError(`${place.name} is part of a trip, so it has to stay.`)
+      if (usedElsewhere.has(place.id)) throw new DmError(`${place.name} is part of a trip in another campaign, so it has to stay.`)
       return { state: { ...state, places: state.places.filter(p => p !== place) }, said: `Removed ${place.name}` }
     }
 

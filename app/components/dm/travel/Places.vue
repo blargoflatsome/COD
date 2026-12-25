@@ -2,6 +2,7 @@
   <div class="space-y-6">
     <UCard as="section" aria-labelledby="places-heading">
       <h2 id="places-heading" ref="heading" tabindex="-1" class="!mt-0 text-lg">Places ({{ state.places.length }})</h2>
+      <p class="!mt-0 text-sm text-muted">Every campaign shares these. Who has been there is only this campaign's characters.</p>
       <p v-if="!state.places.length" class="text-muted">None yet. Add the places they know first.</p>
       <ul class="!my-0 list-none divide-y divide-default !pl-0">
         <li v-for="p in places" :key="p.id" class="!my-0 py-3">
@@ -56,13 +57,13 @@ const nameOf = (id: string) => placeOf(state.value, id)?.name ?? ''
 const changes = (p: Place) => state.value.trips.filter(t => t.end === p.id && t.change)
 function visitors(p: Place) {
   const names = props.view.party.filter(c => p.visited.includes(c.id)).map(c => c.name)
-  return names.length ? `Been there: ${names.join(', ')}` : 'Nobody has been there.'
+  return names.length ? `Been there: ${names.join(', ')}` : 'Nobody in this campaign has been there.'
 }
 function close() {
   editing.value = ''
   heading.value?.focus()
 }
 async function remove(p: Place) {
-  if (window.confirm(`Remove ${p.name}? Undo brings it back.`) && await props.act({ type: 'removePlace', place: p.id })) heading.value?.focus()
+  if (window.confirm(`Remove ${p.name} from every campaign? Undo brings it back.`) && await props.act({ type: 'removePlace', place: p.id })) heading.value?.focus()
 }
 </script>

@@ -16,7 +16,7 @@ const end: TravelAction = { type: 'endWalk' }
 /** Places are p1 (Home, Tier 1), p2 (Away, Tier 1) and p3 (Deep, Tier 2). */
 function start() {
   let ids = 0
-  const around: Around = { party: PARTY, sent: {}, newId: () => `p${++ids}` }
+  const around: Around = { party: PARTY, sent: {}, usedElsewhere: new Set(), newId: () => `p${++ids}` }
   return { around, play: (state: TravelState, ...actions: TravelAction[]) => actions.reduce((s, a) => travel(s, a, around).state, state) }
 }
 const { play } = start()
@@ -52,7 +52,11 @@ describe('Road Checks', () => {
   it('Scout Ahead lowers the DC by 2, only on a pass', () => expect([true, false].map(p => walk(check('scout', p)).dc)).toEqual([13, 15]))
   it('Manage Pace and Forage each take off a level, never below 0', () =>
     expect([walk(check('pace', true)), walk(check('pace', true), win, check('forage', true)), walk(check('forage', false))].map(w => w.exhaustion)).toEqual([0, 0, 1]))
-  it('allows one a Shift', () => expect(() => walk(check('forage', true), check('pace', true))).toThrow('this Shift'))
+  it('allows several a Shift, but not the same one twice', () => {
+    expect(walk(check('scout', true), check('pace', true), check('forage', false), trace(12)).checks).toHaveLength(4)
+    expect(() => walk(check('forage', true), check('forage', true))).toThrow('once a Shift')
+    expect(walk(check('forage', false), win, check('forage', true)).checks).toHaveLength(2)
+  })
   it.each(['scout', 'pace'] as const)('%s is once a walk, even failed', id => expect(() => walk(check(id, false), win, check(id, true))).toThrow('once a walk'))
   it('Leave no Trace keeps the latest roll, even if it\'s worse', () => expect(walk(trace(20), win, trace(8)).checks.at(-1)!.roll).toBe(8))
 })
@@ -143,5 +147,72 @@ describe('the players\' links', () => {
     const { state, sent } = await t.view('c01')
     expect(hopeOf(state, sent, 'ava')).toMatchObject({ text: 'From a text', clash: { text: 'Newer' } })
     expect((await act({ type: 'useSent', person: 'ava' })).state.hopes).toEqual({})
+  })
+})
+
+describe('the places every campaign shares', () => {
+  const CAMPAIGNS: Record<string, typeof PARTY> = { c01: [PARTY[0]!], c02: [PARTY[1]!] }
+  async function tables() {
+    let ids = 0
+    const storage = fakeVersionedStorage()
+    const t = createTravel({ storage, party: async c => CAMPAIGNS[c]!, newId: () => `id${++ids}`, now: () => '' })
+    const act = async (campaign: string, action: TravelAction | { type: 'undo' }) => (await t.change(campaign, { rev: (await t.view(campaign)).rev, action })).state
+    const named = async (campaign: string, name: string) => (await t.view(campaign)).state.places.find(p => p.name === name)
+    const visit = async (campaign: string, name: string, who: string[], tier = 1) => act(campaign, { type: 'savePlace', place: { id: (await named(campaign, name))!.id, name, tier, kind: 'location', visited: who } })
+    return { storage, t, act, named, visit }
+  }
+
+  it('are typed once, and each campaign only changes its own visitors', async () => {
+    const { act, named, visit } = await tables()
+    await act('c01', place('Home'))
+    await visit('c02', 'Home', ['ben'])
+    await visit('c01', 'Home', ['ava'])
+    expect((await named('c02', 'Home'))!.visited).toEqual(['ben', 'ava'])
+  })
+
+  it('Undo leaves what the other campaign did', async () => {
+    const { act, named, visit } = await tables()
+    await act('c01', place('Home'))
+    await visit('c01', 'Home', ['ava'])
+    await visit('c02', 'Home', ['ben'], 3)
+    await act('c02', place('Away'))
+    await act('c01', { type: 'undo' })
+    expect(await named('c01', 'Home')).toMatchObject({ tier: 3, visited: ['ben'] })
+    await act('c01', { type: 'undo' })
+    expect([await named('c02', 'Home'), await named('c02', 'Away')]).toEqual([expect.anything(), expect.anything()])
+  })
+
+  it('can\'t be removed or undone while another campaign\'s trip needs them, and Undo brings back a removed one', async () => {
+    const { act, named } = await tables()
+    await act('c01', place('Home'))
+    const { id } = (await named('c01', 'Home'))!
+    await act('c02', { type: 'plan', plan: { to: id } })
+    await expect(act('c01', { type: 'removePlace', place: id })).rejects.toThrow('another campaign')
+    await act('c01', { type: 'undo' })
+    expect(await named('c02', 'Home')).toBeDefined()
+    await act('c02', { type: 'plan', plan: { to: '' } })
+    await act('c01', { type: 'removePlace', place: id })
+    expect(await named('c02', 'Home')).toBeUndefined()
+    await act('c01', { type: 'undo' })
+    expect((await named('c02', 'Home'))!.id).toBe(id)
+  })
+
+  it('take in each campaign\'s own places from before, and its trips still find them', async () => {
+    const { storage, t } = await tables()
+    const old = (ids: string[], who: string) => {
+      let n = 0
+      const around: Around = { party: PARTY, sent: {}, usedElsewhere: new Set(), newId: () => ids[n++] ?? `${who}${n}` }
+      const go: TravelAction[] = [place('Home'), place('Away'), { type: 'plan', plan: { from: ids[0], to: ids[1], away: PARTY.map(p => p.id).filter(p => p !== who) } }, { type: 'setOut' }, ...[1, 2, 3].map(() => ({ ...win, lead: who }) as TravelAction), finish()]
+      const done = go.reduce((s, a) => travel(s, a, around).state, emptyTravel())
+      return { rev: 5, state: travel(done, { type: 'anchor', route: routes(done)[0]!.key, on: true }, around).state, history: [] }
+    }
+    await storage.write('travel:c01', old(['a1', 'a2'], 'ava'))
+    await storage.write('travel:c02', old(['z2', 'z1'], 'ben'))
+    await t.view('c01')
+    const { rev, state } = await t.view('c02')
+    expect(state.places.map(p => [p.id, p.visited])).toEqual([['a1', []], ['a2', ['ava', 'ben']]])
+    expect([rev, state.plan.from, state.trips[0]!.end, state.trips[0]!.plan.from]).toEqual([6, 'a2', 'a2', 'a1'])
+    expect(routes(state)).toMatchObject([{ anchored: true }])
+    expect((await t.view('c02')).rev).toBe(6)
   })
 })
