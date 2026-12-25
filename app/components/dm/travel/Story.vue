@@ -16,7 +16,7 @@ import { checkText, type Shift, type Walk } from '#shared/dm/travel'
 
 // What happened on a walk, Shift by Shift
 const props = defineProps<{ walk: Walk }>()
-const EVENT_NAMES = { haven: 'Haven: ', encounter: 'Encounter: ', dc: '' }
+const EVENT_NAMES = { haven: 'Haven: ', encounter: 'Encounter: ', dc: '', threshold: 'Went through the Threshold: ' }
 const count = computed(() => Math.max(...[...props.walk.checks, ...props.walk.events].map(x => x.shift), props.walk.shifts.length))
 const shiftText = (s: Shift) => `${props.walk.names[s.lead] ?? 'Someone'}, ${sheetWord(s.skill)}, ${s.passed ? 'success' : 'failure'}`
 </script>

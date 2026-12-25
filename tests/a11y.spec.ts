@@ -400,7 +400,7 @@ test('DM Screen: the drug tracker doses, calls for saves, undoes and fits a smal
 })
 
 // The real rules behind made-up routes: the DM's page and a player's link share one tracker in memory
-test('DM Screen: a Shadow Walk takes a player\'s hope, runs to Arrival and a camp, and both pages fit a small phone', async ({ page, context }) => {
+test('DM Screen: a Shadow Walk takes a player\'s hope, crosses a Threshold and ends in a camp, and both pages fit a small phone', async ({ page, context }) => {
   const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'
   const paragraph = `${'It goes on and on. '.repeat(12)}${long}`
   let ids = 0
@@ -440,6 +440,7 @@ test('DM Screen: a Shadow Walk takes a player\'s hope, runs to Arrival and a cam
   await page.getByRole('combobox', { name: 'To', exact: true }).click()
   await page.getByRole('option', { name: long.slice(0, 60) }).click()
   await page.getByRole('checkbox', { name: /Detailed records/ }).click()
+  await page.getByRole('checkbox', { name: 'It crosses a Threshold' }).click()
   await expect(page.getByText('DC 15, Cohesion +2')).toBeVisible()
   await expect(page.locator('[aria-hidden=true] main')).toHaveCount(0)
   await check(page)
@@ -480,6 +481,32 @@ test('DM Screen: a Shadow Walk takes a player\'s hope, runs to Arrival and a cam
   await expect(player.getByText('Shift 2. 0 of 3 successes.')).toBeVisible({ timeout: 30_000 })
   await expect(player.locator('s', { hasText: 'Scout Ahead' })).toBeVisible()
   await check(player)
+
+  // Quick taps each count, and the new DC is read out
+  const lower = page.getByRole('button', { name: 'Lower the DC' })
+  await lower.dblclick()
+  await expect(page.getByRole('status').filter({ hasText: 'The DC is now 11' })).toBeVisible()
+  await page.getByRole('button', { name: 'Raise the DC' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'The DC is now 12' })).toBeVisible()
+
+  // The Threshold: named halfway, then the same walk goes on
+  await page.getByRole('combobox', { name: 'Who leads' }).click()
+  await page.getByRole('option', { name: 'Axe Ava' }).click()
+  for (const n of [3, 4]) {
+    await page.getByRole('button', { name: 'Success' }).click()
+    await expect(page.getByRole('heading', { name: new RegExp(`^Shift ${n}, to`) })).toBeFocused()
+  }
+  await page.getByRole('button', { name: 'Success' }).click()
+  await expect(page.getByRole('heading', { name: 'At the Threshold' })).toBeFocused()
+  await check(page)
+  await expect(player.getByRole('heading', { name: 'You\'ve reached a Threshold' })).toBeVisible({ timeout: 30_000 })
+  await check(player)
+  await page.getByLabel('Name of the Threshold').fill(`${long.slice(0, 50)}-arch`)
+  await page.getByRole('button', { name: 'Go through' }).click()
+  await expect(page.getByRole('heading', { name: /^Shift 5, to/ })).toBeFocused()
+  await expect(page.getByText('0 of 3', { exact: true })).toBeVisible()
+  await check(page)
+  await expect(player.getByText('Shift 5. 0 of 3 successes since the Threshold.')).toBeVisible({ timeout: 30_000 })
 
   await page.getByRole('button', { name: 'End the walk' }).click()
   await page.getByRole('button', { name: 'Failure' }).click()

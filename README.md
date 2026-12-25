@@ -213,16 +213,17 @@ What just happened, Undo and any error always show in the bar at the bottom of t
 **Rules decided**
 
 - Cohesion is added to the Lead Walker's roll only. All its bonuses stack. Blind Travel has no number, only a reminder.
-- A walk takes 3 successes, however many Shifts that is. It costs 1 Exhaustion, plus 1 for each failed Shift, all when it ends. It never goes below 0.
+- A walk takes 3 successes, however many Shifts that is, or 6 with a Threshold on the way. It costs 1 Exhaustion, plus 1 for each failed Shift, all when it ends. It never goes below 0.
 - No failed Shifts is a True Arrival, any is a Shifted Arrival, and ending the walk is Drift.
 - Any number of Road Checks a Shift, but never the same one twice in a Shift. Never by the Lead Walker, and against the DC without Cohesion. Scout Ahead (DC -2) and Manage Pace (-1 Exhaustion) are once a walk, passed or failed. Forage / Hunt (-1 Exhaustion) and Leave no Trace can be repeated in later Shifts. A new Stealth total always replaces the old one.
 - Making camp ends the walk. If the search fails they can keep looking (+1 Exhaustion), rest anyway with someone on watch, or not rest. A failed watch is an attack, or a nightmare (+1 Exhaustion, no rest).
 - An anchored route is DC 5 both ways, for that way of traveling.
-- A trip that crosses a Threshold ends there. The next one starts from it with the same destination and hopes, but new Cohesion, Shifts and Road Checks.
+- A Threshold on the way is part of the same walk: 3 successes to reach it, then 3 more to the destination, with one entry in the Trip log. At the Threshold you give it a name and a Tier, which adds it to Places with everyone on the walk as having been there, and it says who may be due a Heart Gift. Everything carries across: Cohesion, the DC, Road Checks already used, Stealth and Exhaustion (1 for the whole walk, plus 1 for each failed Shift). A failed Shift on either leg makes it a Shifted Arrival.
 
 **Hopes**
 
 - What a player sends fills in by itself. If you typed one and they send a newer one, you see both and pick.
+- Players only hear of a Threshold once they reach it.
 - Players see their own hopes, the Shift, successes, Exhaustion, the party's Stealth and the Road Checks. They never see the DC, Cohesion, notes, other players' hopes, or the destination unless you tick **Show players the destination**.
 
 **How it works**

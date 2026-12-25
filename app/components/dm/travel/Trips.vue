@@ -7,7 +7,7 @@
       <details v-for="t in trips" :key="t.id" class="rounded-md border border-default bg-muted">
         <summary class="min-h-11 cursor-pointer px-4 py-3 wrap-anywhere"><strong>{{ route(t) }}</strong> <span class="text-muted">{{ longDate(t.date) }}, {{ OUTCOMES[t.outcome] }}</span></summary>
         <div class="flex flex-col gap-6 border-t border-default p-4">
-          <p class="my-0 wrap-anywhere">Headed for {{ nameOf(t.plan.to) }}. {{ t.plan.method }}, {{ t.exhaustion }} Exhaustion{{ rested(t) ? ', then a Long Rest' : '' }}.{{ t.plan.blind ? ' Blind Travel.' : '' }}</p>
+          <p class="my-0 wrap-anywhere">Headed for {{ nameOf(t.plan.to) }}{{ t.crossed ? `, through ${nameOf(t.crossed)}` : '' }}. {{ t.plan.method }}, {{ t.exhaustion }} Exhaustion{{ rested(t) ? ', then a Long Rest' : '' }}.{{ t.plan.blind ? ' Blind Travel.' : '' }}</p>
           <p v-if="t.change" class="my-0 wrap-anywhere whitespace-pre-line">{{ t.change }}</p>
           <DmTravelStory :walk="t" />
           <div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fakeVersionedStorage } from '../../tests/fakeStorage'
-import { cohesionOf, emptyTravel, hopeOf, outcomeOf, rested, routes, startingDc, travel, type Around, type TravelAction, type TravelState } from './travel'
+import { arrived, atThreshold, cohesionOf, emptyTravel, hopeOf, legSuccesses, outcomeOf, rested, routes, startingDc, travel, type Around, type TravelAction, type TravelState } from './travel'
 import { createTravel } from './travelStore'
 
 const PARTY = [{ id: 'ava', name: 'Ava', skills: null }, { id: 'ben', name: 'Ben', skills: null }]
@@ -10,6 +10,7 @@ const check = (id: 'scout' | 'pace' | 'forage', passed: boolean): TravelAction =
 const trace = (roll: number): TravelAction => ({ type: 'check', check: 'trace', roll })
 const finish = (name = '', tier: number | null = null): TravelAction => ({ type: 'finish', date: '2026-01-01', place: name, tier, change: '' })
 const camp = (step: Extract<TravelAction, { type: 'camp' }>['step']): TravelAction => ({ type: 'camp', step })
+const cross = (name: string, tier: number | null = null): TravelAction => ({ type: 'cross', place: name, tier })
 const [win, lose] = [shift(true), shift(false)]
 const end: TravelAction = { type: 'endWalk' }
 
@@ -88,15 +89,6 @@ describe('the end of a trip', () => {
     const done = play(out, win, win, win, finish())
     expect([done.places[1]!.visited, done.plan.from, done.round, done.trips[0]!.end]).toEqual([['ava', 'ben'], 'p2', 2, 'p2'])
   })
-  it('a trip to another Tier ends at a Threshold, and carries on with the same destination, stability and hopes', () => {
-    const { play } = start()
-    const base = play(emptyTravel(), place('Home'), place('Deep', 2), { type: 'plan', plan: { from: 'p1', to: 'p2', stability: 'wild' } }, { type: 'hope', person: 'ava', text: 'Light', seen: null })
-    expect(base.plan.threshold).toBe(true)
-    const crossed = play(base, { type: 'setOut' }, win, win, win, finish('Arch'))
-    expect(crossed.places.at(-1)).toMatchObject({ name: 'Arch', kind: 'threshold' })
-    expect(crossed.plan).toMatchObject({ from: crossed.places.at(-1)!.id, to: 'p2', stability: 'wild', threshold: false })
-    expect([crossed.round, crossed.hopes.ava!.text]).toEqual([1, 'Light'])
-  })
   it('an anchored route is DC 5 both ways, and drifting isn\'t a route', () => {
     const { play } = start()
     const go: TravelAction[] = [{ type: 'setOut' }, win, win, win, finish()]
@@ -105,6 +97,38 @@ describe('the end of a trip', () => {
     expect(routes(drifted)).toHaveLength(1)
     const anchored = play(there, { type: 'anchor', route: routes(there)[0]!.key, on: true }, { type: 'plan', plan: { to: 'p1' } })
     expect([startingDc(anchored, anchored.plan), startingDc(anchored, { ...anchored.plan, method: 'Ship' })]).toEqual([5, 15])
+  })
+})
+
+describe('a Threshold on the way', () => {
+  const deep = play(planned, { type: 'plan', plan: { to: 'p3', records: true } }, { type: 'setOut' })
+  const there = play(deep, check('scout', true), win, lose, win, win)
+
+  it('is reached with 3 successes, and has to be named before they walk on', () => {
+    expect([deep.walk!.plan.threshold, atThreshold(there.walk!), arrived(there.walk!)]).toEqual([true, true, false])
+    for (const a of [win, end, finish()]) expect(() => play(there, a)).toThrow()
+    expect(() => play(there, cross(' '))).toThrow('name')
+    expect(() => play(there, cross('deep'))).toThrow('its own name')
+    expect(() => play(deep, cross('Arch'))).toThrow('aren\'t at')
+  })
+
+  it('goes in Places, and everything else carries across', () => {
+    const { walk, places, trips } = play(there, cross('Arch', 1))
+    expect(places.at(-1)).toMatchObject({ name: 'Arch', tier: 1, kind: 'threshold', visited: ['ava', 'ben'] })
+    expect(walk).toMatchObject({ dc: 13, cohesion: 2, exhaustion: 2, crossed: places.at(-1)!.id })
+    expect([legSuccesses(walk!), trips]).toEqual([0, []])
+    expect(() => play(there, cross('Arch'), check('scout', true))).toThrow('once a walk')
+  })
+
+  it('takes 3 more successes, then one entry in the log, and a failure on either leg shifts the arrival', () => {
+    const over = play(there, cross('Arch'), win, win)
+    expect(() => play(over, finish())).toThrow('isn\'t over')
+    const done = play(over, win, finish())
+    expect(done.trips).toMatchObject([{ outcome: 'shifted', end: 'p3', exhaustion: 2 }])
+    expect([done.plan.from, done.round]).toEqual(['p3', 2])
+    expect(() => play(done, { type: 'removePlace', place: done.trips[0]!.crossed! })).toThrow('part of a trip')
+    const clean = play(deep, win, win, win, cross('Arch'), win, win)
+    expect([play(clean, win), play(clean, lose, win), play(clean, end)].map(s => outcomeOf(s.walk!))).toEqual(['true', 'shifted', 'drift'])
   })
 })
 
@@ -139,6 +163,21 @@ describe('the players\' links', () => {
     await act({ type: 'setOut' })
     const seen = JSON.stringify(await t.playerView(token))
     for (const secret of ['secret', 'Away', '"dc"', 'ohesion']) expect(seen).not.toContain(secret)
+  })
+
+  it('count each leg from 0, and only mention the Threshold once they reach it', async () => {
+    const { t, act, token } = await table()
+    await act({ type: 'plan', plan: { threshold: true } })
+    await act({ type: 'setOut' })
+    const seen = async (...actions: TravelAction[]) => {
+      for (const a of actions) await act(a)
+      const { stage, walk } = await t.playerView(token)
+      return [stage, walk!.successes, walk!.crossed]
+    }
+    expect(await seen(win, win)).toEqual(['walking', 2, false])
+    expect(await seen(win)).toEqual(['threshold', 3, false])
+    expect(await seen(cross('Arch'), win)).toEqual(['walking', 1, true])
+    expect(await seen(win, win)).toEqual(['arrived', 3, true])
   })
 
   it('stop working when the DM makes a new one', async () => {

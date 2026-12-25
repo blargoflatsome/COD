@@ -29,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-import { arrived, placeOf, shiftNumber, type TravelAction } from '#shared/dm/travel'
+import { arrived, atThreshold, placeOf, shiftNumber, type TravelAction } from '#shared/dm/travel'
 import type { TravelView } from '#shared/dm/travelStore'
 
 // Runs a Shadow Walk and remembers where the party has been. Rules: shared/dm/travel.ts
@@ -57,6 +57,7 @@ const title = computed(() => {
   const { walk } = view.value.state
   if (!walk) return 'Plan the walk'
   if (walk.camp && walk.camp !== 'over') return 'Making camp'
+  if (atThreshold(walk)) return 'At the Threshold'
   if (walk.camp || arrived(walk)) return 'The end of the walk'
   return `Shift ${shiftNumber(walk)}, to ${placeOf(view.value.state, walk.plan.to)?.name}`
 })
