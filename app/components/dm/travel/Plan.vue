@@ -1,8 +1,9 @@
 <template>
-  <div class="space-y-6">
-    <UCard as="section" aria-labelledby="where-heading">
-      <h3 id="where-heading" class="!mt-0 text-lg">Where they're going</h3>
-      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+  <!-- Wide screens: where and Cohesion on the left, everyone's hopes beside them -->
+  <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+    <UCard as="section" aria-labelledby="where-heading" class="min-w-0">
+      <h3 id="where-heading" class="!mt-0 text-lg"><span class="text-muted">1.</span> Where they're going</h3>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
         <UFormField label="From">
           <USelect :model-value="plan.from || NOWHERE" :items="placeItems" class="w-full" @update:model-value="set({ from: placeId($event) })" />
         </UFormField>
@@ -28,19 +29,20 @@
       </details>
     </UCard>
 
-    <UCard as="section" aria-labelledby="hopes-heading">
-      <h3 id="hopes-heading" class="!mt-0 text-lg">Hopes</h3>
-      <p class="!mt-0 text-sm text-muted">Each player sends theirs from their own link, and it shows here within a few seconds. The link stays the same, so they can bookmark it.</p>
+    <UCard as="section" aria-labelledby="hopes-heading" class="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <h3 id="hopes-heading" class="!mt-0 text-lg"><span class="text-muted">2.</span> Hopes <span class="text-base font-normal text-muted">({{ hopes.length - missing.length }} of {{ hopes.length }} in)</span></h3>
+      <p class="!mt-0 text-sm text-muted">Each player sends theirs from their own link, and it shows here within a few seconds. The link never changes, so they can bookmark it.</p>
+      <p v-if="clashes.length" class="text-sm text-warning">{{ clashes.map(p => p.name).join(', ') }} sent something newer than what you typed. Yours is used unless you change it.</p>
       <ul class="!my-0 list-none divide-y divide-default !pl-0">
-        <li v-for="p in view.party" :key="p.id" class="!my-0 py-4">
+        <li v-for="p in view.party" :key="p.id" class="!my-0 py-3">
           <DmTravelHope :person="p" :view="view" :act="act" @new-link="emit('newLink', p)" @away="setAway(p.id, $event)" />
         </li>
       </ul>
     </UCard>
 
-    <UCard as="section" aria-labelledby="cohesion-heading">
-      <h3 id="cohesion-heading" class="!mt-0 text-lg">Cohesion ({{ signed(cohesion) }})</h3>
-      <p class="!mt-0 text-sm text-muted">Added to the Lead Walker's roll only.</p>
+    <UCard as="section" aria-labelledby="cohesion-heading" class="min-w-0">
+      <h3 id="cohesion-heading" class="!mt-0 text-lg"><span class="text-muted">3.</span> Cohesion ({{ signed(cohesion) }})</h3>
+      <p class="!mt-0 text-sm text-muted">Added to the Lead Walker's roll only. Then tap <strong>Set out</strong> at the bottom of the screen.</p>
       <div class="space-y-3">
         <UCheckbox :model-value="plan.anchor" label="A map, photograph or relic from there (+3)" @update:model-value="set({ anchor: $event === true })" />
         <UCheckbox :model-value="firsthand" label="One of them has been there (+2)" :description="plan.firsthand === null ? 'Filled in from Places.' : undefined" @update:model-value="set({ firsthand: $event === true })" />
@@ -48,13 +50,6 @@
         <URadioGroup :model-value="plan.vision" legend="What they expect to find" :items="VISIONS" @update:model-value="set({ vision: $event as Vision })" />
         <UCheckbox :model-value="plan.blind" label="Blind Travel" description="No number. It reminds you to take more liberties on the road and at the end." @update:model-value="set({ blind: $event === true })" />
       </div>
-    </UCard>
-
-    <UCard as="section" aria-label="Set out">
-      <p class="!mt-0 text-lg"><strong>DC {{ dc }}, Cohesion {{ signed(cohesion) }}</strong></p>
-      <p v-if="missing.length" class="text-warning">No hope yet from {{ missing.map(p => p.name).join(', ') }}. You can still set out.</p>
-      <p v-if="clashes.length" class="text-warning">{{ clashes.map(p => p.name).join(', ') }} sent something newer than what you typed. Yours is used unless you change it.</p>
-      <UButton color="secondary" size="lg" icon="i-lucide-footprints" label="Set out" @click="act({ type: 'setOut' })" />
     </UCard>
   </div>
 </template>

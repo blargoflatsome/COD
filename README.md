@@ -204,9 +204,11 @@ Runs the vault's Travel Rules at the table, one tracker for each campaign with p
 
 1. Add the places they know under **Places**, and tick who has been there. Every campaign shares the places, so each is typed once.
 2. In **Journey**, copy each player's link (`/travel/<token>`) once. It belongs to the character and never changes, unless you tap **New link**.
-3. Pick where from and to, tick the Cohesion and tap **Set out**. That locks the hopes.
-4. Each Shift: tap any Road Checks they made, pick who leads, then tap Success or Failure. Each button says what it will do. Change the DC whenever you like.
+3. Pick where from and to, tick the Cohesion and tap **Set out** in the bar at the bottom. That locks the hopes.
+4. Each Shift: the box with the coloured edge is what to do now. Tap any Road Checks they made, pick who leads, then tap Success or Failure. Each button says what it will do. The track at the top shows each Shift on the way. Change the DC whenever you like.
 5. Save the trip at the end. It goes in the **Trip log**, and the next one starts from there.
+
+What just happened, Undo and any error always show in the bar at the bottom of the screen. **Call off the walk** goes back to planning and saves nothing, for a test or a mistake. **Remove from the log** takes a trip out of the Trip log; Places and who has been there stay as they are. Undo brings back either one.
 
 **Rules decided**
 

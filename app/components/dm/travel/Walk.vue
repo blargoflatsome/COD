@@ -1,104 +1,98 @@
 <template>
   <div class="space-y-6">
-    <UCard as="section" aria-label="How it's going">
-      <dl class="!my-0 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div v-for="s in stats" :key="s.label">
-          <dt class="text-sm text-muted">{{ s.label }}</dt>
-          <dd class="!m-0 text-xl text-highlighted">{{ s.value }}</dd>
-        </div>
-      </dl>
-      <p v-if="walk.exhaustion >= WARN_AT" class="!mb-0 text-warning"><strong class="!text-warning">Careful:</strong> {{ DEADLY }} levels of Exhaustion is death, counting any they had before the walk.</p>
-      <p v-if="walk.plan.blind" class="!mb-0">Blind Travel: take more liberties with what happens and where they end up.</p>
-      <details v-if="going" class="mt-4 rounded-md border border-default">
-        <summary class="min-h-11 cursor-pointer px-3 py-2">Change the DC</summary>
-        <div class="space-y-3 px-3 pb-3">
-          <UFormField label="Why it changed" hint="Optional" help="Type this first. It goes in the story when you tap a button.">
+    <DmTravelTrack :view="view" :walk="walk" :act="act" />
+
+    <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <!-- What to do now -->
+      <div class="min-w-0 space-y-6">
+        <UCard v-if="last && !walk.camp" as="section" aria-labelledby="last-heading">
+          <h3 id="last-heading" class="!mt-0 flex items-center gap-2 text-lg">
+            <UIcon :name="last.passed ? 'i-lucide-circle-check' : 'i-lucide-circle-x'" class="size-5 shrink-0" :class="last.passed ? 'text-success' : 'text-error'" />
+            Shift {{ walk.shifts.length }} {{ last.passed ? 'succeeded' : 'failed' }}
+          </h3>
+          <p v-if="last.passed" class="!mt-0">Ask {{ nameOf(last.lead) }} to describe a detail that brings them closer.</p>
+          <template v-else>
+            <p class="!mt-0">Ask {{ asked.name }}: "What did your character dread finding on the road?" or "What misremembered detail just manifested?"</p>
+            <p v-if="asked.hope" class="wrap-anywhere whitespace-pre-line"><span class="text-muted">They hoped for:</span> {{ asked.hope }}</p>
+          </template>
+          <UFormField :label="last.passed ? 'What changed' : 'What manifested'">
+            <UTextarea :key="walk.shifts.length" :default-value="last.note" :maxlength="NOTE_MAX" :rows="2" autoresize class="w-full" @change="act({ type: 'note', shift: walk.shifts.length - 1, text: ($event.target as HTMLTextAreaElement).value })" />
+          </UFormField>
+        </UCard>
+
+        <UCard v-if="going" as="section" aria-label="This Shift" class="ring-2 ring-secondary">
+          <h3 class="!mt-0 text-lg"><span class="text-muted">1.</span> Road Checks <span class="text-base font-normal text-muted">(optional)</span></h3>
+          <p class="!mt-0 text-sm text-muted">Each once a Shift, by anyone but the Lead Walker, against DC {{ walk.dc }} without Cohesion. Help gives Advantage.</p>
+          <ul class="!my-0 grid list-none grid-cols-1 gap-3 !pl-0 sm:grid-cols-2">
+            <li v-for="c in checks" :id="`check-${c.id}`" :key="c.id" tabindex="-1" class="!my-0 min-w-0 scroll-mt-20 rounded-md border border-default p-3" :class="{ 'bg-muted': c.tried }">
+              <template v-if="c.tried"><s>{{ c.name }}</s> <span class="block text-sm text-muted">{{ checkText(c.tried) }}. {{ c.once ? 'Once a walk.' : 'They can try it again next Shift.' }}</span></template>
+              <template v-else>
+                <strong>{{ c.name }}</strong> <span class="block text-sm text-muted">{{ c.roll }}{{ c.once ? ', once a walk' : '' }}</span>
+                <form v-if="c.id === 'trace'" class="mt-2" novalidate @submit.prevent="saveTrace">
+                  <UFormField label="Stealth total" help="Replaces the old total, even if it's worse. Compare it to whoever is following.">
+                    <div class="flex gap-2">
+                      <UInput v-model.number="roll" type="number" inputmode="numeric" class="w-24" />
+                      <UButton type="submit" color="neutral" variant="outline" label="Save" aria-label="Save the Stealth total" />
+                    </div>
+                  </UFormField>
+                </form>
+                <div v-else class="mt-2 grid grid-cols-1 gap-2">
+                  <DmTravelOutcome v-for="passed in [true, false]" :key="String(passed)" :passed="passed" :label="passed ? 'Pass' : 'Fail'" :of="c.name" :effect="checkEffect(c, passed)" @click="makeCheck({ type: 'check', check: c.id, passed })" />
+                </div>
+              </template>
+            </li>
+          </ul>
+
+          <h3 class="text-lg"><span class="text-muted">2.</span> The Lead Walker rolls</h3>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <UFormField label="Who leads"><USelect v-model="lead" :items="leads" placeholder="Pick who leads" class="w-full" /></UFormField>
+            <UFormField label="Skill"><USelect v-model="skill" :items="skills" class="w-full" /></UFormField>
+          </div>
+          <p role="status">{{ needs.sum }} <strong>{{ needs.roll }}</strong></p>
+          <h3 class="text-lg"><span class="text-muted">3.</span> How did it go?</h3>
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <DmTravelOutcome v-for="passed in [true, false]" :key="String(passed)" :passed="passed" :label="passed ? 'Success' : 'Failure'" :effect="shiftEffect(passed)" :disabled="!lead" @click="shift(passed)" />
+          </div>
+        </UCard>
+        <DmTravelCamp v-else-if="walk.camp && walk.camp !== 'over'" :walk="walk" :act="act" class="ring-2 ring-secondary" />
+        <DmTravelFinish v-else :view="view" :walk="walk" :act="act" class="ring-2 ring-secondary" />
+      </div>
+
+      <!-- Kept to one side: things that can happen at any time, and what has happened so far -->
+      <div class="min-w-0 space-y-6">
+        <UCard v-if="going" as="section" aria-labelledby="dc-heading">
+          <h3 id="dc-heading" class="!mt-0 text-lg">Change the DC</h3>
+          <UFormField label="Why it changed" hint="Optional" help="Type this first. It goes in the story.">
             <UInput v-model="why" :maxlength="NOTE_MAX" autocomplete="off" class="w-full" />
           </UFormField>
-          <div class="flex flex-wrap gap-2">
-            <UButton color="neutral" variant="outline" size="lg" icon="i-lucide-minus" :label="`Lower to ${walk.dc - 1}`" @click="changeDc(-1)" />
-            <UButton color="neutral" variant="outline" size="lg" icon="i-lucide-plus" :label="`Raise to ${walk.dc + 1}`" @click="changeDc(1)" />
+          <div class="mt-3 flex flex-wrap gap-2">
+            <UButton color="neutral" variant="outline" icon="i-lucide-minus" :label="`Lower to ${walk.dc - 1}`" @click="changeDc(-1)" />
+            <UButton color="neutral" variant="outline" icon="i-lucide-plus" :label="`Raise to ${walk.dc + 1}`" @click="changeDc(1)" />
           </div>
-        </div>
-      </details>
-    </UCard>
+        </UCard>
 
-    <UCard v-if="last && !walk.camp" as="section" aria-labelledby="last-heading">
-      <h3 id="last-heading" class="!mt-0 text-lg">Shift {{ walk.shifts.length }} {{ last.passed ? 'succeeded' : 'failed' }}</h3>
-      <p v-if="last.passed" class="!mt-0">Ask {{ nameOf(last.lead) }} to describe a detail that brings them closer.</p>
-      <template v-else>
-        <p class="!mt-0">Ask {{ asked.name }}: "What did your character dread finding on the road?" or "What misremembered detail just manifested?"</p>
-        <p v-if="asked.hope" class="wrap-anywhere whitespace-pre-line"><span class="text-muted">They hoped for:</span> {{ asked.hope }}</p>
-      </template>
-      <UFormField :label="last.passed ? 'What changed' : 'What manifested'">
-        <UTextarea :key="walk.shifts.length" :default-value="last.note" :maxlength="NOTE_MAX" :rows="2" autoresize class="w-full" @change="act({ type: 'note', shift: walk.shifts.length - 1, text: ($event.target as HTMLTextAreaElement).value })" />
-      </UFormField>
-    </UCard>
-
-    <template v-if="going">
-      <UCard as="section" aria-labelledby="checks-heading">
-        <h3 id="checks-heading" class="!mt-0 text-lg">1. Road Checks (optional)</h3>
-        <p class="!mt-0 text-sm text-muted">As many as they like, each once a Shift, by anyone but the Lead Walker. They roll against DC {{ walk.dc }}, without Cohesion. Someone else can help, for Advantage. Tap how it went.</p>
-        <ul class="!my-0 list-none divide-y divide-default !pl-0">
-          <li v-for="c in checks" :id="`check-${c.id}`" :key="c.id" tabindex="-1" class="!my-0 scroll-mt-20 py-3">
-            <template v-if="c.tried"><s>{{ c.name }}</s> <span class="text-sm text-muted">{{ checkText(c.tried) }}. {{ c.once ? 'Once a walk.' : 'They can try it again next Shift.' }}</span></template>
-            <template v-else>
-              <strong>{{ c.name }}</strong> <span class="text-sm text-muted">{{ c.roll }}{{ c.once ? ', once a walk' : '' }}</span>
-              <form v-if="c.id === 'trace'" class="mt-2" novalidate @submit.prevent="saveTrace">
-                <UFormField label="Stealth total" help="Replaces the old total, even if it's worse. Compare it to whoever is following.">
-                  <div class="flex gap-2">
-                    <UInput v-model.number="roll" type="number" inputmode="numeric" class="w-24" />
-                    <UButton type="submit" color="neutral" variant="outline" label="Save" aria-label="Save the Stealth total" />
-                  </div>
-                </UFormField>
-              </form>
-              <div v-else class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <DmTravelOutcome v-for="passed in [true, false]" :key="String(passed)" :passed="passed" :label="passed ? 'Pass' : 'Fail'" :of="c.name" :effect="checkEffect(c, passed)" @click="makeCheck({ type: 'check', check: c.id, passed })" />
-              </div>
-            </template>
-          </li>
-        </ul>
-      </UCard>
-
-      <UCard as="section" aria-labelledby="lead-heading">
-        <h3 id="lead-heading" class="!mt-0 text-lg">2. The Lead Walker rolls</h3>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <UFormField label="Who leads"><USelect v-model="lead" :items="leads" placeholder="Pick who leads" class="w-full" /></UFormField>
-          <UFormField label="Skill"><USelect v-model="skill" :items="skills" class="w-full" /></UFormField>
-        </div>
-        <p role="status">{{ needs.sum }} <strong>{{ needs.roll }}</strong></p>
-        <h3 class="text-lg">3. How did it go?</h3>
-        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <DmTravelOutcome v-for="passed in [true, false]" :key="String(passed)" :passed="passed" :label="passed ? 'Success' : 'Failure'" :effect="shiftEffect(passed)" :disabled="!lead" @click="shift(passed)" />
-        </div>
-      </UCard>
-    </template>
-    <DmTravelCamp v-else-if="walk.camp && walk.camp !== 'over'" :walk="walk" :act="act" />
-    <DmTravelFinish v-else :view="view" :walk="walk" :act="act" />
-
-    <UCard as="section" aria-labelledby="event-heading">
-      <h3 id="event-heading" class="!mt-0 text-lg">On the road</h3>
-      <form class="space-y-3" novalidate @submit.prevent="addEvent('encounter')">
-        <UFormField label="A Haven's name, or what they ran into" help="Either one goes in the story below. A Haven is also added to Places.">
-          <UInput v-model="event" :maxlength="NOTE_MAX" autocomplete="off" class="w-full" />
-        </UFormField>
-        <div class="flex flex-wrap gap-2">
-          <UButton type="submit" color="neutral" variant="outline" label="Add encounter" />
-          <UButton color="neutral" variant="outline" label="Add Haven" @click="addEvent('haven')" />
-        </div>
-      </form>
-      <DmTravelStory class="mt-4" :walk="walk" />
-      <details class="mt-4 rounded-md border border-default">
-        <summary class="min-h-11 cursor-pointer px-3 py-2">Hopes</summary>
-        <DmTravelHopes class="px-3 pb-3" :walk="walk" />
-      </details>
-    </UCard>
-
-    <div v-if="going">
-      <UButton color="neutral" variant="outline" size="lg" icon="i-lucide-tent" label="End the walk" @click="act({ type: 'endWalk' })" />
-      <p class="!mb-0 text-sm text-muted">They stop before they arrive, which is a Drift, and look for a camp.</p>
+        <UCard as="section" aria-labelledby="event-heading">
+          <h3 id="event-heading" class="!mt-0 text-lg">On the road</h3>
+          <form class="space-y-3" novalidate @submit.prevent="addEvent('encounter')">
+            <UFormField label="A Haven's name, or what they ran into" help="A Haven is also added to Places.">
+              <UInput v-model="event" :maxlength="NOTE_MAX" autocomplete="off" class="w-full" />
+            </UFormField>
+            <div class="flex flex-wrap gap-2">
+              <UButton type="submit" color="neutral" variant="outline" label="Add encounter" />
+              <UButton color="neutral" variant="outline" label="Add Haven" @click="addEvent('haven')" />
+            </div>
+          </form>
+          <h4 class="!mt-5 !mb-2 text-base">The story so far</h4>
+          <DmTravelStory :walk="walk" />
+          <p v-if="!walk.shifts.length && !walk.events.length && !walk.checks.length" class="!my-0 text-sm text-muted">Nothing yet. Shifts, Road Checks and what they meet show here.</p>
+          <details class="mt-4 rounded-md border border-default">
+            <summary class="min-h-11 cursor-pointer px-3 py-2">Hopes</summary>
+            <DmTravelHopes class="px-3 pb-3" :walk="walk" />
+          </details>
+        </UCard>
+        <DmListButtons />
+      </div>
     </div>
-    <DmListButtons />
   </div>
 </template>
 
@@ -106,7 +100,7 @@
 import { sheetWord, signed } from '#shared/characters/changes'
 import type { SheetSkill } from '#shared/dndbeyond/sheet'
 import { ROAD_CHECKS, type RoadCheck } from '#shared/dm/roadChecks'
-import { arrived, checkText, checkTried, DEADLY, NOTE_MAX, outcomeOf, OUTCOMES, SCOUT_BONUS, SHIFTS_NEEDED, SKILLS, stealth, successes, WARN_AT, type TravelAction, type Walk } from '#shared/dm/travel'
+import { arrived, checkText, checkTried, NOTE_MAX, outcomeOf, OUTCOMES, SCOUT_BONUS, SHIFTS_NEEDED, SKILLS, successes, type TravelAction, type Walk } from '#shared/dm/travel'
 import type { TravelView } from '#shared/dm/travelStore'
 
 // A walk under way: Road Checks, Shifts, the DC, and what happens on the road
@@ -123,13 +117,6 @@ async function makeCheck(action: Extract<TravelAction, { type: 'check' }>) {
 }
 const last = computed(() => props.walk.shifts.at(-1))
 const nameOf = (id: string) => props.walk.names[id] ?? 'someone'
-const stats = computed(() => [
-  { label: 'Successes', value: `${successes(props.walk)} of ${SHIFTS_NEEDED}` },
-  { label: 'DC', value: props.walk.dc },
-  { label: 'Cohesion', value: signed(props.walk.cohesion) },
-  { label: 'Exhaustion when it ends', value: props.walk.exhaustion },
-  ...(stealth(props.walk) === null ? [] : [{ label: 'Stealth', value: stealth(props.walk) }]),
-])
 
 /** Whose dread a failed Shift asks about: someone else each time. */
 const asked = computed(() => {

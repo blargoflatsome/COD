@@ -1,7 +1,8 @@
 <template>
   <section aria-labelledby="trips-heading">
-    <h2 id="trips-heading" class="text-lg">Trips ({{ trips.length }})</h2>
+    <h2 id="trips-heading" ref="heading" tabindex="-1" class="text-lg">Trips ({{ trips.length }})</h2>
     <p v-if="!trips.length" class="text-muted">No trips yet. Each one is saved here when it ends.</p>
+    <p v-else class="text-sm text-muted">Newest first. Removing a trip, such as a test, leaves Places and who has been there as they are.</p>
     <div class="space-y-3">
       <details v-for="t in trips" :key="t.id" class="rounded-md border border-default bg-muted">
         <summary class="min-h-11 cursor-pointer px-3 py-2 wrap-anywhere"><strong>{{ route(t) }}</strong> <span class="text-muted">{{ longDate(t.date) }}, {{ OUTCOMES[t.outcome] }}</span></summary>
@@ -11,6 +12,7 @@
           <DmTravelStory :walk="t" />
           <h3 class="!mt-4 !mb-1 text-base">Hopes</h3>
           <DmTravelHopes :walk="t" />
+          <UButton color="neutral" variant="outline" size="sm" icon="i-lucide-trash-2" label="Remove from the log" :aria-label="`Remove from the log: ${route(t)}, ${longDate(t.date)}`" @click="remove(t)" />
         </div>
       </details>
     </div>
@@ -18,12 +20,17 @@
 </template>
 
 <script setup lang="ts">
-import { OUTCOMES, placeOf, rested, type Trip } from '#shared/dm/travel'
+import { OUTCOMES, placeOf, rested, type Trip, type TravelAction } from '#shared/dm/travel'
 import type { TravelView } from '#shared/dm/travelStore'
 
 // Every trip the party has taken, newest first
-const props = defineProps<{ view: TravelView }>()
+const props = defineProps<{ view: TravelView, act: (action: TravelAction) => Promise<boolean> }>()
+const heading = useTemplateRef<HTMLHeadingElement>('heading')
 const trips = computed(() => props.view.state.trips.toReversed())
 const nameOf = (id: string | null) => placeOf(props.view.state, id)?.name ?? 'somewhere unknown'
+async function remove(t: Trip) {
+  // Its button goes with it, so the focus moves to the list's heading
+  if (window.confirm(`Remove ${route(t)} from the log? Undo brings it back.`) && await props.act({ type: 'removeTrip', trip: t.id })) heading.value?.focus()
+}
 const route = (t: Trip) => `${t.plan.from ? `${nameOf(t.plan.from)} to ` : 'To '}${nameOf(t.end)}`
 </script>

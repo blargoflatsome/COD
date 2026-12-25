@@ -27,8 +27,11 @@ interface SharedPlaces { places: Place[], campaigns: string[] }
  */
 type SavedTravel = TravelState & { moved?: PlaceChange[] }
 
-/** A step for Undo. Trips are only ever added, so how many there were is enough. */
-type Before = Omit<SavedTravel, 'trips'> & { trips: number }
+/**
+ * A step for Undo. Trips are kept by id: a removed one waits in `binned`.
+ * A number is how many there were, from before trips could be removed.
+ */
+type Before = Omit<SavedTravel, 'trips' | 'binned'> & { trips: number | string[] }
 
 export interface TravelView {
   rev: number
@@ -76,8 +79,13 @@ export function createTravel({ storage, party, newId, now }: Setup) {
     storage,
     prefix: 'travel',
     empty: emptyTravel,
-    pack: state => ({ ...state, trips: state.trips.length }),
-    unpack: (before, state) => ({ ...before, trips: state.trips.slice(0, before.trips) }),
+    pack: ({ binned: _, ...state }) => ({ ...state, trips: state.trips.map(t => t.id) }),
+    unpack: (before, { trips, binned = [] }) => {
+      if (typeof before.trips === 'number') return { ...before, trips: trips.slice(0, before.trips), binned }
+      const ids = before.trips
+      const all = [...trips, ...binned]
+      return { ...before, trips: ids.flatMap(id => all.find(t => t.id === id) ?? []), binned: binned.filter(t => !ids.includes(t.id)) }
+    },
   })
 
   /** Changes something kept apart from the tracker, again if another save got in first. */
@@ -134,7 +142,7 @@ export function createTravel({ storage, party, newId, now }: Setup) {
     return links
   }
 
-  async function show({ rev, state: { moved: _, ...state }, history }: Tracked<SavedTravel, Before>, campaign: string, people: PartyMember[]): Promise<TravelView> {
+  async function show({ rev, state: { moved: _, binned: __, ...state }, history }: Tracked<SavedTravel, Before>, campaign: string, people: PartyMember[]): Promise<TravelView> {
     const [links, sent] = await Promise.all([linksFor(campaign, people), sentBy(people, state.round)])
     return { rev, state, party: people, sent, tokens: Object.fromEntries(people.map(p => [p.id, links[p.id]!.token])), last: history.at(-1)?.said ?? null }
   }
