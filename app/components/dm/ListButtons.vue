@@ -5,8 +5,11 @@
     <div class="flex flex-wrap gap-2">
       <UButton v-for="l in lists" :key="l.id" color="secondary" size="lg" icon="i-lucide-dices" :label="l.name" class="max-w-full" :ui="{ label: 'whitespace-normal wrap-anywhere text-left' }" @click="pull(l)" />
     </div>
-    <DmDialog v-model="open" :title="pulled.name">
-      <p class="!my-0 text-xl text-highlighted wrap-anywhere">{{ pulled.item }}</p>
+    <DmDialog v-model="open" :title="list?.name ?? ''">
+      <p class="!my-0 text-xl text-highlighted wrap-anywhere" role="status">{{ item }}</p>
+      <template v-if="others.length" #actions>
+        <UButton color="neutral" variant="outline" size="lg" icon="i-lucide-dices" label="Next" @click="next" />
+      </template>
     </DmDialog>
   </section>
 </template>
@@ -19,15 +22,23 @@ import { pick } from '#shared/dm/random'
 const lists = ref<RandomList[]>([])
 const error = ref('')
 const open = ref(false)
-const pulled = ref({ name: '', item: '' })
+const list = ref<RandomList>()
+const item = ref('')
+/** What Next can pull: anything but the item showing, so a tap always changes it. */
+const others = computed(() => list.value?.items.filter(i => i !== item.value) ?? [])
 
 onMounted(async () => {
   try { lists.value = await $fetch<RandomList[]>('/api/dm/lists') }
   catch (e) { error.value = errorText(e) }
 })
 
-function pull({ name, items }: RandomList) {
-  pulled.value = { name, item: pick(items) ?? '' }
+function pull(l: RandomList) {
+  list.value = l
+  item.value = pick(l.items) ?? ''
   open.value = true
+}
+
+function next() {
+  item.value = pick(others.value) ?? item.value
 }
 </script>

@@ -1,7 +1,7 @@
 // The DM's saved characters: every player character, with their whole D&D Beyond sheet if they have one.
 // Each character has its own storage key, and their look another, so a refresh, an edit and a player's
 // new look landing at the same moment can't overwrite each other.
-import { SheetError, sheetId, type Sheet } from '../dndbeyond/sheet'
+import { SheetError, sheetId, type Sheet, type SheetSkill } from '../dndbeyond/sheet'
 import { cleanAvatar, type Avatar } from '../tavern/avatar'
 import { cleanCharacter, type Character } from '../tavern/character'
 import { fromSheet } from '../tavern/fromSheet'
@@ -50,6 +50,16 @@ export const groupByCampaign = (characters: SavedCharacter[], campaigns: { label
   { slug: 'none', name: 'No campaign yet', characters: characters.filter(c => !campaigns.some(i => i.value === c.campaign)) },
   ...campaigns.map(i => ({ slug: i.value, name: i.label, characters: characters.filter(c => c.campaign === i.value) })),
 ].filter(g => g.characters.length)
+
+/** The skills a character has a higher bonus in than everyone else in `group`, best first. Null if nobody else has a sheet to compare with. */
+export function bestSkills(saved: SavedCharacter, group: SavedCharacter[]): { skill: SheetSkill, bonus: number }[] | null {
+  const others = group.flatMap(c => c.sheet && c.character.id !== saved.character.id ? [c.sheet] : [])
+  if (!saved.sheet || !others.length) return null
+  return (Object.entries(saved.sheet.skills) as [SheetSkill, Sheet['skills'][SheetSkill]][])
+    .filter(([skill, { bonus }]) => others.every(o => bonus > o.skills[skill].bonus))
+    .map(([skill, { bonus }]) => ({ skill, bonus }))
+    .sort((a, b) => b.bonus - a.bonus)
+}
 
 const cleanCampaign = (v: unknown) => typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : null
 const now = () => new Date().toISOString()

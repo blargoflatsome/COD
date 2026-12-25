@@ -7,10 +7,11 @@
   <p v-if="!sheet" class="!my-0 text-sm text-muted">No D&amp;D Beyond sheet. Add the link on the <NuxtLink to="/dm/characters">Characters page</NuxtLink>.</p>
   <template v-else>
     <p class="!mt-0 !mb-3 text-sm text-muted wrap-anywhere">{{ [sheet.species, classText(sheet)].filter(Boolean).join(', ') }}</p>
-    <dl class="!my-0 grid grid-cols-3 gap-2 sm:grid-cols-6">
-      <div v-for="(a, name) in sheet.abilities" :key="name" class="rounded-md border border-default bg-muted p-2 text-center">
+    <p v-if="best" class="!mt-0 !mb-3 wrap-anywhere"><span class="text-muted">Best in the party at:</span> <strong class="text-highlighted">{{ best.map(b => `${sheetWord(b.skill)} ${signed(b.bonus)}`).join(', ') || 'None' }}</strong></p>
+    <dl class="!my-0 grid grid-cols-3 gap-2 @lg:grid-cols-6">
+      <div v-for="(a, name) in sheet.abilities" :key="name" class="rounded-md border border-default bg-muted px-1 py-2 text-center">
         <dt class="text-sm text-muted">{{ sheetWord(name).slice(0, 3) }}<span class="sr-only">{{ name.slice(3) }}</span></dt>
-        <dd class="text-lg text-highlighted">{{ a.score }} ({{ signed(a.modifier) }})</dd>
+        <dd class="whitespace-nowrap text-highlighted">{{ a.score }} ({{ signed(a.modifier) }})</dd>
         <dd class="text-sm">Save <strong class="text-highlighted">{{ signed(a.save) }}</strong></dd>
       </div>
     </dl>
@@ -26,11 +27,12 @@
 
 <script setup lang="ts">
 import { classText, sheetWord, signed } from '#shared/characters/changes'
-import { sheetLink, type SavedCharacter } from '#shared/characters/roster'
+import { bestSkills, sheetLink, type SavedCharacter } from '#shared/characters/roster'
 
-// One player character's abilities, saves, passives and defenses
-const props = defineProps<{ saved: SavedCharacter }>()
+// One player character's standout skills, abilities, saves, passives and defenses
+const props = defineProps<{ saved: SavedCharacter, group: SavedCharacter[] }>()
 const sheet = computed(() => props.saved.sheet)
+const best = computed(() => bestSkills(props.saved, props.group))
 
 const withWhen = (what: string, when: string) => when ? `${what} (${when})` : what
 const lines = computed(() => {

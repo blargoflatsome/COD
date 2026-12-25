@@ -5,9 +5,9 @@
     <div class="space-y-3">
       <details v-for="g in groups" :key="g.slug" class="rounded-md border border-default bg-black">
         <summary class="min-h-11 cursor-pointer px-4 py-2 wrap-anywhere"><strong>{{ g.name }}</strong> <span class="text-sm text-muted">{{ g.characters.length }} {{ g.characters.length === 1 ? 'character' : 'characters' }}</span></summary>
-        <ul class="!my-0 list-none divide-y divide-default !pl-0">
-          <li v-for="c in g.characters" :key="c.character.id" class="!my-0 px-4 py-4">
-            <DmPlayerStats :saved="c" />
+        <ul class="!my-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3 !p-3">
+          <li v-for="c in g.characters" :key="c.character.id" class="@container !my-0 min-w-0 rounded-md border border-default p-3">
+            <DmPlayerStats :saved="c" :group="g.characters" />
           </li>
         </ul>
       </details>
