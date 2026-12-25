@@ -134,6 +134,13 @@ The DM's tools for running a session, behind the same GitHub sign-in as Tavern G
 
 Anything players shouldn't know has to be saved data. What's written in the code can be read in the browser.
 
+### Player characters (on `/dm`)
+
+A fold-out for each campaign with every character's ability scores, saves, passives, resistances, immunities and what they save against with advantage. A name opens their D&D Beyond sheet in a new window.
+
+- The numbers are from the last refresh on the Characters page. Characters saved before resistances were read need one refresh to show them.
+- Resistances and immunities a player added to their sheet by hand count if they're a plain damage type.
+
 ### Drug tracker (`/dm/drugs`)
 
 Tracks the rules in `content/c/mechanics/drugs.md`, one tracker for each campaign. The characters come from the Characters page, by campaign.

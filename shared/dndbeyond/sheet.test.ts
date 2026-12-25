@@ -55,6 +55,21 @@ describe('skills', () => {
   })
 })
 
+describe('defenses', () => {
+  it('lists each resistance once, with when it applies', () => {
+    const { resistances } = withMods(mod('resistance', 'poison'), mod('resistance', 'poison'), mod('resistance', 'fire', { restriction: 'While raging' }))
+    expect(resistances).toEqual([{ to: 'fire', when: 'While raging' }, { to: 'poison', when: '' }])
+  })
+
+  it('includes ones added by hand, and skips conditions and ids it doesn\'t know', () => {
+    const { resistances, immunities } = readSheet(raw({ customDefenseAdjustments: [
+      { type: 2, adjustmentId: 9 }, { type: 2, adjustmentId: 47 }, { type: 2, adjustmentId: 28 }, { type: 1, adjustmentId: 1 }, { type: 2, adjustmentId: 999 },
+    ] }))
+    expect(resistances!.map(r => r.to)).toEqual(['fire', 'force'])
+    expect(immunities).toEqual(['psychic'])
+  })
+})
+
 describe('saves', () => {
   it.each([
     ['proficient', [mod('proficiency', 'constitution-saving-throws')], 5],

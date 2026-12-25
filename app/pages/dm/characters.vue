@@ -48,7 +48,7 @@
 </template>
 
 <script setup lang="ts">
-import type { SavedCharacter } from '#shared/characters/roster'
+import { groupByCampaign, type SavedCharacter } from '#shared/characters/roster'
 
 // Every player character by campaign, refreshed from D&D Beyond. DM only.
 definePageMeta({ navigation: false })
@@ -73,11 +73,7 @@ const busy = ref(false)
 const progress = ref('')
 
 const withSheets = (list: SavedCharacter[]) => list.filter(c => c.sheet)
-// Anyone in no campaign, or one that's gone, comes first so they get noticed
-const groups = computed(() => [
-  { slug: 'none', name: 'No campaign yet', characters: characters.value.filter(c => !campaignItems.value.some(i => i.value === c.campaign)) },
-  ...campaignItems.value.map(i => ({ slug: i.value, name: i.label, characters: characters.value.filter(c => c.campaign === i.value) })),
-].filter(g => g.characters.length))
+const groups = computed(() => groupByCampaign(characters.value, campaignItems.value))
 
 onMounted(async () => {
   if (!loggedIn.value) return

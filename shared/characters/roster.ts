@@ -45,6 +45,12 @@ export const MAX_CHARACTERS = 30
 /** The page for a character on D&D Beyond. */
 export const sheetLink = (sheet: Sheet) => `https://www.dndbeyond.com/characters/${sheet.id}`
 
+/** The characters under each campaign that has any. Ones in no campaign, or one that's gone, come first so they get noticed. */
+export const groupByCampaign = (characters: SavedCharacter[], campaigns: { label: string, value: string }[]) => [
+  { slug: 'none', name: 'No campaign yet', characters: characters.filter(c => !campaigns.some(i => i.value === c.campaign)) },
+  ...campaigns.map(i => ({ slug: i.value, name: i.label, characters: characters.filter(c => c.campaign === i.value) })),
+].filter(g => g.characters.length)
+
 const cleanCampaign = (v: unknown) => typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : null
 const now = () => new Date().toISOString()
 
