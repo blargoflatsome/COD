@@ -376,7 +376,8 @@ function copySpell(entry: Entry, input: ActionInput, { sheet, downtime, log, dic
 
 /** The second half of an action: a pit fight sized up, or a robbery the DM allowed. */
 export function finishAction(entry: Entry, input: ActionInput & { back?: unknown }, c: Pick<Context, 'downtime' | 'sheet' | 'dice'>): Entry {
-  if (!c.downtime.open) fail('This downtime is over.', 409)
+  // The DM can allow a robbery after closing the downtime, so its roll still counts
+  if (!c.downtime.open && entry.status !== 'ready') fail('This downtime is over.', 409)
   if (entry.status === 'fight' && entry.pit) {
     const { dc, challenge } = entry.pit
     if (input.back === true) return { ...entry, status: 'done', result: 'You backed out of the fight.' }

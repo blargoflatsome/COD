@@ -344,6 +344,15 @@ describe('asking the DM', () => {
     await answer(e.id, { answer: 'It\'s in the vault' })
     expect(await finish(e.id, { dice: [15, 18] })).toMatchObject({ answer: 'It\'s in the vault', result: 'You got away with an item worth 200 gp.', strike: null })
   })
+  it('a robbery allowed after the downtime is closed can still be rolled, but a pit fight can\'t go on', async () => {
+    const { id, act, answer, finish } = await start()
+    const robbery = await act({ action: 'robbery', note: 'The crown' })
+    const fight = await act({ action: 'pit', pick: 'basic' })
+    await dt.edit(id, { open: false })
+    await answer(robbery.id, { answer: 'It\'s in the vault' })
+    expect(await finish(robbery.id, { dice: [15, 18] })).toMatchObject({ status: 'done', result: 'You got away with an item worth 200 gp.' })
+    await expect(finish(fight.id, { back: true })).rejects.toThrow('This downtime is over.')
+  })
   it('a no gives the time back', async () => {
     const { act, answer, view } = await start()
     const e = await act({ action: 'gather', note: 'Who?', days: 3 })
