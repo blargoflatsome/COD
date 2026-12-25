@@ -372,7 +372,11 @@ describe('the log', () => {
 
   it('shows a caught elbow to everyone', () => {
     const s = clash(cheat(match(), P1, 'elbow', 1), 'push', 'push', 8, 10)
-    for (const { log } of [armDmView(s), armPlayerView(s, 's2')]) expect(log.at(-1)!.text).toContain('Bram caught Tami lifting an elbow off the table: the arm moves 1 toward Tami.')
+    const caught = 'Bram caught Tami lifting an elbow off the table'
+    for (const { log } of [armDmView(s), armPlayerView(s, 's2')]) {
+      expect(log.at(-1)!.text).toContain(`${caught}: the arm moves 1 toward Tami.`)
+      expect(log.at(-1)!.cheats).toEqual([{ text: caught, caught: true }])
+    }
   })
 
   it('gives the DM every die, each wrestler only their own, and everyone else none', () => {
@@ -387,6 +391,7 @@ describe('the log', () => {
     for (const v of [armPlayerView(s, 's2'), armPlayerView(s, null), armScreenView(s)]) {
       expect(JSON.stringify(v)).not.toContain('elbow')
       expect(JSON.stringify(v)).not.toContain('"own"')
+      expect(JSON.stringify(v)).not.toContain('"cheats"')
     }
   })
 

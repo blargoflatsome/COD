@@ -9,9 +9,7 @@
     <circle r="8" class="bull" />
     <g v-for="(d, i) in darts" :key="`${throwKey}-${i}`" :transform="place(d, i)">
       <g :class="{ thrown: !still }">
-        <path d="M0 0 L13 -13" class="shaft" />
-        <path d="M11 -11 l2 -11 l9 -9 l0 9 l9 0 l-9 9 z" class="flight" />
-        <circle r="3" class="tip" />
+        <TavernDartsDart :look="look" />
       </g>
     </g>
   </svg>
@@ -21,7 +19,7 @@
 import { BOARD, type Dart } from '#shared/tavern/darts'
 
 // A dartboard with someone's darts in it. A picture only: the words beside it always say the same.
-withDefaults(defineProps<{ darts: Dart[], /** Changes with each throw, so new darts land again. */ throwKey?: string | number, still?: boolean }>(), { throwKey: 0, still: false })
+withDefaults(defineProps<{ darts: Dart[], /** Whose darts they are. */ look: number, /** Changes with each throw, so new darts land again. */ throwKey?: string | number, still?: boolean }>(), { throwKey: 0, still: false })
 
 /** Each ring by its d6 face, wider than on a real board so it reads on a phone. */
 const BANDS = [
@@ -59,9 +57,6 @@ function place({ number, ring }: Dart, i: number) {
 .light .accent, .outer-bull { fill: var(--tavern-green); }
 path, circle { stroke: var(--tavern-edge); stroke-width: 1; }
 .number { font: 400 17px var(--font-tavern); fill: var(--tavern-chalk); }
-.shaft { stroke: var(--ui-secondary); stroke-width: 4; stroke-linecap: round; }
-.flight { fill: var(--ui-secondary); stroke-width: 1.5; }
-.tip { fill: var(--color-white); stroke-width: 1.5; }
 @media (prefers-reduced-motion: no-preference) {
   .thrown { animation: land 0.25s ease-in; }
 }

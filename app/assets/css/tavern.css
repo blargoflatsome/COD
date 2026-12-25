@@ -21,6 +21,18 @@ html.tavern {
   --tavern-slate: #20282a;
   --tavern-chalk: #f1eee0;
   --tavern-link: #f3bd55;
+  /* Whose darts are whose. Each stands out on the dartboard's slate, and has a dark edge for its red,
+     green and cream. The most different ones come first. */
+  --tavern-dart-1: #4cc3ff;
+  --tavern-dart-2: #ff8a1f;
+  --tavern-dart-3: #a4f02a;
+  --tavern-dart-4: #a06bff;
+  --tavern-dart-5: #ff4fc0;
+  --tavern-dart-6: #ffe600;
+  --tavern-dart-7: #12e0c0;
+  --tavern-dart-8: #3d78ff;
+  --tavern-dart-9: #ffb3c7;
+  --tavern-dart-10: #d3b0ff;
   --font-tavern: 'Jersey 15', 'Roboto', sans-serif;
   /* Stepped corners, like the sprites' outlines */
   --tavern-frame:

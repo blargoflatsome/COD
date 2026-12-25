@@ -17,14 +17,14 @@
 
       <div v-if="view.game === 'x01'" class="oche">
         <div class="wall">
-          <TavernDartsDartboard :darts="shown?.darts ?? []" :throw-key="`${view.round}-${view.shown}`" :still="still" />
+          <TavernDartsDartboard :darts="shown?.darts ?? []" :look="shown?.look ?? 0" :throw-key="`${view.round}-${view.shown}`" :still="still" />
           <p class="caption">{{ shown ? `${shown.name}: ${shown.darts.map(dartText).join(', ')}` : 'No darts yet' }}</p>
         </div>
         <ol class="scores" aria-label="Players in throwing order">
           <li v-for="s in view.board" :key="s.id" class="seat" :class="{ current: view.turn === s.id && view.phase === 'round', winner: view.result?.winners.includes(s.id) }">
             <TavernAvatar :avatar="s.avatar" :stage="0" :still="still" />
             <div class="min-w-0">
-              <strong class="name">{{ s.name }}</strong>
+              <strong class="name"><TavernDartsKey :look="s.look" />{{ s.name }}</strong>
               <p class="status"><span class="big">{{ s.left }}</span> left, {{ nudgesText(s.nudges) }}</p>
               <p class="status">{{ [x01Status(view, s), s.heckled && 'Heckled'].filter(Boolean).join('. ') }}</p>
             </div>
@@ -36,12 +36,12 @@
         <li v-for="{ s, shown: g } in groups" :key="s.id" class="seat group" :class="{ winner: view.result?.winners.includes(s.id) || g?.won }">
           <TavernAvatar :avatar="s.avatar" :stage="0" :still="still" />
           <div class="min-w-0">
-            <strong class="name">{{ s.name }}</strong>
+            <strong class="name"><TavernDartsKey :look="s.look" />{{ s.name }}</strong>
             <p class="status">Won {{ s.wins }} of {{ ROUNDS_TO_WIN }}, {{ nudgesText(s.nudges) }}</p>
             <p class="status">{{ [groupingStatus(view, s), s.heckled && 'Heckled'].filter(Boolean).join('. ') }}</p>
           </div>
           <div class="wall">
-            <TavernDartsDartboard :darts="asDarts(g?.darts ?? [])" :throw-key="s.darts ? view.round : 'last'" :still="still || !s.darts" />
+            <TavernDartsDartboard :darts="asDarts(g?.darts ?? [])" :look="s.look" :throw-key="s.darts ? view.round : 'last'" :still="still || !s.darts" />
             <p class="caption">{{ g ? `${g.darts.join(', ')}. ${g.text}` : 'No darts yet' }}</p>
           </div>
         </li>

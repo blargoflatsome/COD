@@ -2,7 +2,7 @@
   <TavernPhone v-model="tab" label="You" :notices="notices" :tabs="TABS">
     <template #top>
       <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-        <p class="name">{{ you.character.name }}</p>
+        <p class="name"><TavernDartsKey :look="look" />{{ you.character.name }}</p>
         <p class="score">{{ you.left }} left</p>
       </div>
       <p class="!my-0 text-highlighted" role="status">{{ turnText }}</p>
@@ -20,7 +20,7 @@
       <div class="grid gap-4 text-center">
         <template v-if="myTurn">
           <template v-if="you.thrown && spot">
-            <TavernDartsDartboard :darts="[spot]" :throw-key="you.rolls" :still="still" class="mx-auto max-w-60" />
+            <TavernDartsDartboard :darts="[spot]" :look="look" :throw-key="you.rolls" :still="still" class="mx-auto max-w-60" />
             <p class="!my-0" role="status">You rolled {{ you.thrown.number }} and {{ you.thrown.ring }}: {{ dartText(you.thrown) }}.</p>
             <p v-if="you.noNudge" class="!my-0 font-bold">You were heckled, so you can't nudge this dart.</p>
             <fieldset v-else-if="you.nudges">
@@ -74,6 +74,7 @@ const { still } = useTavernStill()
 
 const you = computed(() => props.view.you as X01You)
 const myTurn = computed(() => props.view.phase === 'round' && props.view.turn === you.value.seat)
+const look = computed(() => props.view.board.find(s => s.id === you.value.seat)?.look ?? 0)
 const notices = computed(() => you.value.alerts.map(a => ({ key: `alert-${a.id}`, ...a })))
 const rivals = computed(() => props.view.board.filter(s => s.id !== you.value.seat).map(s => ({ label: `${s.name} (${s.left} left)`, value: s.id })))
 

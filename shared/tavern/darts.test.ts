@@ -118,6 +118,15 @@ describe('301', () => {
     expect(x01PlayerView(s, 's1').you?.thrown).toEqual({ number: 18, ring: 3 })
   })
 
+  it('gives everyone their own darts, whatever the throwing order and whoever joins late', () => {
+    // The 1 has Bram throw first
+    let s = play(lobby<X01State>('x01'), DM, { type: 'start-round' }, 1)
+    const looks = () => x01ScreenView(s).board.map(b => [b.name, b.look])
+    expect(looks()).toEqual([['Bram', 1], ['Tami', 0]])
+    s = joinGame(s, { character: { name: 'Una' } }, 't3').state! as X01State
+    expect(looks()).toEqual([['Bram', 1], ['Tami', 0], ['Una', 2]])
+  })
+
   it('plays NPC turns by itself, and with only NPCs stops after each round', () => {
     const npcs = [{ name: 'Ollie', dex: 3, prof: 3, wouldCheat: true }, { name: 'Una', dex: 0, prof: 2 }]
     let s = startGame({ game: 'x01', characters: [], npcs })!

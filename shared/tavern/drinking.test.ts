@@ -163,6 +163,12 @@ describe('cheats', () => {
     expect(seat(s, 's1').alerts.map(a => a.text).join(' ')).not.toMatch(/Bram|Ollie|caught/)
   })
 
+  it.each([[8, true], [20, false]])('marks in the DM\'s log whether anyone noticed (rolled %i)', (roll, caught) => {
+    const line = play(game('ale', true), P1, { type: 'cheat', cheat: 'pour' }, roll, 1).log.at(-1)!
+    expect(line.cheats).toEqual([{ text: expect.any(String), caught }])
+    expect(line.text).toContain(line.cheats![0]!.text)
+  })
+
   it('a check that meets the passive score isn\'t caught', () => {
     let s = game()
     s = play(s, P1, { type: 'cheat', cheat: 'pour' }, 10, 1) // 15 against Bram's 15

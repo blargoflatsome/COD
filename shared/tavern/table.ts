@@ -3,7 +3,9 @@ import { cleanCharacter, type Character, type Passive } from './character'
 import type { Dice } from './dice'
 
 export interface Alert { id: number, text: string }
-export interface LogEntry { id: number, round: number, text: string }
+/** The part of a log line that says whether anyone noticed a cheat, word for word, so it can be coloured. */
+export interface CheatSeen { text: string, caught: boolean }
+export interface LogEntry { id: number, round: number, text: string, cheats?: CheatSeen[] }
 export type Phase = 'lobby' | 'round' | 'between' | 'over'
 export type Actor = { role: 'dm' } | { role: 'player', seat: string }
 
@@ -94,6 +96,12 @@ export function tellCaught(state: TableState, caught: TableSeat[], what: string)
   }
 }
 
+/** Logs a cheat for the DM, ending with who caught it, if anyone. `lead` is the rest of the line. */
+export function logCheat(state: TableState, lead: string, caught: TableSeat[]) {
+  const text = caught.length ? `Caught by ${listNames(caught)}.` : 'Nobody noticed.'
+  addLog(state, `${lead} ${text}`, false, [{ text, caught: !!caught.length }])
+}
+
 /**
  * A dice cheat: Sleight of Hand against everyone else's Passive Perception. It works whether or not
  * anyone notices, so this only tells the cheat how it went and whoever caught them. Returns who did.
@@ -106,7 +114,7 @@ export function sleightCheck(state: TableState, seat: TableSeat, def: { label: s
   if (seat.npc) pushAlert(state, state.dmAlerts, `${character.name}, ${def.label}: done. (Sleight of Hand: ${total})`)
   else pushAlert(state, seat.alerts, `${def.label}: done. (Sleight of Hand: ${total})`)
   tellCaught(state, caught, `${character.name} ${def.caught}`)
-  addLog(state, `${character.name} cheated: “${def.label}” (Sleight of Hand ${total}). ${caught.length ? `Caught by ${listNames(caught)}.` : 'Nobody noticed.'}`)
+  logCheat(state, `${character.name} cheated: “${def.label}” (Sleight of Hand ${total}).`, caught)
   return caught
 }
 
@@ -116,14 +124,14 @@ export function pushAlert(state: TableState, list: Alert[], text: string) {
 }
 
 /** Adds to the DM's log; `table` also shows it to everyone. */
-export function addLog(state: TableState, text: string, table = false) {
-  const entry = { id: state.nextId++, round: state.round, text }
+export function addLog(state: TableState, text: string, table = false, cheats?: CheatSeen[]) {
+  const entry: LogEntry = { id: state.nextId++, round: state.round, text, cheats }
   state.log.push(entry)
   if (state.log.length > MAX_LOG) state.log.shift()
   if (table) addFeed(state, text, entry.id)
 }
 
-export function addFeed(state: TableState, text: string, id = state.nextId++) {
-  state.feed.push({ id, round: state.round, text })
+export function addFeed(state: TableState, text: string, id = state.nextId++, cheats?: CheatSeen[]) {
+  state.feed.push({ id, round: state.round, text, cheats })
   if (state.feed.length > MAX_FEED) state.feed.shift()
 }

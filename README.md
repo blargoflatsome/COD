@@ -89,11 +89,13 @@ The pub games from the Mini-Games page, played live on everyone's phones. The dr
 - **Start the game** once everyone's in; after that it runs itself. In 301 the throwing order is drawn at random and people take turns. In Closest Grouping everyone throws, then spends nudges, at the same time.
 - Someone who joins 301 late throws last. In Closest Grouping they're in straight away, or from the next round if the groups are already showing.
 - Your phone shows every dart and nudge as it happens. The shared screen gets a dart only once it's settled, and what people spent only once everyone has picked, so a lean stays hidden.
+- Everyone has their own darts, the same all game: ten colours (`--tavern-dart-*` in `tavern.css`), then the same ten with half the flight white. The dart beside a name says whose they are.
 - **Skip** ends someone's turn (301) or sits them out of the round (Closest Grouping). **Edit** changes their score, nudges and numbers.
 
 **How it fits together**
 
 - Rules and what each phone sees: plain TS in `shared/tavern/` (`drinking.ts`, `bronze.ts`, `threes.ts`, `arm.ts` and its `bracket.ts` and `armLog.ts`, `x01.ts` (301) and `grouping.ts` with what they share in `darts.ts`, what they share in `table.ts` and `pot.ts`, cheats, prompts, avatars, views), tested with Vitest: `npm run test:unit`. To add a drinking cheat, add an entry to `CHEATS` in `shared/tavern/cheats.ts`. To add a game, add it to `shared/tavern/games.ts` (its name, icon and one-line description there fill the DM's game picker).
+- In the **Log** tab, whether anyone noticed a cheat is green (nobody did) or orange (someone did). The rules mark it on the entry (`cheats`, through `logCheat` in `table.ts`), and `LogLine.vue` colours it.
 - Live rooms: a Cloudflare Worker with one Durable Object per room, in `workers/tavern/`. Every die is rolled there.
 - The site: pages in `app/pages/tavern/`, components in `app/components/tavern/`, the connection in `app/composables/useTavern.ts`, the DM's API in `server/api/tavern/` and `server/utils/tavern.ts`. The characters, setups and running games are kept in Netlify Blobs (`.data/tavern` in dev).
 
