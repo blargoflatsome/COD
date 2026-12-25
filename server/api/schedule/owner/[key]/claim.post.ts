@@ -4,7 +4,7 @@ export default defineEventHandler(async (event) => {
   const saved = await getOwner(key)
   if (!saved) throw createError({ statusCode: 404, statusMessage: 'Not found.' })
   const list = (await readBody(event))?.events
-  const found: OwnerEvent[] = []
+  const found: Owner['events'] = []
   for (const e of (Array.isArray(list) ? list : []).slice(0, 50)) {
     if (saved.events.some(x => x.id === e?.id)) continue
     const ev = await getEvent(e?.id)
