@@ -3,7 +3,7 @@
     <h3 id="camp-heading" class="!mt-0 text-lg">{{ now.title }}</h3>
     <p class="!mt-0">{{ now.text }}</p>
     <div class="flex flex-wrap gap-2">
-      <UButton v-for="(b, i) in now.buttons" :key="b.step" :color="i ? 'neutral' : 'secondary'" size="lg" :label="b.label" class="max-w-full" :ui="{ label: 'whitespace-normal text-left' }" @click="act({ type: 'camp', step: b.step })" />
+      <UButton v-for="(b, i) in now.buttons" :key="b.step" :color="i ? 'neutral' : 'secondary'" :variant="i ? 'outline' : 'solid'" size="lg" :label="b.label" class="max-w-full" :ui="{ label: 'whitespace-normal text-left' }" @click="act({ type: 'camp', step: b.step })" />
     </div>
   </UCard>
 </template>

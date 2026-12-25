@@ -72,11 +72,11 @@ export default defineNuxtConfig({
     // Party Finder (scheduler) data. On Netlify it lives in Netlify Blobs;
     // in `npm run dev` it's kept in .data/partyfinder (gitignored).
     storage: {
-      partyfinder: { driver: 'netlify-blobs', name: 'party-finder', consistency: 'strong' },
+      partyfinder: { driver: '~~/server/drivers/freshNetlifyBlobs', name: 'party-finder', consistency: 'strong' },
       // Tavern Games: the party's characters, game setups and live room codes
-      tavern: { driver: 'netlify-blobs', name: 'tavern', consistency: 'strong' },
+      tavern: { driver: '~~/server/drivers/freshNetlifyBlobs', name: 'tavern', consistency: 'strong' },
       // DM Screen: what its tools keep
-      dmscreen: { driver: 'netlify-blobs', name: 'dm-screen', consistency: 'strong' },
+      dmscreen: { driver: '~~/server/drivers/freshNetlifyBlobs', name: 'dm-screen', consistency: 'strong' },
     },
     devStorage: {
       partyfinder: { driver: 'fs', base: './.data/partyfinder' },

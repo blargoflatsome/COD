@@ -1,8 +1,10 @@
 // Saves the Shadow Walk tracker, the players' links and what they hope for.
 // Hopes have their own keys, so a player sending one never gets in the way of the DM.
+// The places have one key for every campaign, so each is only typed once.
 import { DmError } from './error'
-import { HOPE_MAX, type RoadCheckId } from './roadChecks'
-import { arrived, checkNow, cleanText, emptyTravel, isUsedUp, placeOf, shiftNumber, stealth, successes, travel, type SentHope, type TravelAction, type Traveler, type TravelState } from './travel'
+import { applyChanges, changesBetween, mergePlaces, pointTo, reversed, type PlaceChange } from './places'
+import { HOPE_MAX, ROAD_CHECKS, type RoadCheckId } from './roadChecks'
+import { arrived, checkTried, cleanText, emptyTravel, placeOf, shiftNumber, stealth, successes, travel, usesPlace, type Place, type SentHope, type TravelAction, type Traveler, type TravelState } from './travel'
 import { createUndoStore, type Tracked, type TrackerRequest, type VersionedStorage } from './undoStore'
 
 /** A character as the DM's page needs them. */
@@ -17,8 +19,16 @@ type Links = Record<string, Link>
 /** A hope counts for one round, which ends with the trip. */
 interface SavedHope extends SentHope { round: number }
 
+/** The places, and which campaigns use them. */
+interface SharedPlaces { places: Place[], campaigns: string[] }
+/**
+ * `moved` is what the last step did to the shared places, for Undo. A tracker without it still has places of its own.
+ * `places` is only a copy from the last save, so a site from before they were shared can still read it.
+ */
+type SavedTravel = TravelState & { moved?: PlaceChange[] }
+
 /** A step for Undo. Trips are only ever added, so how many there were is enough. */
-type Before = Omit<TravelState, 'trips'> & { trips: number }
+type Before = Omit<SavedTravel, 'trips'> & { trips: number }
 
 export interface TravelView {
   rev: number
@@ -43,9 +53,8 @@ export interface PlayerTravel {
     successes: number
     exhaustion: number
     stealth: number | null
-    /** They've made this Shift's Road Check. */
-    checked: boolean
-    used: { id: RoadCheckId, passed: boolean }[]
+    /** Road Checks they can't make right now, and how they went. Null for one without a pass or fail. */
+    used: { id: RoadCheckId, passed: boolean | null }[]
   } | null
   past: { id: string, date: string, destination: string | null, hope: string }[]
 }
@@ -58,11 +67,12 @@ interface Setup {
 }
 
 const LINKS = 'travel-links'
+const PLACES = 'travel-places'
 const TRIES = 3
 
 /** Reads and changes the travel trackers in `storage`. */
 export function createTravel({ storage, party, newId, now }: Setup) {
-  const store = createUndoStore<TravelState, TravelAction, Before>({
+  const store = createUndoStore<SavedTravel, TravelAction, Before>({
     storage,
     prefix: 'travel',
     empty: emptyTravel,
@@ -80,6 +90,36 @@ export function createTravel({ storage, party, newId, now }: Setup) {
     throw new DmError('Someone else was saving too. Try again.', 409)
   }
 
+  const readPlaces = async () => (await storage.read(PLACES)).value as SharedPlaces | null ?? { places: [], campaigns: [] }
+
+  /** A campaign's tracker with the shared places. The first time, its own places join them. */
+  async function open(campaign: string): Promise<Tracked<SavedTravel, Before>> {
+    const [saved, shared] = await Promise.all([store.read(campaign), readPlaces()])
+    const own = saved.state.moved ? [] : saved.state.places
+    if (!own.length && shared.campaigns.includes(campaign)) return { ...saved, state: { ...saved.state, places: shared.places } }
+    let merged = mergePlaces(shared.places, own)
+    await update<SharedPlaces>(PLACES, (old) => {
+      merged = mergePlaces(old?.places ?? [], own)
+      return { places: merged.places, campaigns: [...new Set([...old?.campaigns ?? [], campaign])] }
+    })
+    let opened = saved
+    await update<Tracked<SavedTravel, Before>>(`travel:${campaign}`, (old) => {
+      opened = old ?? saved
+      if (!old || old.state.moved) return null
+      // Undo starts over: its older steps know the places by ids that may be gone
+      opened = { rev: old.rev + 1, state: { ...pointTo(old.state, merged.ids), places: merged.places, moved: [] }, history: [] }
+      return opened
+    })
+    return { ...opened, state: { ...opened.state, places: merged.places } }
+  }
+
+  /** Places in the other campaigns' plans and trips. */
+  async function usedOutside(campaign: string): Promise<Set<string>> {
+    const { places, campaigns } = await readPlaces()
+    const others = await Promise.all(campaigns.filter(c => c !== campaign).map(async c => (await store.read(c)).state))
+    return new Set(places.flatMap(({ id }) => others.some(s => usesPlace(s, id)) ? [id] : []))
+  }
+
   const readHope = async (id: string) => (await storage.read(`travel-hope:${id}`)).value as SavedHope | null
 
   /** Each character's link. Makes the missing ones and keeps names and campaigns up to date. */
@@ -94,7 +134,7 @@ export function createTravel({ storage, party, newId, now }: Setup) {
     return links
   }
 
-  async function show({ rev, state, history }: Tracked<TravelState, Before>, campaign: string, people: PartyMember[]): Promise<TravelView> {
+  async function show({ rev, state: { moved: _, ...state }, history }: Tracked<SavedTravel, Before>, campaign: string, people: PartyMember[]): Promise<TravelView> {
     const [links, sent] = await Promise.all([linksFor(campaign, people), sentBy(people, state.round)])
     return { rev, state, party: people, sent, tokens: Object.fromEntries(people.map(p => [p.id, links[p.id]!.token])), last: history.at(-1)?.said ?? null }
   }
@@ -105,14 +145,30 @@ export function createTravel({ storage, party, newId, now }: Setup) {
   }
 
   async function view(campaign: string) {
-    const [saved, people] = await Promise.all([store.read(campaign), party(campaign)])
+    const [saved, people] = await Promise.all([open(campaign), party(campaign)])
     return show(saved, campaign, people)
   }
 
   async function change(campaign: string, request: TrackerRequest<TravelAction>) {
-    const people = await party(campaign)
-    const sent = request.action?.type === 'setOut' ? await sentBy(people, (await store.read(campaign)).state.round) : {}
-    return show(await store.change(campaign, request, (state, action) => travel(state, action, { party: people, sent, newId })), campaign, people)
+    const [people, { state: { places, round } }] = await Promise.all([party(campaign), open(campaign)])
+    const type = request.action?.type
+    const sent = type === 'setOut' ? await sentBy(people, round) : {}
+    const usedElsewhere = type === 'removePlace' || type === 'undo' ? await usedOutside(campaign) : new Set<string>()
+
+    let now = places
+    const movePlaces = (changes: PlaceChange[]) => update<SharedPlaces>(PLACES, (old) => {
+      now = applyChanges(old?.places ?? [], changes, usedElsewhere)
+      return { places: now, campaigns: old?.campaigns ?? [campaign] }
+    })
+    const saved = await store.change(campaign, request, (state, action) => {
+      const { state: next, said } = travel({ ...state, places }, action, { party: people, sent, usedElsewhere, newId })
+      return { state: { ...next, moved: changesBetween(places, next.places) }, said }
+    }, async (before, next, undone) => {
+      const changes = undone ? reversed(before.moved ?? []) : next.moved ?? []
+      if (changes.length) await movePlaces(changes)
+      return async () => { if (changes.length) await movePlaces(reversed(changes)) }
+    })
+    return show({ ...saved, state: { ...saved.state, places: now } }, campaign, people)
   }
 
   /** A new link for a character. The old one stops working. */
@@ -130,7 +186,7 @@ export function createTravel({ storage, party, newId, now }: Setup) {
     const found = Object.entries(links).find(([, l]) => l.token === token)
     if (!found) throw new DmError('This link isn\'t valid any more. Ask your DM for a new one.', 404)
     const [id, { campaign, name }] = found
-    const [{ state }, hope] = await Promise.all([store.read(campaign), readHope(id)])
+    const [{ state }, hope] = await Promise.all([open(campaign), readHope(id)])
     return { id, name, state, hope: hope?.round === state.round ? hope.text : '' }
   }
 
@@ -157,8 +213,7 @@ export function createTravel({ storage, party, newId, now }: Setup) {
             successes: successes(walk),
             exhaustion: walk.exhaustion,
             stealth: stealth(walk),
-            checked: !!checkNow(walk),
-            used: walk.checks.flatMap(c => isUsedUp(walk, c.id) ? [{ id: c.id, passed: !!c.passed }] : []),
+            used: ROAD_CHECKS.map(({ id }) => checkTried(walk, id)).filter(c => !!c).map(({ id, passed }) => ({ id, passed })),
           }
         : null,
       past: state.trips.flatMap(t => t.sent[id] ? [{ id: t.id, date: t.date, destination: shown(t.plan), hope: t.sent[id] }] : []).reverse(),

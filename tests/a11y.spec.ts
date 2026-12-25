@@ -431,7 +431,9 @@ test('DM Screen: a Shadow Walk takes a player\'s hope, runs to Arrival and a cam
   expect((await t.view('c01')).state.walk!.hopes['axe-ben']).toBe('Quiet')
 
   await page.getByRole('button', { name: 'Pass: Scout Ahead' }).click()
-  await expect(page.getByRole('button', { name: 'Pass: Forage / Hunt' })).toBeDisabled()
+  await expect(page.locator('li', { hasText: 'Scout Ahead, passed. Once a walk.' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Pass: Forage / Hunt' })).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Success' })).toBeDisabled()
   await page.getByRole('combobox', { name: 'Who leads' }).click()
   await page.getByRole('option', { name: 'Axe Ava' }).click()
   // DC 13, less 2 Cohesion and 5 Survival
@@ -442,7 +444,7 @@ test('DM Screen: a Shadow Walk takes a player\'s hope, runs to Arrival and a cam
   await page.getByLabel('A Haven\'s name').fill('Axe Inn')
   await page.getByRole('button', { name: 'Add Haven' }).click()
   await expect(page.getByText('Haven: Axe Inn')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Pass: Scout Ahead' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Pass: Scout Ahead' })).toHaveCount(0)
   await check(page)
 
   // The player's page catches up by itself

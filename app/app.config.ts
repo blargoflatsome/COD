@@ -9,6 +9,10 @@ export default defineAppConfig({
 			error: 'slateError',
 			neutral: 'slateNeutral'
 		},
+    // Solid neutral is white, and the theme's inverted text is white too
+    button: {
+      compoundVariants: [{ color: 'neutral', variant: 'solid', class: 'text-black' }],
+    },
     header: {
       slots: {
         root: 'bg-transparent backdrop-blur border-b border-default h-(--ui-header-height) sticky top-0 z-50',

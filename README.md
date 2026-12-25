@@ -198,14 +198,14 @@ Tracks the Favor and the Attitude of the Crowd from Arena Fights in `content/c/m
 
 ### Shadow Walk tracker (`/dm/travel`)
 
-Runs the vault's Travel Rules at the table, one tracker for each campaign, and remembers where the party has been. Players roll; you tap what happened. It isn't linked to the Drug tracker's Exhaustion.
+Runs the vault's Travel Rules at the table, one tracker for each campaign with places they all share, and remembers where the party has been. Players roll; you tap what happened. It isn't linked to the Drug tracker's Exhaustion.
 
 **Using it**
 
-1. Add the places they know under **Places**, and tick who has been there.
+1. Add the places they know under **Places**, and tick who has been there. Every campaign shares the places, so each is typed once.
 2. In **Journey**, copy each player's link (`/travel/<token>`) once. It belongs to the character and never changes, unless you tap **New link**.
 3. Pick where from and to, tick the Cohesion and tap **Set out**. That locks the hopes.
-4. Each Shift: tap the Road Check, if they made one, then the Lead Walker's result. Change the DC whenever you like.
+4. Each Shift: tap any Road Checks they made, pick who leads, then tap Success or Failure. Each button says what it will do. Change the DC whenever you like.
 5. Save the trip at the end. It goes in the **Trip log**, and the next one starts from there.
 
 **Rules decided**
@@ -213,7 +213,7 @@ Runs the vault's Travel Rules at the table, one tracker for each campaign, and r
 - Cohesion is added to the Lead Walker's roll only. All its bonuses stack. Blind Travel has no number, only a reminder.
 - A walk takes 3 successes, however many Shifts that is. It costs 1 Exhaustion, plus 1 for each failed Shift, all when it ends. It never goes below 0.
 - No failed Shifts is a True Arrival, any is a Shifted Arrival, and ending the walk is Drift.
-- One Road Check a Shift, never by the Lead Walker, against the DC without Cohesion. Scout Ahead (DC -2) and Manage Pace (-1 Exhaustion) are once a walk, passed or failed. Forage / Hunt (-1 Exhaustion) and Leave no Trace can be repeated. A new Stealth total always replaces the old one.
+- Any number of Road Checks a Shift, but never the same one twice in a Shift. Never by the Lead Walker, and against the DC without Cohesion. Scout Ahead (DC -2) and Manage Pace (-1 Exhaustion) are once a walk, passed or failed. Forage / Hunt (-1 Exhaustion) and Leave no Trace can be repeated in later Shifts. A new Stealth total always replaces the old one.
 - Making camp ends the walk. If the search fails they can keep looking (+1 Exhaustion), rest anyway with someone on watch, or not rest. A failed watch is an attack, or a nightmare (+1 Exhaustion, no rest).
 - An anchored route is DC 5 both ways, for that way of traveling.
 - A trip that crosses a Threshold ends there. The next one starts from it with the same destination and hopes, but new Cohesion, Shifts and Road Checks.
@@ -226,6 +226,8 @@ Runs the vault's Travel Rules at the table, one tracker for each campaign, and r
 **How it works**
 
 - `shared/dm/travel.ts` has the rules, `roadChecks.ts` the Road Checks (the player page loads only that) and `travelStore.ts` the saving, tested in `travel.test.ts`. `undoStore.ts` is the saving and Undo it shares with the Drug tracker.
+- The places are saved once for every campaign (`shared/dm/places.ts`). Who has been there, the trips and the anchored routes stay with each campaign. A place in any campaign's plan or trip can't be removed, and Undo only takes back what its own campaign did.
+- A campaign's places from before they were shared join the list when its tracker is next opened. Ones with the same name become one, keeping the Tier and kind of the first to join, and that campaign's Undo starts over.
 - Hopes and links have their own keys, so a player can't get in the way of the DM saving. A hope counts for one round, and each trip's end starts a new one, so hopes clear by themselves.
 - Open pages ask the server for news: every 5 seconds for players on the road, 20 otherwise, and 10 for the DM while planning. Hidden tabs stop asking.
 - Still to come: a trail map of the places and routes.

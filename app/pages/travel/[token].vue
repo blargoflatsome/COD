@@ -35,10 +35,10 @@
 
         <UCard v-if="view.stage === 'walking'" as="section" class="my-6" aria-labelledby="checks-heading">
           <h2 id="checks-heading" class="!mt-0 text-xl">Road Checks</h2>
-          <p class="!mt-0">{{ view.walk.checked ? 'Your party has made this Shift\'s Road Check.' : 'Your party can make one this Shift, before the Lead Walker rolls.' }} The Lead Walker can't make it. One of you rolls, and someone else can help for Advantage. If you have another idea, ask.</p>
+          <p class="!mt-0">Your party can make as many as you like before the Lead Walker rolls, but each one only once a Shift. The Lead Walker can't make them. One of you rolls, and someone else can help for Advantage. If you have another idea, ask.</p>
           <ul class="!my-0 list-none divide-y divide-default !pl-0">
             <li v-for="c in checks" :key="c.id" class="!my-0 py-3">
-              <template v-if="c.used"><s class="text-muted">{{ c.name }}</s> <span class="text-sm text-muted">({{ c.used.passed ? 'passed' : 'failed' }}, once a walk)</span></template>
+              <template v-if="c.used"><s class="text-muted">{{ c.name }}</s> <span class="text-sm text-muted">({{ c.used.passed === null ? 'done' : c.used.passed ? 'passed' : 'failed' }}, once a {{ c.once ? 'walk' : 'Shift' }})</span></template>
               <template v-else>
                 <strong>{{ c.name }}</strong> <span class="text-sm text-muted">{{ c.roll }}{{ c.once ? ', once a walk' : '' }}</span>
                 <span class="block text-sm">Pass: {{ c.pass }}. Fail: {{ c.fail }}.</span>
