@@ -188,6 +188,22 @@ Tracks the Favor and the Attitude of the Crowd from Arena Fights in `content/c/m
 - `shared/dm/arena.ts` has the rules, tested in `arena.test.ts`. A change to the DCs on the Combat page has to be made there too.
 - **Undo** goes back up to 20 steps. The fight is kept in that browser only, so another device starts empty.
 
+### Random lists (`/dm/lists`)
+
+Name a list and type its items, one per line. Each list gets a button on the DM Screen that pulls a random item and shows it in a window.
+
+- Every item is as likely as the others, and pulling one doesn't take it off the list. Type an item twice to make it twice as likely.
+- `shared/dm/lists.ts` has the rules and `collection.ts` the saving, tested in `lists.test.ts`. All the lists are saved together, on the server, so they're the same on every device and players can't read them.
+- A list changed on another device since the page loaded can't be saved over.
+
+### Spell Scroll generator (`/dm/scrolls`)
+
+Pick a spell level and a school of magic. It picks a random spell and shows its Spell Scroll in a window: rarity, save DC, attack bonus, how using it works and what the spell does.
+
+- The spells are the 339 in the System Reference Document 5.2, the part of the D&D 5.5 rules that's free to publish (CC BY 4.0, credited on the page). The Player's Handbook's other spells aren't in it. Level 3 and 7 Enchantment and level 7 and 8 Divination have none.
+- **Your own spells** adds any others. They need a name, level and school; the rest is optional and left off the scroll if it's empty. They're saved on the server, so players can't read them. `shared/dm/ownSpells.ts` has the rules, tested in `ownSpells.test.ts`.
+- `scripts/srd-spells.mjs` makes `shared/dm/spells.json` from Open5e. `shared/dm/scrolls.ts` has the Spell Scroll table.
+
 ## Characters (`/dm/characters`)
 
 Every player character, grouped by campaign. Only the DM can open it. The tavern games use the same list.

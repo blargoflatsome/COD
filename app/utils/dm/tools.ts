@@ -39,6 +39,18 @@ export const DM_TOOLS: DmTool[] = [
     to: '/dm/arena',
   },
   {
+    name: 'Random lists',
+    about: 'Make your own lists, then pull a random item with the buttons below.',
+    icon: 'i-lucide-list',
+    to: '/dm/lists',
+  },
+  {
+    name: 'Spell Scroll generator',
+    about: 'Pick a spell level and school, and get a random D&D 5.5 Spell Scroll.',
+    icon: 'i-lucide-scroll-text',
+    to: '/dm/scrolls',
+  },
+  {
     name: 'Grid Explorer',
     about: 'Travel and hunting maps. Runs on your laptop, so start it there first.',
     icon: 'i-lucide-map',

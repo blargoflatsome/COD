@@ -3,6 +3,9 @@ import AxeBuilder from '@axe-core/playwright'
 import type { SavedCharacter } from '../shared/characters/roster'
 import type { DrugError } from '../shared/dm/drugs'
 import { createDrugTracker } from '../shared/dm/drugStore'
+import type { DmError } from '../shared/dm/error'
+import { createLists } from '../shared/dm/lists'
+import { createOwnSpells } from '../shared/dm/ownSpells'
 import { createDowntimes } from '../shared/downtime/store'
 import { fakeStorage, fakeVersionedStorage } from './fakeStorage'
 import { testSheet } from './testSheet'
@@ -21,7 +24,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/lists', '/dm/scrolls']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -374,6 +377,126 @@ test('DM Screen: the drug tracker doses, calls for saves, undoes and fits a smal
   await page.getByRole('button', { name: 'Save drug' }).click()
   await expect(page.getByRole('alert')).toContainText('another device')
   await expect(page.getByRole('button', { name: 'Save drug' })).toHaveCount(0)
+})
+
+/** Answers a DM Screen tool's routes from memory, so nothing saved is touched. */
+async function routeCollection(page: Page, name: string, items: ReturnType<typeof createLists> | ReturnType<typeof createOwnSpells>) {
+  await page.route(new RegExp(`/api/dm/${name}`), async (r) => {
+    const method = r.request().method()
+    const id = r.request().url().split('/').pop()!
+    try {
+      await r.fulfill({ json: method === 'POST' ? await items.add(r.request().postDataJSON()) : method === 'PUT' ? await items.save(id, r.request().postDataJSON()) : method === 'DELETE' ? await items.remove(id) : await items.all() })
+    }
+    catch (e) { await r.fulfill({ status: (e as DmError).status ?? 500, json: { statusMessage: (e as Error).message } }) }
+  })
+}
+
+test('DM Screen: a random list gets a button that pulls an item, and fits a small phone', async ({ page }) => {
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'
+  let ids = 0
+  await routeCollection(page, 'lists', createLists({ storage: fakeVersionedStorage(), newId: () => `axe${++ids}` }))
+  await page.request.get('/auth/dev')
+  await page.goto('/dm/lists')
+  await page.getByRole('button', { name: 'Add a list' }).click()
+  await page.getByRole('button', { name: 'Save list' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Give the list a name.')
+  await expectNoViolations(page)
+  await page.getByLabel('Name').fill('Axe loot')
+  await page.getByLabel('Items').fill('Rope')
+  await page.getByRole('button', { name: 'Save list' }).click()
+  await expect(page.getByRole('heading', { name: 'Lists (1)' })).toBeFocused()
+  await page.getByRole('button', { name: 'Edit Axe loot' }).click()
+  await page.getByLabel('Name').fill(long.slice(0, 60))
+  await page.getByLabel('Items').fill(long)
+  await page.getByRole('button', { name: 'Save list' }).click()
+  await expect(page.getByRole('heading', { name: 'Lists (1)' })).toBeFocused()
+
+  await page.setViewportSize({ width: 320, height: 640 })
+  const tooWide = () => page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, section, form, li, dialog')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))
+  expect(await tooWide()).toEqual([])
+  await page.goto('/dm')
+  const pull = page.getByRole('button', { name: long.slice(0, 60) })
+  await pull.click()
+  await expect(page.getByRole('dialog').getByText(long, { exact: true })).toBeVisible()
+  await expectNoViolations(page)
+  expect(await tooWide()).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(pull).toBeFocused()
+
+  await page.goto('/dm/lists')
+  page.once('dialog', d => d.accept())
+  await page.getByRole('button', { name: /^Delete / }).click()
+  await expect(page.getByRole('heading', { name: 'Lists (0)' })).toBeFocused()
+})
+
+test('DM Screen: the Spell Scroll generator makes a scroll and fits a small phone', async ({ page }) => {
+  await routeCollection(page, 'spells', createOwnSpells({ storage: fakeVersionedStorage(), newId: () => 'axe1' }))
+  await page.request.get('/auth/dev')
+  await page.goto('/dm/scrolls')
+  const choose = async (label: string, option: string) => {
+    await page.getByLabel(label, { exact: true }).click()
+    await page.getByRole('option', { name: option, exact: true }).click()
+  }
+  const make = page.getByRole('button', { name: 'Make a scroll' })
+  await choose('Spell level', 'Level 7')
+  await choose('School of magic', 'Divination')
+  await make.click()
+  await expect(page.getByRole('alert')).toContainText('no level 7 Divination spells')
+
+  // The DM's own spell fills the gap, with text that's hard to fit
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'
+  await page.getByRole('button', { name: 'Add a spell' }).click()
+  await page.getByRole('button', { name: 'Save spell' }).click()
+  await expect(page.getByRole('alert').last()).toHaveText('Give the spell a name.')
+  await page.getByLabel('Name').fill(long)
+  await choose('Level', 'Level 7')
+  await choose('School', 'Divination')
+  await page.getByLabel('Classes').click()
+  await page.getByRole('option', { name: 'Wizard' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByLabel('Description').fill(`<b>${long}</b>\nSecond line`)
+  await expectNoViolations(page)
+  await page.getByRole('button', { name: 'Save spell' }).click()
+  await expect(page.getByRole('heading', { name: 'Your own spells (1)' })).toBeFocused()
+  const size = page.viewportSize()!
+  await page.setViewportSize({ width: 320, height: 640 })
+  await make.click()
+  const mine = page.getByRole('dialog', { name: `Spell Scroll: ${long}` })
+  await expect(mine).toContainText(`<b>${long}</b>`)
+  await expect(mine).toContainText('Intelligence (Arcana) check, DC 17')
+  await expect(mine).not.toContainText('Range')
+  expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, form, li, dialog')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
+  await expectNoViolations(page)
+  await mine.getByRole('button', { name: 'Close' }).click()
+  await page.setViewportSize(size)
+  await page.getByRole('button', { name: /^Edit / }).click()
+  await page.getByLabel('Name').fill('Axe Sight')
+  await page.getByRole('button', { name: 'Save spell' }).click()
+  page.once('dialog', d => d.accept())
+  await page.getByRole('button', { name: 'Delete Axe Sight' }).click()
+  await expect(page.getByRole('heading', { name: 'Your own spells (0)' })).toBeFocused()
+
+  // The only level 9 Divination spell
+  await choose('Spell level', 'Level 9')
+  await make.click()
+  const scroll = page.getByRole('dialog', { name: 'Spell Scroll: Foresight' })
+  await expect(scroll.getByRole('heading', { level: 1 })).toBeFocused()
+  await expect(scroll).toContainText('Legendary')
+  await expect(scroll).toContainText('Intelligence (Arcana) check, DC 19')
+  await expectNoViolations(page)
+  await scroll.getByRole('button', { name: 'Close' }).click()
+  await expect(make).toBeFocused()
+
+  // Teleport has the widest table. Every die comes up the same: it's the last of the level 7 Conjurations
+  await choose('Spell level', 'Level 7')
+  await choose('School of magic', 'Conjuration')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.evaluate(() => { crypto.getRandomValues = (a) => { (a as unknown as Uint32Array).fill(4); return a } })
+  await make.click()
+  await expect(page.getByRole('dialog', { name: 'Spell Scroll: Teleport' })).toBeVisible()
+  expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, form, dialog')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
+  await expectNoViolations(page)
 })
 
 // Needs the Worker running locally (`npm run dev` in workers/tavern) and dev sign-in, so CI skips it

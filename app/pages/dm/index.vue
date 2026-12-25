@@ -13,6 +13,7 @@
         </UCard>
       </li>
     </ul>
+    <DmListButtons />
   </DmPage>
 </template>
 
