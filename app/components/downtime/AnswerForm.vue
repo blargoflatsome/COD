@@ -1,5 +1,6 @@
 <template>
   <form class="space-y-3" novalidate @submit.prevent="emit('answer', { answer, days })">
+    <p v-if="entry.action === 'magic'" class="!my-0 text-sm text-muted">Raw materials: a 75% chance they're there in a city, 25% in any other settlement. If not, say no. They can ask again after 7 days.</p>
     <UFormField :label="entry.action === 'gather' ? 'What they find out' : 'Your answer'">
       <UTextarea v-model="answer" :rows="3" autoresize :maxrows="16" :maxlength="NOTE_MAX * 4" class="w-full" />
     </UFormField>

@@ -17,7 +17,8 @@
       </li>
     </ol>
     <p v-if="triesNote" class="!my-0 text-sm text-muted">{{ triesNote }}</p>
-    <p v-if="entry.gp < 0 && entry.hours + (entry.project ? 1 : 0)" class="!my-0">Costs {{ goldText(-entry.gp) }}.</p>
+    <p v-if="entry.gp < 0 && (entry.hours || entry.project || entry.action === 'brew')" class="!my-0">Costs {{ goldText(-entry.gp) }}.</p>
+    <p v-if="entry.used" class="!my-0">Uses {{ entry.used }}.</p>
     <p v-if="entry.status === 'waiting'" class="!my-0 text-warning">Waiting for the DM.</p>
     <p v-if="entry.answer" class="!my-0 whitespace-pre-line wrap-anywhere"><strong>DM:</strong> {{ entry.answer }}</p>
     <slot />

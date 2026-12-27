@@ -19,14 +19,12 @@ describe('the items that come with it', () => {
     expect(new Set(names(ALL)).size).toBe(ALL.length)
   })
 
-  // The SRD has none of these, so they wait for the DM's own items
-  const EMPTY = ['materials', 'valuables']
   // Its trinkets are for pockets, and these have none
   const NO_POCKETS = ['beast', 'construct']
 
-  it.each(PROFILES.map(p => [p.name, p.filters] as const))('give %s something of every type the SRD has', (_, f) => {
+  it.each(PROFILES.map(p => [p.name, p.filters] as const))('give %s something of every type we have', (_, f) => {
     const missing = missingTypes(matching(ALL, f), f).map(t => t.value)
-    const none = f.owners.some(o => NO_POCKETS.includes(o)) ? [...EMPTY, 'papers', 'keepsakes', 'junk'] : EMPTY
+    const none = f.owners.some(o => NO_POCKETS.includes(o)) ? ['papers', 'keepsakes', 'junk'] : []
     expect(missing).toEqual(none.filter(t => t in f.types))
   })
 })
