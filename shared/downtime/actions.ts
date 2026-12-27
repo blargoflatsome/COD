@@ -2,6 +2,7 @@
 // left, unfinished training and strikes are all counted from the log, so undoing is deleting an entry.
 import type { Sheet } from '../dndbeyond/sheet'
 import { rollMany, sum, type Dice } from '../tavern/dice'
+import { craftTools, HERBALISM, isRarity, itemPlan, magicPlan, OTHER_ITEM, POTION_GP, RARITIES, type CraftPlan } from './craft'
 import {
   ACTIONS, BUSK, CHALLENGES, checksFor, COPY_FROM, copyLevel, DEBT_WARNING, DowntimeError, GAMBLE, goldText, HOURS_IN_DAY, HUSTLE, isAction, isTraining, JOB,
   PICKPOCKET, pitPayout, plural, reached, REPEATS, risksDebt, ROBBERY, roundGold, scribable, SCROLLS, sheetGold, skillCheck, subjectsFor, timeText, TRAINING, WEEK, whyNot,
@@ -28,7 +29,7 @@ export interface Roll { name: string, natural: number, bonus: number, total: num
 /** One time of an action done several times in one go. */
 export interface Try { rolls: Roll[], gp: number, strike: boolean }
 
-/** Something that takes more than one sitting: training or a scroll. Its entries share this. */
+/** Something that takes more than one sitting: training, a scroll or crafting. Its entries share this. */
 export interface Project { id: string, action: ActionId, name: string, need: number }
 
 export interface Entry {
@@ -56,6 +57,8 @@ export interface Entry {
   result: string
   /** Gold won, or lost when it's below 0. */
   gp: number
+  /** Crafting: raw materials they already had, like "5 gp of Blacksmith Raw Materials". */
+  used?: string
   /** When its gold changed hands, if that was later than `at`: a pit fight pays once it's fought. */
   paidAt?: string
   /** Anything else to change on the character's sheet. */
@@ -70,7 +73,7 @@ export interface Entry {
 /** What a player sends. Untrusted. */
 export interface ActionInput {
   action?: unknown
-  /** The skill, tool, subject, spell or challenge they picked. */
+  /** The skill, tool, subject, spell or challenge they picked. For crafting, the tool. */
   pick?: unknown
   /** Training: which requirement they meet. */
   how?: unknown
@@ -81,6 +84,18 @@ export interface ActionInput {
   dc?: unknown
   level?: unknown
   from?: unknown
+  /** Crafting: a listed item or `OTHER_ITEM`. */
+  item?: unknown
+  /** Crafting: the name of a magic item or one that isn't listed. */
+  name?: unknown
+  /** Crafting: the price of an item that isn't listed, or of the normal item a magic one is made from if they have to buy it. */
+  price?: unknown
+  rarity?: unknown
+  consumable?: unknown
+  /** Crafting: someone is helping. */
+  helped?: unknown
+  /** Crafting: gold worth of raw materials they already have. */
+  have?: unknown
   /** What their own d20s showed, or nothing to have the site roll. */
   dice?: unknown
   /** An unfinished project to carry on with. */
@@ -92,6 +107,7 @@ export interface ActionInput {
 export const NOTE_MAX = 1000
 export const PICK_MAX = 60
 export const MAX_DAYS = 365
+export const PRICE_MAX = 1_000_000
 
 export interface Context { downtime: Downtime, characterId: string, sheet: Sheet, /** This character's whole log. */ log: Entry[], /** What they can spend, from `goldOf`. */ gold: number, id: string, now: string, dice: Dice }
 
@@ -189,8 +205,9 @@ export function takeAction(input: ActionInput, c: Context): Entry {
     entry.days = days
   }
   const pay = (gp: number) => {
-    if (gp > c.gold) fail(`That costs ${goldText(gp)}, and you ${c.gold < 0 ? `owe ${goldText(-c.gold)}` : `have ${goldText(c.gold)}`}. If that's wrong, ask your DM to refresh your sheet.`, 409)
-    entry.gp = -gp
+    // Nothing to pay is fine, even in debt
+    if (gp && gp > c.gold) fail(`That costs ${goldText(gp)}, and you ${c.gold < 0 ? `owe ${goldText(-c.gold)}` : `have ${goldText(c.gold)}`}. If that's wrong, ask your DM to refresh your sheet.`, 409)
+    entry.gp = 0 - gp
   }
   /** The days a player chose to put in, up to `most`. */
   const chosenDays = (most: number) => {
@@ -228,8 +245,22 @@ export function takeAction(input: ActionInput, c: Context): Entry {
     Object.assign(entry, progress(project, done + entry.days))
   }
 
+  /** Gold typed for crafting, 0 if left empty. */
+  const goldTyped = (value: unknown, what: string) => {
+    const gp = Number(value || 0)
+    if (!Number.isFinite(gp) || gp < 0 || gp > PRICE_MAX) fail(`${what} is 0 to ${goldText(PRICE_MAX)}.`)
+    return roundGold(gp)
+  }
+  /** Raw materials: uses what they have and buys the rest. `more` is anything else to buy. */
+  const buyMaterials = (gp: number, materials: string, more = 0) => {
+    const have = Math.min(goldTyped(input.have, 'What you already have'), gp)
+    pay(roundGold(gp - have + more))
+    if (have) entry.used = `${goldText(have)} of ${materials}`
+  }
+  const askDm = () => Object.assign(entry, { status: 'waiting', result: '', gain: '' })
+
   if (input.project !== undefined) {
-    const p = projects(log).find(p => p.id === input.project && p.action === action) ?? fail('That training isn\'t on your list any more.', 404)
+    const p = projects(log).find(p => p.id === input.project && p.action === action) ?? fail('That isn\'t on your list any more.', 404)
     if (p.waiting) fail('Your DM hasn\'t answered yet.', 409)
     if (p.finished) fail('That\'s already finished.', 409)
     work({ id: p.id, action, name: p.name, need: p.need }, p.done)
@@ -259,7 +290,7 @@ export function takeAction(input: ActionInput, c: Context): Entry {
     }
     work({ id: c.id, action, name, need: TRAINING[action].days }, 0)
     if (action === 'attribute') {
-      Object.assign(entry, { status: 'waiting', result: '', gain: '' })
+      askDm()
     }
     return entry
   }
@@ -338,6 +369,48 @@ export function takeAction(input: ActionInput, c: Context): Entry {
       pay(gp)
       break
     }
+    case 'craft':
+    case 'magic': {
+      const tool = craftTools(sheet).find(t => t.tool === input.pick) ?? fail('Pick a tool.')
+      const helped = input.helped === true
+      const about = [tool.tool]
+      const listed = action === 'craft' ? tool.items.find(i => i.name === input.item) : undefined
+      if (action === 'craft' && !listed && input.item !== OTHER_ITEM) fail('Pick what to make.')
+      const name = listed?.name ?? (text(input.name, PICK_MAX) || fail('Say what you want to make.'))
+      const typed = listed ? 0 : goldTyped(input.price, 'The price')
+      let plan: CraftPlan
+      if (action === 'magic') {
+        const rarity = isRarity(input.rarity) ? input.rarity : fail('Pick how rare it is.')
+        about.push(RARITIES[rarity].name)
+        if (input.consumable === true) about.push('consumable')
+        if (typed) about.push(`made from an item that costs ${goldText(typed)}`)
+        plan = magicPlan(rarity, input.consumable === true, helped)
+      }
+      else {
+        const price = listed?.price ?? (typed || fail('Say what it costs to buy.'))
+        if (!listed) about.push(`costs ${goldText(price)} to buy`)
+        plan = itemPlan(price, helped)
+      }
+      if (helped) about.push('with help')
+      entry.note = [about.join(', '), note].filter(Boolean).join('\n')
+      work({ id: c.id, action, name: `Craft ${name}`, need: plan.days }, 0)
+      buyMaterials(plan.gp, tool.materials, action === 'magic' ? typed : 0)
+      if (!listed) askDm()
+      break
+    }
+    case 'brew': {
+      spendEach()
+      buyMaterials(POTION_GP * times, HERBALISM.materials)
+      const potions = times > 1 ? `${times} Potions of Healing` : 'a Potion of Healing'
+      entry.result = `You brewed ${potions}.`
+      entry.gain = `Add ${potions}`
+      break
+    }
+    case 'assist':
+      if (!note) fail('Say who you help and what they make.')
+      spend(chosenDays(MAX_DAYS))
+      entry.result = `You helped for ${timeText(entry.days)}.`
+      break
   }
   if (times > 1) entry.title += ` × ${times}`
   return entry
@@ -345,7 +418,7 @@ export function takeAction(input: ActionInput, c: Context): Entry {
 
 /** What an entry says about its project, and what to write down once it's finished. */
 const progress = ({ action, name, need }: Project, done: number) => done >= need
-  ? { result: `${name}: finished!`, gain: action === 'scroll' ? `Add a ${name}` : action === 'attribute' ? name : `Add ${name.replace(/^Train /, '')}` }
+  ? { result: `${name}: finished!`, gain: action === 'scroll' ? `Add a ${name}` : action === 'attribute' ? name : `Add ${name.replace(/^(Train|Craft) /, '')}` }
   : { result: `${timeText(done)} of ${timeText(need)} done.`, gain: '' }
 
 function copySpell(entry: Entry, input: ActionInput, { sheet, downtime, log, dice }: Context, left: number, pay: (gp: number) => void) {
@@ -409,7 +482,7 @@ export interface AnswerInput { answer?: unknown, /** Not allowed, or not happeni
 export function answerRequest(entry: Entry, input: AnswerInput, downtime: Downtime, log: Entry[]): Entry {
   if (entry.status !== 'waiting') fail('That\'s already answered.', 409)
   const answer = text(input.answer, NOTE_MAX * 4)
-  if (input.refuse === true) return { ...entry, status: 'done', refused: true, answer, days: 0, project: null, result: 'Your DM said no, so you get the time back.' }
+  if (input.refuse === true) return { ...entry, status: 'done', refused: true, answer, days: 0, project: null, gp: 0, used: '', result: `Your DM said no, so you get the time${entry.gp ? ' and gold' : ''} back.` }
   if (entry.action === 'gather' && !answer) fail('Write what they find out.')
   let { days } = entry
   if (entry.action === 'scene') {
@@ -424,7 +497,7 @@ export function answerRequest(entry: Entry, input: AnswerInput, downtime: Downti
 /** Everything a downtime changed that the player has to put on their own sheet. */
 export function sheetChanges(entries: Entry[]) {
   const gp = sum(entries.map(e => e.gp))
-  return [...(gp ? [`${gp > 0 ? 'Add' : 'Take off'} ${goldText(Math.abs(gp))}`] : []), ...entries.map(e => e.gain).filter(Boolean)]
+  return [...(gp ? [`${gp > 0 ? 'Add' : 'Take off'} ${goldText(Math.abs(gp))}`] : []), ...entries.flatMap(e => [e.used ? `Take off ${e.used}` : '', e.gain]).filter(Boolean)]
 }
 
 /** Why an entry can't be undone yet, or ''. Later days on the same project were counted from it. */

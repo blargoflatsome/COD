@@ -27,7 +27,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/c/mechanics/combat', '/schedule', '/p', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/travel', '/dm/lists', '/dm/loot', '/dm/scrolls', '/no-such-page']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/c/mechanics/combat', '/c/mechanics/downtimes', '/schedule', '/p', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/travel', '/dm/lists', '/dm/loot', '/dm/scrolls', '/no-such-page']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -168,7 +168,7 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   let ids = 0
   const ava: SavedCharacter = {
     character: { id: 'axe-ava', name: long.slice(0, 40), avatar: { species: 'human', cls: 'bard', skin: 0, hair: 0 }, con: 2, str: 2, sleight: 2, deception: 2, performance: 2, insight: 2, passivePerception: 12, passiveInsight: 12, prof: 3, poisonAdvantage: false, poisonImmune: false },
-    campaign: 'c01', sheet: testSheet(1, 'Axe Ava', { modifiers: { race: [{ type: 'proficiency', subType: 'sleight-of-hand' }, { type: 'proficiency', subType: 'performance' }, { type: 'proficiency', subType: 'dice-set', friendlySubtypeName: 'Dice Set', entityTypeId: 2103445194 }] } }), sheetAt: '', changes: null, error: null, addedAt: '',
+    campaign: 'c01', sheet: testSheet(1, 'Axe Ava', { modifiers: { race: [{ type: 'proficiency', subType: 'sleight-of-hand' }, { type: 'proficiency', subType: 'performance' }, { type: 'proficiency', subType: 'dice-set', friendlySubtypeName: 'Dice Set', entityTypeId: 2103445194 }, { type: 'proficiency', subType: 'arcana' }, { type: 'proficiency', subType: 'smiths-tools', friendlySubtypeName: 'Smith\'s Tools', entityTypeId: 2103445194 }] } }), sheetAt: '', changes: null, error: null, addedAt: '',
   }
   const dt = createDowntimes({ storage: fakeStorage(new Map()), characters: async () => [ava], newId: () => `axe${++ids}`, dice: () => 1, now: () => new Date(2026, 0, 1, 0, 0, ids).toISOString() })
   const d = await dt.open({ title: long.slice(0, 60), place: long.slice(0, 60), campaign: 'c01', days: 60 })
@@ -226,6 +226,24 @@ test('Downtime pages: a player acts and asks, the DM answers and undoes, and bot
   await form.getByRole('button', { name: 'Do it' }).click()
   await expect(page.getByRole('heading', { name: 'Pick Pocket × 14' })).toBeVisible()
   await expect(page.getByRole('article').first().getByRole('listitem')).toHaveCount(14)
+
+  // Crafting says what it takes before they start, and raw materials they already have cover it
+  await page.getByRole('button', { name: 'Choose Craft an Item' }).click()
+  await form.getByRole('combobox', { name: 'What to make' }).click()
+  await page.getByRole('option', { name: 'Longsword (15 gp)' }).click()
+  await expect(form.getByText('Takes 2 days and 7.5 gp of Blacksmith Raw Materials.')).toBeVisible()
+  await expect(form.getByLabel('Days to spend')).toHaveValue('2')
+  await form.getByLabel('Blacksmith Raw Materials you already have').fill('7.5')
+  await expect(page.locator('[aria-hidden=true] form')).toHaveCount(0)
+  await fits()
+  await expectNoViolations(page)
+  await form.getByRole('button', { name: 'Do it' }).click()
+  await expect(page.getByText('Craft Longsword: finished!')).toBeVisible()
+  await page.getByRole('button', { name: 'Choose Craft a Magic Item' }).click()
+  await form.getByLabel('Which magic item?').fill(long.slice(0, 60))
+  await fits()
+  await expectNoViolations(page)
+  await form.getByRole('button', { name: 'Cancel' }).click()
 
   // With no gold, gambling warns about debt and still lets them
   await page.getByRole('button', { name: 'Choose Gambling' }).click()
@@ -854,11 +872,12 @@ test('DM Screen: the Loot generator rolls loot from a profile and the DM\'s own 
     await expect(page.getByRole('listbox')).toHaveCount(0)
   }
   const roll = page.getByRole('button', { name: 'Roll loot' }).first()
+  // Nothing comes with it for a beast's pockets, so the page says so
+  await choose('Whose loot is it?', 'Beast')
+  await expect(page.getByRole('status').filter({ hasText: 'Pocket junk' })).toBeVisible()
   await choose('Whose loot is it?', 'Goblin')
   await expect(page.getByRole('checkbox', { name: 'Squalid' })).toBeChecked()
   await expect(page.getByLabel('Pocket junk')).toHaveText('Often')
-  // The SRD has no valuables, so the page says so
-  await expect(page.getByRole('status').filter({ hasText: 'Valuables' })).toBeVisible()
   await roll.click()
   const loot = page.getByRole('dialog', { name: 'Loot' })
   await expect(loot.getByRole('listitem')).toHaveCount(4)
@@ -869,6 +888,7 @@ test('DM Screen: the Loot generator rolls loot from a profile and the DM\'s own 
 
   // Nothing fits until the DM adds something
   await choose('Whose loot is it?', 'Construct')
+  await page.getByRole('button', { name: 'Flavor only' }).click()
   await roll.click()
   await expect(page.getByRole('alert')).toContainText('Nothing fits these filters')
   await expect(loot).toBeHidden()

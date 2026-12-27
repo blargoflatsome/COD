@@ -14,7 +14,7 @@
     <UFormField label="Description" hint="Optional">
       <UTextarea v-model="form.note" :maxlength="LOOT_NOTE_MAX" :rows="3" class="w-full" />
     </UFormField>
-    <p class="!my-0 text-sm text-muted">With none ticked in a group, the item fits any of them. For crafting, none means it isn't a crafting item.</p>
+    <p class="!my-0 text-sm text-muted">With none ticked in a group, the item fits any of them. For what it's used for, none means it isn't for crafting or spells.</p>
     <DmLootTags v-model="tags" />
     <p v-if="error" class="!my-0 text-error" role="alert">{{ error }}</p>
     <div class="flex flex-wrap gap-2">

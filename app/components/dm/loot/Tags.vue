@@ -18,7 +18,7 @@ const KINDS: { kind: TagKind, legend: string }[] = [
   { kind: 'wealth', legend: 'Wealth' },
   { kind: 'owners', legend: 'Who has it' },
   { kind: 'places', legend: 'Where' },
-  { kind: 'crafts', legend: 'Used for crafting' },
+  { kind: 'crafts', legend: 'Used for' },
 ]
 
 const tags = defineModel<LootTags>({ required: true })

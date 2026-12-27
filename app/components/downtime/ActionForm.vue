@@ -6,6 +6,8 @@
       <p class="!my-0">{{ project.name }}: {{ timeText(project.done) }} of {{ timeText(project.need) }} done.</p>
     </template>
     <template v-else>
+      <DowntimeCraftFields v-if="action === 'craft' || action === 'magic' || action === 'brew'" v-model="craft" :action="action" :sheet="sheet" :times="times" @days="form.days = Math.max(1, Math.min(left, $event))" />
+
       <UFormField v-if="action === 'copy'" label="Copy from">
         <USelect v-model="form.from" :items="sources" class="w-full" />
       </UFormField>
@@ -40,7 +42,7 @@
       <UInput v-model.number="form.times" type="number" inputmode="numeric" min="1" :max="most" class="w-full" />
     </UFormField>
 
-    <p v-if="action === 'gamble' || (!project && (action === 'copy' || action === 'scroll'))" class="!my-0">{{ gold < 0 ? `You owe ${goldText(-gold)}.` : `You have ${goldText(gold)}.` }}</p>
+    <p v-if="action === 'gamble' || (!project && ['copy', 'scroll', 'craft', 'magic', 'brew'].includes(action))" class="!my-0">{{ gold < 0 ? `You owe ${goldText(-gold)}.` : `You have ${goldText(gold)}.` }}</p>
     <div role="status">
       <p v-if="risky" class="!my-0 text-warning">{{ DEBT_WARNING }}</p>
     </div>
@@ -55,9 +57,11 @@
 </template>
 
 <script setup lang="ts">
+import type { CraftForm } from './CraftFields.vue'
 import { signed } from '#shared/characters/changes'
 import type { Sheet } from '#shared/dndbeyond/sheet'
 import { NOTE_MAX, PICK_MAX, type ActionInput, type Progress } from '#shared/downtime/actions'
+import { OTHER_ITEM } from '#shared/downtime/craft'
 import {
   ACTIONS, CHALLENGES, checksFor, COPY_FROM, copyLevel, DEBT_WARNING, GAMBLE, goldText, isTraining, REPEATS, risksDebt, scribable, SCROLLS, subjectsFor, timeText, TRAINING, TWO_ROLLS, type ActionId,
 } from '#shared/downtime/rules'
@@ -83,6 +87,7 @@ const form = reactive({
   days: Math.max(1, Math.min(props.left, need)),
   times: 1,
 })
+const craft = ref<CraftForm>({ name: '', consumable: false, helped: false })
 const dice = ref<unknown[]>()
 watch(() => form.from, () => { form.pick = undefined })
 
@@ -107,8 +112,8 @@ const scroll = computed(() => {
   const spell = scribable(sheet).find(s => s.name === form.pick)
   return spell && SCROLLS[spell.level]
 })
-const takesDays = training || action === 'gather' || action === 'scroll'
-const asks = !project && ['gather', 'scene', 'robbery', 'attribute'].includes(action)
+const takesDays = training || ['gather', 'scroll', 'craft', 'magic', 'assist'].includes(action)
+const asks = computed(() => !project && (['gather', 'scene', 'robbery', 'attribute', 'magic'].includes(action) || craft.value.item === OTHER_ITEM))
 const rolls = computed(() => ['busk', 'job', 'hustle', 'pickpocket', 'gamble', 'pit'].includes(action) || (action === 'copy' && form.from === 'scroll'))
 
 const picks = computed(() => {
@@ -127,11 +132,14 @@ const noteLabel = ({
   scene: 'Who or what is the scene about?',
   job: 'What\'s the job?',
   robbery: 'What do you want to steal, and where is it?',
+  magic: 'Anything your DM should know?',
+  assist: 'Who do you help, and what do they make?',
 } as Partial<Record<ActionId, string>>)[action] ?? (training ? 'Which trainers or books?' : '')
 
+const crafts = ['craft', 'magic', 'brew'].includes(action)
 const input = (): ActionInput => ({
   action,
-  ...(project ? { project: project.id } : { pick: form.pick, how: form.how, from: form.from, level: form.level, dc: form.dc, note: form.note }),
+  ...(project ? { project: project.id } : { pick: form.pick, how: form.how, from: form.from, level: form.level, dc: form.dc, note: form.note, ...(crafts && craft.value) }),
   days: form.days,
   times: form.times,
   debt: risky.value,

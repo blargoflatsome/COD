@@ -16,7 +16,7 @@ A week is 7 days. Unfinished training carries over to your next Downtime.
 
 Actions are the things you can spend *Time* on during a *Downtime*. Some may also have additional Requirements that must be met.
 
-::Tabz{tabs="Training, Social, Jobs, Crime, Pit Fight, Transcribing"}
+::Tabz{tabs="Training, Social, Jobs, Crime, Pit Fight, Transcribing, Crafting"}
 #tab-0
 ### Training Actions
 
@@ -197,7 +197,7 @@ The multiplier applies to your final payout.
 - From a Spell Scroll: roll Arcana, DC 10 + the spell's level. The scroll is destroyed either way.
 
 **Scribe a Spell Scroll**
-- Requirements: Arcana or Calligrapher's Supplies proficiency, the spell prepared each day, and its Material components
+- Requirements: Arcana or Calligrapher's Supplies proficiency, the spell prepared each day, and its Material components. Any the spell uses up are gone once the scroll is finished
 
 | Spell Level | Time | Cost |
 | ----------- | ----------- | ----------- |
@@ -211,3 +211,75 @@ The multiplier applies to your final payout.
 | 7 | 50 days | 12,500gp |
 | 8 | 60 days | 15,000gp |
 | 9 | 120 days | 50,000gp |
+
+#tab-6
+### Crafting
+
+You use a tool to turn raw materials into an item. Each tool needs its own kind, like *Blacksmith Raw Materials* for Smith's Tools. Buy them, or use ones you've found. The DM says if they can be found where you are.
+
+A day is 8 hours of work, and the days don't have to be in a row. Unfinished work carries over to your next Downtime.
+
+**Craft an Item**
+- Requirements: The right tool, and proficiency with it
+- Time: 1 day for every 10gp of the item's price, rounded up
+- Cost: Raw materials worth half the item's price
+
+| Tool | Raw Materials | Makes |
+| ----------- | ----------- | ----------- |
+| Alchemist's Supplies | Alchemist | Acid, Alchemist's Fire, Component Pouch, Oil, Paper, Perfume |
+| Brewer's Supplies | Brewer | Antitoxin |
+| Calligrapher's Supplies | Calligrapher | Ink, and Spell Scrolls (see Transcribing) |
+| Carpenter's Tools | Carpenter | Club, Greatclub, Quarterstaff, Barrel, Chest, Ladder, Pole, Portable Ram, Torch |
+| Cartographer's Tools | Cartographer | Map |
+| Cobbler's Tools | Cobbler | Climber's Kit |
+| Cook's Utensils | Cook | Rations |
+| Disguise Kit | Costumer | Costume |
+| Glassblower's Tools | Glassblower | Glass Bottle, Magnifying Glass, Spyglass, Vial |
+| Herbalism Kit | Herbalist | Antitoxin, Potion of Healing |
+| Jeweler's Tools | Jeweler | Arcane Focus, Holy Symbol |
+| Leatherworker's Tools | Leatherworker | Sling, Whip, Hide Armor, Leather Armor, Studded Leather Armor, Backpack, Crossbow Bolt Case, Map or Scroll Case, Parchment, Pouch, Quiver, Waterskin |
+| Mason's Tools | Mason | Block and Tackle |
+| Painter's Supplies | Painter | Druidic Focus, Holy Symbol |
+| Poisoner's Kit | Poisoner | Basic Poison |
+| Potter's Tools | Potter | Jug, Lamp |
+| Smith's Tools | Blacksmith | Melee weapons (except Club, Greatclub, Quarterstaff and Whip), Medium armor (except Hide), Heavy armor, Ball Bearings, Bucket, Caltrops, Chain, Crowbar, Firearm Bullets, Grappling Hook, Iron Pot, Iron Spikes, Sling Bullets |
+| Tinker's Tools | Tinker | Musket, Pistol, Bell, Bullseye Lantern, Flask, Hooded Lantern, Hunting Trap, Lock, Manacles, Mirror, Shovel, Signal Whistle, Tinderbox |
+| Weaver's Tools | Weaver | Padded Armor, Basket, Bedroll, Blanket, Fine Clothes, Net, Robe, Rope, Sack, String, Tent, Traveler's Clothes |
+| Woodcarver's Tools | Woodcarver | Club, Greatclub, Quarterstaff, Ranged weapons (except Pistol, Musket and Sling), Arcane Focus, Arrows, Bolts, Druidic Focus, Ink Pen, Needles |
+
+For anything else, the DM picks the tool.
+
+**Brew a Potion of Healing**
+- Requirements: Herbalism Kit, and proficiency with it
+- Time: 1 day
+- Cost: 25gp of Herbalist Raw Materials
+
+**Craft a Magic Item**
+- Requirements: Arcana proficiency, the right tool and proficiency with it, and the DM's OK
+- If the item casts spells, you need them prepared every day you work on it.
+- If it's made from a normal item, like the armor for +1 Armor, you buy or craft that too.
+- Items that are used up, like potions, take half the time and cost. Spell Scrolls have their own table under Transcribing.
+
+| Rarity | Time | Cost |
+| ----------- | ----------- | ----------- |
+| Common | 5 days | 50gp |
+| Uncommon | 10 days | 200gp |
+| Rare | 50 days | 2,000gp |
+| Very Rare | 125 days | 20,000gp |
+| Legendary | 250 days | 100,000gp |
+
+| Item | Tool |
+| ----------- | ----------- |
+| Armor | Leatherworker's, Smith's or Weaver's Tools |
+| Potion | Alchemist's Supplies or Herbalism Kit |
+| Ring | Jeweler's Tools |
+| Rod, Staff or Wand | Woodcarver's Tools |
+| Weapon | Leatherworker's, Smith's or Woodcarver's Tools |
+| Wondrous Item | Tinker's Tools, or the tool for the normal item it's made from |
+
+Raw materials for a magic item have a 75% chance of being available in a city, and 25% in any other settlement. If there are none, wait 7 days before you check again.
+
+**Help Someone Craft**
+- Requirements: Proficiency with the tool they use, and Arcana for a magic item
+- Time: The same days they spend
+- Two characters working together take half the time.

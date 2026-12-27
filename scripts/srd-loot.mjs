@@ -1,7 +1,10 @@
-// Writes shared/dm/srdLoot.json, the rules' own items for the Loot generator: the equipment and trinkets in the
-// D&D 5.5 System Reference Document 5.2 (CC BY 4.0), read from Open5e, with our tags added.
+// Writes shared/dm/srdLoot.json, the rules' own items for the Loot generator: the equipment, trinkets and
+// spell components in the D&D 5.5 System Reference Document 5.2 (CC BY 4.0), read from Open5e, with our tags added.
+// The raw materials for each crafting tool are ours, named in shared/downtime/craft.ts.
 // Run it again if the SRD or the tags below change: node scripts/srd-loot.mjs
 import { writeFile } from 'node:fs/promises'
+import { CRAFT_TOOLS } from '../shared/downtime/craft.ts'
+import { EQUIPMENT, EQUIPMENT_USED, FREE, NOT_LOOT, PRICED } from './srd-components.mjs'
 import { TRINKETS } from './srd-trinkets.mjs'
 
 const TYPES = {
@@ -50,12 +53,16 @@ const crafts = several({
   cooking: 'Cook\'s Utensils, Brewer\'s Supplies, Pot Iron',
 })
 
-const items = []
-for (let url = 'https://api.open5e.com/v2/items/?document__key=srd-2024&limit=100'; url;) {
-  const page = await (await fetch(url)).json()
-  items.push(...page.results)
-  url = page.next
+async function read(kind) {
+  const all = []
+  for (let url = `https://api.open5e.com/v2/${kind}/?document__key=srd-2024&limit=100`; url;) {
+    const page = await (await fetch(url)).json()
+    all.push(...page.results)
+    url = page.next
+  }
+  return all
 }
+const items = await read('items')
 
 function price(cost) {
   const [n, coin] = cost >= 1 ? [cost, 'GP'] : cost >= 0.1 ? [cost * 10, 'SP'] : [cost * 100, 'CP']
@@ -91,6 +98,51 @@ for (const name of [type, places, crafts].flatMap(m => [...m.keys()])) if (!know
 // The SRD says they can fill a creature's pockets, so not a beast's or a construct's
 for (const [kind, list] of Object.entries(TRINKETS))
   for (const name of list) out.push({ name, type: kind, value: '', note: '', wealth: [], owners: ['people', 'undead', 'monster'], places: [], crafts: [] })
+
+// Priced components are valuables and free ones crafting materials
+const component = (spells, used) => `Spell component for ${spells}.${used ? ' Used up by the spell.' : ''}`
+for (const [name, cost, spells, used] of PRICED)
+  out.push({ name, type: 'valuables', value: price(cost), note: component(spells, used), wealth: wealthFor(cost), owners: ['people', 'undead', 'monster'], places: [], crafts: ['spells'] })
+for (const [owners, list] of FREE)
+  for (const [name, spells] of Object.entries(list)) out.push({ name, type: 'materials', value: '', note: component(spells), wealth: [], owners, places: [], crafts: ['spells'] })
+for (const [key, spells] of Object.entries(EQUIPMENT)) {
+  const item = out.find(i => i.name.replaceAll(',', '') === key)
+  if (!item) throw new Error(`No item is called ${key}`)
+  item.note = `${item.note}\n${component(spells, EQUIPMENT_USED.includes(key))}`.trim()
+  item.crafts = [...item.crafts, 'spells']
+}
+
+// Raw materials: who has them besides people, and the craft they're for. Some tools fit none of our crafts
+const RAW = {
+  'Alchemist\'s Supplies': [[], ['alchemy']], 'Brewer\'s Supplies': [[], ['cooking']], 'Calligrapher\'s Supplies': [[], []],
+  'Carpenter\'s Tools': [[], ['woodwork']], 'Cartographer\'s Tools': [[], []], 'Cobbler\'s Tools': [[], ['leatherwork']],
+  'Cook\'s Utensils': [['beast'], ['cooking']], 'Disguise Kit': [[], ['tailoring']], 'Glassblower\'s Tools': [[], ['alchemy']],
+  'Herbalism Kit': [[], ['alchemy']], 'Jeweler\'s Tools': [['monster'], ['jewelry']], 'Leatherworker\'s Tools': [['beast', 'monster'], ['leatherwork']],
+  'Mason\'s Tools': [[], []], 'Painter\'s Supplies': [[], []], 'Poisoner\'s Kit': [['beast', 'monster'], ['alchemy']], 'Potter\'s Tools': [[], []],
+  'Smith\'s Tools': [['monster', 'construct'], ['smithing']], 'Tinker\'s Tools': [['construct'], ['smithing']], 'Weaver\'s Tools': [[], ['tailoring']],
+  'Woodcarver\'s Tools': [[], ['fletching', 'woodwork']],
+}
+for (const { tool, materials } of CRAFT_TOOLS) {
+  const [owners, crafts] = RAW[tool]
+  out.push({ name: `${materials}, {2d6} GP worth`, type: 'materials', value: '', note: `For ${tool.endsWith('Kit') ? 'a ' : ''}${tool}.`, wealth: [], owners: ['people', ...owners], places: [], crafts })
+}
+
+// Check the components against the spells: each spell has its components here, with the right price, and used up only if it says so.
+// Open5e's own "consumed" field is wrong for many, so this goes by the text. It has no text for Jump
+const spells = new Map((await read('spells')).filter(s => s.material).map(s => [s.name, s.material_specified]))
+const listed = new Set(NOT_LOOT)
+const check = (list, test, problem) => {
+  for (const name of names(list)) {
+    if (!spells.has(name)) throw new Error(`${name} has no Material component`)
+    if (!test(spells.get(name))) throw new Error(`${name}: ${problem}`)
+    listed.add(name)
+  }
+}
+for (const [name, cost, list, used] of PRICED) check(list, t => t.includes(`${cost.toLocaleString('en')}+ GP`) && (!used || t.includes('consumes')), `wrong price or use for ${name}`)
+for (const [, list] of FREE) for (const spell of Object.values(list)) check(spell, () => true)
+for (const spell of Object.values(EQUIPMENT)) check(spell, () => true)
+const missed = [...spells.keys()].filter(s => !listed.has(s))
+if (missed.length) throw new Error(`No components for ${missed.join(', ')}`)
 
 await writeFile('shared/dm/srdLoot.json', `[\n${out.map(i => `  ${JSON.stringify(i)}`).join(',\n')}\n]\n`)
 console.log(`${out.length} items`)

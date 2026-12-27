@@ -3,7 +3,9 @@ import { fakeStorage } from '../../tests/fakeStorage'
 import { testSheet } from '../../tests/testSheet'
 import type { SavedCharacter } from '../characters/roster'
 import { blankCharacter } from '../tavern/character'
+import srdLoot from '../dm/srdLoot.json'
 import { sheetChanges, type ActionInput } from './actions'
+import { CRAFT_TOOLS, itemPlan, magicPlan, OTHER_ITEM } from './craft'
 import { checksFor, pitPayout, whyNot, type ActionId } from './rules'
 import { createDowntimes, type DowntimeInput } from './store'
 
@@ -508,6 +510,110 @@ describe('transcribing', () => {
     await expect(act({ action: 'scroll', pick: 'Sleep', days: 1 })).rejects.toThrow('Pick a spell')
     expect(await act({ action: 'scroll', pick: 'Web', days: 2 })).toMatchObject({ gp: -100, result: '2 days of 3 days done.' })
     expect((await view()).projects).toMatchObject([{ name: 'Scroll of Web', done: 2, need: 3 }])
+  })
+})
+
+describe('crafting', () => {
+  const smith = (gp = 1000, more: Parameters<typeof mods> = [['proficiency', 'arcana']]) => {
+    party[0] = saved('Ava', 'c01', { ...mods(['proficiency', 'smiths-tools', 'Smith\'s Tools'], ['proficiency', 'herbalism-kit', 'Herbalism Kit'], ...more), currencies: { gp } })
+  }
+  const sword = { action: 'craft', pick: 'Smith\'s Tools', item: 'Longsword', days: 9 }
+  const armor = { action: 'magic', pick: 'Smith\'s Tools', name: '+1 Plate', rarity: 'rare', price: 1500, days: 10 }
+
+  it('every listed item costs what the SRD says', () => {
+    const prices = new Map(srdLoot.map(i => [i.name, i.value]))
+    const inGold = (value: string) => Number(value.split(' ')[0]!.replaceAll(',', '')) * { GP: 1, SP: 0.1, CP: 0.01 }[value.split(' ')[1] as 'GP']
+    // Open5e has no Arcane Focus
+    const wrong = CRAFT_TOOLS.flatMap(t => t.items).filter(i => !i.name.startsWith('Arcane Focus') && Math.abs(inGold(prices.get(i.name) ?? '0 GP') - i.price) > 0.001)
+    expect(wrong).toEqual([])
+  })
+
+  it.each([
+    ['Plate Armor', itemPlan(1500, false), { days: 150, gp: 750 }],
+    ['a Heavy Crossbow', itemPlan(50, false), { days: 5, gp: 25 }],
+    ['a Longsword, with part of a day', itemPlan(15, false), { days: 2, gp: 7.5 }],
+    ['a Bucket, rounded down to a copper', itemPlan(0.05, false), { days: 1, gp: 0.02 }],
+    ['a Heavy Crossbow with help', itemPlan(50, true), { days: 3, gp: 25 }],
+    ['a rare item', magicPlan('rare', false, false), { days: 50, gp: 2000 }],
+    ['a common potion', magicPlan('common', true, false), { days: 3, gp: 25 }],
+    ['a rare potion with help', magicPlan('rare', true, true), { days: 13, gp: 1000 }],
+  ])('takes the time and raw materials for %s', (_, plan, expected) => {
+    expect(plan).toEqual(expected)
+  })
+
+  it('uses the raw materials they have, and buys the rest', async () => {
+    smith()
+    const { act, view } = await start()
+    expect(await act({ ...sword, have: 5 })).toMatchObject({ days: 2, gp: -2.5, used: '5 gp of Blacksmith Raw Materials', result: 'Craft Longsword: finished!' })
+    expect(sheetChanges((await view()).entries)).toEqual(['Take off 2.5 gp', 'Take off 5 gp of Blacksmith Raw Materials', 'Add Longsword'])
+    // More than it takes: only what's needed is used
+    expect(await act({ ...sword, have: 50 })).toMatchObject({ gp: 0, used: '7.5 gp of Blacksmith Raw Materials' })
+  })
+
+  it('carries on without paying again', async () => {
+    smith()
+    const { act, view } = await start()
+    await act({ ...sword, item: 'Chain Mail', days: 3 })
+    const [chain] = (await view()).projects
+    expect(chain).toMatchObject({ done: 3, need: 8 })
+    expect(await act({ action: 'craft', project: chain!.id, days: 5 })).toMatchObject({ gp: 0, gain: 'Add Chain Mail' })
+  })
+
+  it('needs raw materials: found, or gold to buy them', async () => {
+    smith(0)
+    const { act } = await start()
+    await expect(act({ ...sword, have: 5 })).rejects.toThrow('That costs 2.5 gp')
+    expect(await act({ ...sword, have: 7.5 })).toMatchObject({ status: 'done' })
+  })
+
+  it.each<[string, ActionInput]>([
+    ['a magic item', armor],
+    ['an item that isn\'t listed', { ...sword, item: OTHER_ITEM, name: 'Shield', price: 10 }],
+  ])('%s waits for the DM, and a no gives back time, gold and materials', async (_, input) => {
+    smith(5000)
+    const { act, answer, view } = await start()
+    const e = await act({ ...input, have: 1 })
+    expect(e).toMatchObject({ status: 'waiting', gain: '' })
+    expect((await view()).gold).toBeLessThan(5000)
+    await answer(e.id, { refuse: true })
+    expect(await view()).toMatchObject({ gold: 5000, left: 14, projects: [] })
+    expect(sheetChanges((await view()).entries)).toEqual([])
+  })
+
+  it('a magic item also costs the normal item it\'s made from, and carries on once allowed', async () => {
+    smith(5000)
+    const { act, answer, view } = await start()
+    const e = await act(armor)
+    expect(e.gp).toBe(-3500)
+    await answer(e.id, {})
+    expect((await view()).projects).toMatchObject([{ name: 'Craft +1 Plate', done: 10, need: 50, waiting: false }])
+  })
+
+  it('brews several potions, a day and 25 gp each', async () => {
+    smith()
+    const { act } = await start()
+    expect(await act({ action: 'brew', times: 3 })).toMatchObject({ days: 3, gp: -75, gain: 'Add 3 Potions of Healing' })
+  })
+
+  it.each<[string, ActionInput, string]>([
+    ['a tool they aren\'t proficient with', { ...sword, pick: 'Cook\'s Utensils' }, 'Pick a tool'],
+    ['an item the tool can\'t make', { ...sword, item: 'Rations' }, 'Pick what to make'],
+    ['no price', { ...sword, item: OTHER_ITEM, name: 'Shield' }, 'what it costs'],
+    ['less than nothing', { ...sword, have: -5 }, 'already have'],
+    ['no rarity', { ...armor, rarity: 'toString' }, 'how rare'],
+  ])('turns down %s', async (_, input, message) => {
+    smith(5000)
+    const { act } = await start()
+    await expect(act(input)).rejects.toThrow(message)
+  })
+
+  it('needs the proficiencies', () => {
+    smith(0, [])
+    const sheet = party[0]!.sheet!
+    expect(whyNot('magic', sheet)).toContain('Arcana')
+    expect([whyNot('craft', sheet), whyNot('brew', sheet), whyNot('assist', sheet)]).toEqual(['', '', ''])
+    const nobody = party[1]!.sheet!
+    expect([whyNot('craft', nobody), whyNot('brew', nobody), whyNot('assist', nobody)].every(Boolean)).toBe(true)
   })
 })
 

@@ -1,7 +1,9 @@
-// The Downtime rules: content/c/mechanics/downtimes.md, plus transcribing from the 2024 rules.
-// Tables, who qualifies for what, and the sums. What an action does is in actions.ts.
+// The Downtime rules: content/c/mechanics/downtimes.md, plus transcribing and crafting from the 2024 rules.
+// Tables, who qualifies for what, and the sums. What an action does is in actions.ts,
+// and what crafting takes in craft.ts.
 import { sheetWord } from '../characters/changes'
 import type { Ability, Sheet, SheetSkill } from '../dndbeyond/sheet'
+import { craftTools, HERBALISM, POTION_GP, toolKey } from './craft'
 
 export const WEEK = 7
 /** Hours of copying that fit in a day, the same as the 2024 rules give a day of scribing scrolls. */
@@ -30,6 +32,7 @@ export const ACTION_GROUPS = [
   { name: 'Crime', actions: ['hustle', 'pickpocket', 'robbery', 'gamble'] },
   { name: 'Pit Fight', actions: ['pit'] },
   { name: 'Transcribing', actions: ['copy', 'scroll'] },
+  { name: 'Crafting', actions: ['craft', 'brew', 'magic', 'assist'] },
 ] as const
 export type ActionId = typeof ACTION_GROUPS[number]['actions'][number]
 
@@ -51,12 +54,16 @@ export const ACTIONS: Record<ActionId, { name: string, time: string, about: stri
   gamble: { name: 'Gambling', time: '1 day', about: 'Set your DC, then roll. Win that much money or lose it.' },
   pit: { name: 'Pit Fight', time: '1 week', about: 'Pick a challenge, size it up with Insight, then make 3 attack rolls.' },
   copy: { name: 'Copy a Spell into a Spellbook', time: '2 hours per spell level', about: `Costs 50 gp per spell level. ${HOURS_IN_DAY} hours is a day, and spells can share one.` },
-  scroll: { name: 'Scribe a Spell Scroll', time: 'By spell level', about: 'Scribe a spell you have prepared. You need its Material components.' },
+  scroll: { name: 'Scribe a Spell Scroll', time: 'By spell level', about: 'Scribe a spell you have prepared. You need its Material components. Any the spell uses up are gone once the scroll is finished.' },
+  craft: { name: 'Craft an Item', time: '1 day per 10 gp of its price', about: 'Use a tool you\'re proficient with. You need the tool, and raw materials for it worth half the item\'s price.' },
+  brew: { name: 'Brew a Potion of Healing', time: '1 day', about: `You need a Herbalism Kit, and ${HERBALISM.materials} worth ${POTION_GP} gp for each potion.` },
+  magic: { name: 'Craft a Magic Item', time: 'By rarity', about: 'Tell the DM what you want to make. They say if you have the right tool and can find the raw materials. If the item casts spells, you need them prepared every day you work on it.' },
+  assist: { name: 'Help Someone Craft', time: '1 day or more', about: 'You need proficiency with the tool they use, and in Arcana for a magic item. Spend the same days they do, and they pick that they have help.' },
 }
 export const isAction = (v: unknown): v is ActionId => typeof v === 'string' && Object.hasOwn(ACTIONS, v)
 
 /** Actions a player can do several times in one go, and the days each time takes. */
-export const REPEATS: Partial<Record<ActionId, number>> = { relax: 1, busk: WEEK, job: WEEK, hustle: 1, pickpocket: 1, gamble: 1 }
+export const REPEATS: Partial<Record<ActionId, number>> = { relax: 1, busk: WEEK, job: WEEK, hustle: 1, pickpocket: 1, gamble: 1, brew: 1 }
 
 /** Days each kind of training takes, and the ways to meet its requirement. */
 export const TRAINING = {
@@ -120,7 +127,7 @@ const TOOL_ABILITY: Record<string, Ability> = {
 const GAMES = /\b(dice|dragonchess|playing cards?|three-dragon ante|gaming set)\b/i
 const INSTRUMENTS = /\b(bagpipes|drum|dulcimer|flute|horn|lute|lyre|shawm|viol|birdpipes|glaur|longhorn|songhorn|tantan|thelarr|tocken|wargong|yarting|zulkoon|whistle-stick|musical instrument)\b/i
 const toolAbility = (name: string): Ability | null =>
-  TOOL_ABILITY[name.toLowerCase().replaceAll('’', '\'')] ?? (GAMES.test(name) ? 'wisdom' : INSTRUMENTS.test(name) ? 'charisma' : null)
+  TOOL_ABILITY[toolKey(name)] ?? (GAMES.test(name) ? 'wisdom' : INSTRUMENTS.test(name) ? 'charisma' : null)
 
 /** Something to roll: a skill, a tool or an attack, with its whole bonus. */
 export interface Check { id: string, name: string, bonus: number }
@@ -165,7 +172,7 @@ export const scribable = (sheet: Sheet) => (sheet.spells ?? []).filter(s => s.pr
 /** Why this character can't take an action, or '' if they can. */
 export function whyNot(action: ActionId, sheet: Sheet): string {
   // Sheets saved before Downtimes don't have these
-  if ((['job', 'gamble', 'expertise', 'scroll'].includes(action) && !sheet.tools) || (action === 'pit' && !sheet.attacks) || (['copy', 'scroll'].includes(action) && !sheet.spells))
+  if ((['job', 'gamble', 'expertise', 'scroll', 'craft', 'brew', 'magic', 'assist'].includes(action) && !sheet.tools) || (action === 'pit' && !sheet.attacks) || (['copy', 'scroll'].includes(action) && !sheet.spells))
     return 'Your sheet needs updating first. Ask your DM to refresh it.'
   if (action === 'hustle' && !checksFor(action, sheet).length) return 'You need proficiency in Performance and Sleight of Hand.'
   if (action === 'pickpocket' && !checksFor(action, sheet).length) return 'You need proficiency in Sleight of Hand.'
@@ -178,6 +185,9 @@ export function whyNot(action: ActionId, sheet: Sheet): string {
     if (!proficient(sheet, 'arcana') && !sheet.tools?.some(t => /^calligrapher.s supplies$/i.test(t.name))) return 'You need proficiency in Arcana or with Calligrapher\'s Supplies.'
     if (!scribable(sheet).length) return 'You need a prepared spell.'
   }
+  if (action === 'magic' && !proficient(sheet, 'arcana')) return 'You need proficiency in Arcana.'
+  if (action === 'brew' && !craftTools(sheet).includes(HERBALISM)) return 'You need proficiency with a Herbalism Kit.'
+  if (['craft', 'magic', 'assist'].includes(action) && !craftTools(sheet).length) return 'You need proficiency with a tool that makes things, like Smith\'s Tools.'
   return ''
 }
 

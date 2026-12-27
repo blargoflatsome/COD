@@ -54,6 +54,7 @@ export const LOOT_TAGS = {
     { value: 'jewelry', label: 'Jewelry' },
     { value: 'alchemy', label: 'Alchemy' },
     { value: 'cooking', label: 'Cooking' },
+    { value: 'spells', label: 'Spell component' },
   ],
 }
 export type TagKind = keyof typeof LOOT_TAGS
