@@ -378,6 +378,32 @@ a.journal-card:hover {
   background: var(--color-gray-darker);
 }
 
+/* Rule cards and their quick reference (Combat page) */
+.rule-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1rem;
+}
+.markdown .rule-rows {
+  list-style: none;
+  padding: 0;
+}
+.markdown .rule-rows li {
+  margin: 0;
+}
+.rule-card > :last-child {
+  margin-bottom: 0;
+}
+.rule-card h4 {
+  margin: 1rem 0 0.25rem;
+}
+.rule-card p {
+  margin: 0.5rem 0;
+}
+.markdown .rule-card li {
+  margin-bottom: 0.25rem;
+}
+
 /* Party Finder (/schedule) and the DM Screen (/dm): opaque gray cards so the forms are easy to read over the skull background */
 .pf {
   /* the default red is too dark to read on the gray cards */

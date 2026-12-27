@@ -31,6 +31,21 @@ All in `content/journal/`:
 - **Sessions**: `sessions/c01-s03.md`, one per session. Frontmatter: `title`, `campaign` (a campaign slug), `session` (number), `summary`, optional `played` date (`2026-11-21`), `leftOff` (list), `tags`, `meanwhile`. The text below the frontmatter is the full write-up. The newest session's `leftOff` becomes "Where We Left Off".
 - **Quests**: `quests/<name>.md`. Frontmatter: `title`, `campaign` (a campaign slug, or `shared` to show it on the World tab), `status` (`active` or `completed`), `order`, `tags`.
 
+## Rule cards (Combat page)
+
+`content/c/mechanics/combat.md` keeps each rule in a card. The Quick Reference at the top (`::rule-finder`) builds its rows from the cards, so a rule is written once.
+
+```md
+:::rule-card{#taunt-hb name="Taunt" cost="attack" hb roll="Intimidation vs Passive Insight" result="Target must attack you on its next turn"}
+The full rule, in normal markdown.
+:::
+```
+
+- Cards sit inside `::div{.rule-cards}` ... `::`.
+- `#id` is the link to the rule (`/c/mechanics/combat#taunt-hb`). Keep it when you rename a rule.
+- `cost`: `attack`, `action` or `misc`. `hb` marks homebrew.
+- `roll` and `dc` are optional and show in the bar at the top of the card. `result` shows only in the Quick Reference.
+
 ## Party Finder (`/schedule`)
 
 A scheduler for finding a day the whole party can play. It isn't in the menu; go to `/schedule` directly.
