@@ -27,7 +27,7 @@
     <h3 id="new-heading" class="!mt-0 !mb-2 text-lg">New {{ noun }}</h3>
     <slot name="form" />
   </UCard>
-  <UButton v-else class="my-6" color="secondary" size="lg" icon="i-lucide-plus" :label="`Add a ${noun}`" @click="emit('edit', NEW_ITEM)" />
+  <UButton v-else class="my-6" color="secondary" size="lg" icon="i-lucide-plus" :label="`Add ${/^[aeiou]/.test(noun) ? 'an' : 'a'} ${noun}`" @click="emit('edit', NEW_ITEM)" />
 </template>
 
 <script setup lang="ts" generic="T extends Saved & { name: string }">

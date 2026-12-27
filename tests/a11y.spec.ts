@@ -6,6 +6,7 @@ import type { DrugError } from '../shared/dm/drugs'
 import { createDrugTracker } from '../shared/dm/drugStore'
 import type { DmError } from '../shared/dm/error'
 import { createLists } from '../shared/dm/lists'
+import { createOwnLoot, createOwnProfiles } from '../shared/dm/ownLoot'
 import { createOwnSpells } from '../shared/dm/ownSpells'
 import { createTravel } from '../shared/dm/travelStore'
 import { createDowntimes } from '../shared/downtime/store'
@@ -26,7 +27,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/p', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/travel', '/dm/lists', '/dm/scrolls', '/no-such-page']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/p', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/travel', '/dm/lists', '/dm/loot', '/dm/scrolls', '/no-such-page']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
@@ -623,7 +624,7 @@ test('DM Screen: player characters fold out with their stats, link to D&D Beyond
 })
 
 /** Answers a DM Screen tool's routes from memory, so nothing saved is touched. */
-async function routeCollection(page: Page, name: string, items: ReturnType<typeof createLists> | ReturnType<typeof createOwnSpells>) {
+async function routeCollection(page: Page, name: string, items: ReturnType<typeof createLists> | ReturnType<typeof createOwnSpells> | ReturnType<typeof createOwnLoot> | ReturnType<typeof createOwnProfiles>) {
   await page.route(new RegExp(`/api/dm/${name}`), async (r) => {
     const method = r.request().method()
     const id = decodeURIComponent(r.request().url().split('/').pop()!)
@@ -837,6 +838,72 @@ test('DM Screen: the Spell Scroll generator makes a scroll and fits a small phon
   await make.click()
   await expect(page.getByRole('dialog', { name: 'Spell Scroll: Teleport' })).toBeVisible()
   expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, form, dialog')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
+  await expectNoViolations(page)
+})
+
+test('DM Screen: the Loot generator rolls loot from a profile and the DM\'s own items, and fits a small phone', async ({ page }) => {
+  const newId = () => 'axe1'
+  await routeCollection(page, 'loot/items', createOwnLoot({ storage: fakeVersionedStorage(), newId }))
+  await routeCollection(page, 'loot/profiles', createOwnProfiles({ storage: fakeVersionedStorage(), newId }))
+  await page.request.get('/auth/dev')
+  await page.goto('/dm/loot')
+  const choose = async (label: string, option: string) => {
+    await page.getByLabel(label, { exact: true }).click()
+    await page.getByRole('option', { name: option, exact: true }).click()
+    // The page is hidden from screen readers until it has closed
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+  }
+  const roll = page.getByRole('button', { name: 'Roll loot' }).first()
+  await choose('Whose loot is it?', 'Goblin')
+  await expect(page.getByRole('checkbox', { name: 'Squalid' })).toBeChecked()
+  await expect(page.getByLabel('Pocket junk')).toHaveText('Often')
+  // The SRD has no valuables, so the page says so
+  await expect(page.getByRole('status').filter({ hasText: 'Valuables' })).toBeVisible()
+  await roll.click()
+  const loot = page.getByRole('dialog', { name: 'Loot' })
+  await expect(loot.getByRole('listitem')).toHaveCount(4)
+  await expect(loot).toContainText('Coins:')
+  await expectNoViolations(page)
+  await loot.getByRole('button', { name: 'Close' }).click()
+  await expect(roll).toBeFocused()
+
+  // Nothing fits until the DM adds something
+  await choose('Whose loot is it?', 'Construct')
+  await roll.click()
+  await expect(page.getByRole('alert')).toContainText('Nothing fits these filters')
+  await expect(loot).toBeHidden()
+
+  // The DM's own item, with text that's hard to fit
+  const long = 'https://example.com/a-very-long-link-with-no-spaces-in-it-at-all'
+  await page.getByRole('button', { name: 'Add an item' }).click()
+  const form = page.getByRole('region', { name: 'New item' })
+  await form.getByRole('button', { name: 'Save item' }).click()
+  await expect(form.getByRole('alert')).toHaveText('Give the item a name.')
+  await form.getByLabel('Name').fill(long)
+  await form.getByLabel('Description').fill(`<b>${long}</b>`)
+  await form.getByRole('checkbox', { name: 'Constructs' }).click()
+  await form.getByRole('checkbox', { name: 'Cooking' }).click()
+  await expectNoViolations(page)
+  await form.getByRole('button', { name: 'Save item' }).click()
+  await expect(page.getByRole('heading', { name: 'Your own items (1)' })).toBeFocused()
+
+  // A profile only that item fits
+  await choose('Whose loot is it?', 'Construct')
+  await page.getByRole('button', { name: 'Flavor only' }).click()
+  await page.getByRole('checkbox', { name: 'Cooking' }).click()
+  await expect(page.getByText('1 item fits these filters')).toBeVisible()
+  await page.getByRole('button', { name: 'Add a profile' }).click()
+  await page.getByLabel('Name').fill('Kitchen golem')
+  await page.getByRole('button', { name: 'Save profile' }).click()
+  await expect(page.getByRole('heading', { name: 'Your own profiles (1)' })).toBeFocused()
+  await choose('Whose loot is it?', 'Noble')
+  await choose('Whose loot is it?', 'Kitchen golem')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await roll.click()
+  await expect(loot).toContainText(long)
+  await loot.getByText('What it does').click()
+  await expect(loot).toContainText(`<b>${long}</b>`)
+  expect(await page.evaluate(() => [document.documentElement, ...document.querySelectorAll('main, form, fieldset, li, dialog')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.outerHTML.slice(0, 200)))).toEqual([])
   await expectNoViolations(page)
 })
 

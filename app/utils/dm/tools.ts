@@ -51,6 +51,12 @@ export const DM_TOOLS: DmTool[] = [
     to: '/dm/lists',
   },
   {
+    name: 'Loot generator',
+    about: 'Roll loot to match who had it, from D&D 5.5 equipment and your own items.',
+    icon: 'i-lucide-gem',
+    to: '/dm/loot',
+  },
+  {
     name: 'Spell Scroll generator',
     about: 'Pick a spell level and school, and get a random D&D 5.5 Spell Scroll.',
     icon: 'i-lucide-scroll-text',

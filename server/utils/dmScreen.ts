@@ -4,6 +4,7 @@ import type { H3Event } from 'h3'
 import { createDrugTracker } from '#shared/dm/drugStore'
 import { DmError } from '#shared/dm/error'
 import { createLists } from '#shared/dm/lists'
+import { createOwnLoot, createOwnProfiles } from '#shared/dm/ownLoot'
 import { createOwnSpells } from '#shared/dm/ownSpells'
 import { createTravel } from '#shared/dm/travelStore'
 
@@ -27,6 +28,8 @@ export const travelTracker = () => createTravel({
 })
 const randomLists = () => createLists({ storage: versionedStorage('dmscreen'), newId })
 const ownSpells = () => createOwnSpells({ storage: versionedStorage('dmscreen'), newId })
+const ownLoot = () => createOwnLoot({ storage: versionedStorage('dmscreen'), newId })
+const ownProfiles = () => createOwnProfiles({ storage: versionedStorage('dmscreen'), newId })
 
 /** The tools' own errors reach the page as messages. */
 export const defineToolHandler = <T>(run: (event: H3Event) => Promise<T>) => defineEventHandler(async (event) => {
@@ -56,6 +59,20 @@ export const defineListsHandler = <T>(run: (lists: ReturnType<typeof randomLists
 /** A DM-only route for the DM's own spells. */
 export const defineSpellsHandler = <T>(run: (spells: ReturnType<typeof ownSpells>, event: H3Event) => Promise<T>) =>
   defineDmHandler(event => run(ownSpells(), event))
+
+interface OwnThings {
+  all: () => Promise<object[]>
+  add: (input: Record<string, unknown>) => Promise<object[]>
+  save: (id: string, input: Record<string, unknown>) => Promise<object[]>
+  remove: (id: string) => Promise<object[]>
+}
+
+/** A DM-only route for the DM's own loot: the items or the profiles. */
+export const defineLootHandler = <T>(run: (own: OwnThings, event: H3Event) => Promise<T>) => defineDmHandler((event) => {
+  const kind = getRouterParam(event, 'kind')
+  if (kind !== 'items' && kind !== 'profiles') throw new DmError('There\'s nothing here.', 404)
+  return run(kind === 'items' ? ownLoot() : ownProfiles(), event)
+})
 
 /** A DM-only travel tracker route. */
 export const defineTravelHandler = <T>(run: (t: ReturnType<typeof travelTracker>, campaign: string, event: H3Event) => Promise<T>) =>
