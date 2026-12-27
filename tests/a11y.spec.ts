@@ -27,7 +27,7 @@ async function expectNoViolations(page: Page) {
   expect(report, report.join('\n\n')).toEqual([])
 }
 
-for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/schedule', '/p', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/travel', '/dm/lists', '/dm/loot', '/dm/scrolls', '/no-such-page']) {
+for (const path of ['/', '/journal', '/despair', '/c/npc/silas', '/c/mechanics/combat', '/schedule', '/p', '/tavern', '/tavern/dm', '/dm/characters', '/dm/downtimes', '/tavern/credits', '/dm', '/dm/drugs', '/dm/fire', '/dm/arena', '/dm/travel', '/dm/lists', '/dm/loot', '/dm/scrolls', '/no-such-page']) {
   test(`page ${path} meets WCAG 2.2 AA`, async ({ page }) => {
     await page.goto(path)
     await expectNoViolations(page)
