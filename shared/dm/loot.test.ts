@@ -20,26 +20,29 @@ describe('the items that come with it', () => {
   })
 
   // The SRD has none of these, so they wait for the DM's own items
-  const EMPTY = ['materials', 'valuables', 'papers', 'keepsakes', 'junk']
+  const EMPTY = ['materials', 'valuables']
+  // Its trinkets are for pockets, and these have none
+  const NO_POCKETS = ['beast', 'construct']
 
   it.each(PROFILES.map(p => [p.name, p.filters] as const))('give %s something of every type the SRD has', (_, f) => {
     const missing = missingTypes(matching(ALL, f), f).map(t => t.value)
-    expect(missing).toEqual(EMPTY.filter(t => t in f.types))
+    const none = f.owners.some(o => NO_POCKETS.includes(o)) ? [...EMPTY, 'papers', 'keepsakes', 'junk'] : EMPTY
+    expect(missing).toEqual(none.filter(t => t in f.types))
   })
 })
 
 describe('the filters', () => {
   const items = [
-    item('rag', { wealth: ['destitute'], owners: ['people'] }),
-    item('crown', { wealth: ['noble'], owners: ['people'] }),
+    item('rag', { wealth: ['squalid'], owners: ['people'] }),
+    item('crown', { wealth: ['aristocratic'], owners: ['people'] }),
     item('hide', { owners: ['beast'] }),
     item('ingot', { type: 'materials', crafts: ['smithing'] }),
   ]
 
   it.each([
     ['nothing picked finds everything', {}, ['rag', 'crown', 'hide', 'ingot']],
-    ['an item with no tag of a kind fits any', { wealth: ['noble'] }, ['crown', 'hide', 'ingot']],
-    ['one of several is enough', { wealth: ['noble', 'destitute'], owners: ['people'] }, ['rag', 'crown', 'ingot']],
+    ['an item with no tag of a kind fits any', { wealth: ['aristocratic'] }, ['crown', 'hide', 'ingot']],
+    ['one of several is enough', { wealth: ['aristocratic', 'squalid'], owners: ['people'] }, ['rag', 'crown', 'ingot']],
     ['a craft only finds what is tagged with it', { crafts: ['smithing'] }, ['ingot']],
     ['a type that is not there never comes up', { types: { materials: 1 } }, ['ingot']],
   ])('%s', (_, change, found) => {
@@ -67,8 +70,8 @@ describe('a roll', () => {
   })
 
   it('swaps in something they should not have, by chance', () => {
-    const items = [item('rag', { wealth: ['destitute'] }), item('ring', { type: 'valuables', wealth: ['noble'] }), item('barrel', { wealth: ['noble'] })]
-    const roll = (odd: number, change: Partial<LootFilters> = {}) => rollLoot(items, filters({ wealth: ['destitute'], odd, ...change }), sides => Math.min(30, sides)).finds
+    const items = [item('rag', { wealth: ['squalid'] }), item('ring', { type: 'valuables', wealth: ['aristocratic'] }), item('barrel', { wealth: ['aristocratic'] })]
+    const roll = (odd: number, change: Partial<LootFilters> = {}) => rollLoot(items, filters({ wealth: ['squalid'], odd, ...change }), sides => Math.min(30, sides)).finds
     expect(roll(30)).toMatchObject([{ name: 'ring', odd: true }])
     expect(roll(29)).toMatchObject([{ name: 'rag', odd: false }])
     expect(roll(0)).toMatchObject([{ name: 'rag', odd: false }])
@@ -76,7 +79,9 @@ describe('a roll', () => {
 
   it('gives coins only when asked, to match the wealth', () => {
     expect(rollLoot([], filters()).coins).toBe('')
-    expect(rollLoot([], filters({ coins: true, wealth: ['destitute'] }), () => 1).coins).toBe('2 CP')
+    expect(rollLoot([], filters({ coins: true, wealth: ['squalid'] }), () => 1).coins).toBe('2 SP')
+    expect(rollLoot([], filters({ coins: true, wealth: ['aristocratic'] }), () => 1).coins).toBe('20 GP')
+    expect(rollLoot([], filters({ coins: true, wealth: ['wretched'] })).coins).toBe('None')
   })
 })
 

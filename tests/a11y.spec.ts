@@ -855,10 +855,10 @@ test('DM Screen: the Loot generator rolls loot from a profile and the DM\'s own 
   }
   const roll = page.getByRole('button', { name: 'Roll loot' }).first()
   await choose('Whose loot is it?', 'Goblin')
-  await expect(page.getByRole('checkbox', { name: 'Destitute' })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Squalid' })).toBeChecked()
   await expect(page.getByLabel('Pocket junk')).toHaveText('Often')
-  // The SRD has no junk, so the page says so
-  await expect(page.getByRole('status').filter({ hasText: 'Pocket junk' })).toBeVisible()
+  // The SRD has no valuables, so the page says so
+  await expect(page.getByRole('status').filter({ hasText: 'Valuables' })).toBeVisible()
   await roll.click()
   const loot = page.getByRole('dialog', { name: 'Loot' })
   await expect(loot.getByRole('listitem')).toHaveCount(4)

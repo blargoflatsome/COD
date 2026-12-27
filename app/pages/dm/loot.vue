@@ -49,9 +49,9 @@
 
     <!-- The credits the license asks for, word for word -->
     <p class="text-sm text-muted">
-      This work includes material from the System Reference Document 5.2 (“SRD 5.2”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">https://www.dndbeyond.com/srd</a>.
-      The SRD 5.2 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" class="wrap-anywhere">https://creativecommons.org/licenses/by/4.0/legalcode</a>.
-      The tags on the items are our own.
+      This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at <a href="https://www.dndbeyond.com/srd">https://www.dndbeyond.com/srd</a>.
+      The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at <a href="https://creativecommons.org/licenses/by/4.0/legalcode" class="wrap-anywhere">https://creativecommons.org/licenses/by/4.0/legalcode</a>.
+      The tags on the items are our own, and so are the types we gave the trinkets.
     </p>
     <DmDialog v-model="open" title="Loot">
       <DmLootResult v-if="loot" :loot="loot" />

@@ -1,7 +1,8 @@
-// Writes shared/dm/srdLoot.json, the rules' own items for the Loot generator: the equipment in the
+// Writes shared/dm/srdLoot.json, the rules' own items for the Loot generator: the equipment and trinkets in the
 // D&D 5.5 System Reference Document 5.2 (CC BY 4.0), read from Open5e, with our tags added.
 // Run it again if the SRD or the tags below change: node scripts/srd-loot.mjs
 import { writeFile } from 'node:fs/promises'
+import { TRINKETS } from './srd-trinkets.mjs'
 
 const TYPES = {
   'Weapon': 'weapons', 'Ammunition': 'weapons', 'Armor': 'armor', 'Tools': 'tools', 'Potion': 'consumables', 'Mount': 'mounts',
@@ -11,7 +12,12 @@ const TYPES = {
 const SKIP = ['Airship', 'Ioun Stone', 'Potion of Giant Strength', 'Potions of Healing', 'Spell Scroll']
 
 const names = text => text.split(',').map(n => n.trim())
-const WEALTH = ['destitute', 'common', 'comfortable', 'wealthy', 'noble']
+// What each SRD lifestyle costs a day, in GP. The SRD doesn't say what they own. That part is ours:
+// things worth one day to 30 days of it. Wretched is free, so it finds what Squalid does
+const DAY = { wretched: 0.1, squalid: 0.1, poor: 0.2, modest: 1, comfortable: 2, wealthy: 4, aristocratic: 10 }
+const wealthFor = cost => Object.entries(DAY)
+  .filter(([level, day]) => (day === 0.1 || cost >= day) && (level === 'aristocratic' || cost <= day * 30))
+  .map(([level]) => level)
 // Names here have no commas: "Clothes, Fine" is "Clothes Fine"
 const byName = groups => new Map(Object.entries(groups).flatMap(([tag, list]) => names(list).map(n => [n, tag])))
 const several = (groups) => {
@@ -23,15 +29,6 @@ const several = (groups) => {
 const type = byName({
   consumables: 'Acid, Alchemist\'s Fire, Holy Water, Oil, Poison Basic, Rations, Perfume, Healer\'s Kit',
   gear: 'Torch',
-})
-// First and last wealth level. The rest go by price
-const wealth = byName({
-  '0-1': 'Club, Dagger, Dart, Greatclub, Handaxe, Javelin, Light Hammer, Quarterstaff, Sickle, Sling, Spear, Net, Hide Armor, Padded Armor, Pole, Sack, String, Torch, Bullets Sling (20), Feed (per day)',
-  '0-2': 'Shortbow, Scimitar, Shortsword, Mace, Leather Armor, Shield, Arrows (20), Bolts (20), Rations, Rope, Gaming Set Dice, Manacles, Hunting Trap',
-  '1-2': 'Backpack, Tinderbox, Light Crossbow, Battleaxe, Flail, Trident, War Pick, Whip, Pike, Lance, Blowgun, Warhammer, Morningstar, Chain Shirt, Horse (Draft)',
-  '1-3': 'Longsword, Longbow, Halberd, Glaive, Studded Leather Armor, Chain Mail, Scale Mail, Holy Water',
-  '2-3': 'Bullets Firearm (10), Breastplate, Splint Armor, Component Pouch, Greatsword, Heavy Crossbow, Maul, Greataxe, Potion of Healing, Clothes Fine',
-  '2-4': 'Rapier, Perfume, Mirror, Ink, Gaming Set Dragonchess, Book',
 })
 // The rest could be anywhere
 const places = several({
@@ -65,8 +62,6 @@ function price(cost) {
   return `${Number(n.toFixed(1)).toLocaleString('en')} ${coin}`
 }
 
-const byPrice = cost => cost <= 0.5 ? '0-2' : cost <= 5 ? '1-2' : cost <= 25 ? '1-3' : cost <= 75 ? '2-3' : '3-4'
-
 function note({ weapon, armor, desc }) {
   if (weapon) return `${weapon.damage_dice} ${weapon.damage_type.name}. ${weapon.properties.map(p => p.property.name + (p.property.type === 'Mastery' ? ' (mastery)' : p.detail ? ` (${p.detail})` : '')).join(', ')}.`
   if (armor) return armor.category === 'shield' || armor.ac_base < 10 ? `+${armor.ac_display} AC` : `AC ${armor.ac_display}`
@@ -80,19 +75,22 @@ const out = items.filter(i => !SKIP.includes(i.name)).map((i) => {
   known.add(key)
   const kind = type.get(key) ?? TYPES[i.category.name]
   if (!kind) throw new Error(`${name}: unknown category ${i.category.name}`)
-  const [from, to] = (wealth.get(key) ?? byPrice(Number(i.cost))).split('-').map(Number)
   return {
     name,
     type: kind,
     value: price(Number(i.cost)),
     note: note(i),
-    wealth: WEALTH.slice(from, to + 1),
+    wealth: wealthFor(Number(i.cost)),
     owners: kind === 'weapons' || kind === 'armor' ? ['people', 'undead', 'monster'] : ['people'],
     places: places.get(key) ?? [],
     crafts: crafts.get(key) ?? [],
   }
 })
-for (const name of [type, wealth, places, crafts].flatMap(m => [...m.keys()])) if (!known.has(name)) throw new Error(`No item is called ${name}`)
+for (const name of [type, places, crafts].flatMap(m => [...m.keys()])) if (!known.has(name)) throw new Error(`No item is called ${name}`)
+
+// The SRD says they can fill a creature's pockets, so not a beast's or a construct's
+for (const [kind, list] of Object.entries(TRINKETS))
+  for (const name of list) out.push({ name, type: kind, value: '', note: '', wealth: [], owners: ['people', 'undead', 'monster'], places: [], crafts: [] })
 
 await writeFile('shared/dm/srdLoot.json', `[\n${out.map(i => `  ${JSON.stringify(i)}`).join(',\n')}\n]\n`)
 console.log(`${out.length} items`)

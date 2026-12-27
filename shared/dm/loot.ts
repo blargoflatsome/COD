@@ -20,12 +20,15 @@ export type LootType = typeof LOOT_TYPES[number]['value']
 
 /** An item can have several of each of these. */
 export const LOOT_TAGS = {
+  // The SRD's lifestyles
   wealth: [
-    { value: 'destitute', label: 'Destitute' },
-    { value: 'common', label: 'Common' },
+    { value: 'wretched', label: 'Wretched' },
+    { value: 'squalid', label: 'Squalid' },
+    { value: 'poor', label: 'Poor' },
+    { value: 'modest', label: 'Modest' },
     { value: 'comfortable', label: 'Comfortable' },
     { value: 'wealthy', label: 'Wealthy' },
-    { value: 'noble', label: 'Noble' },
+    { value: 'aristocratic', label: 'Aristocratic' },
   ],
   owners: [
     { value: 'people', label: 'People' },
@@ -97,16 +100,16 @@ const profile = (name: string, filters: Partial<LootFilters>): LootProfile =>
   ({ id: `rules:${name}`, name, filters: { ...everything(), ...filters } })
 
 export const PROFILES: LootProfile[] = [
-  profile('Goblin', { types: { junk: OFTEN, weapons: OFTEN, gear: SOMETIMES, keepsakes: SOMETIMES, valuables: SOMETIMES }, wealth: ['destitute'], owners: ['people'], places: ['dungeon', 'wilderness'], count: 4, coins: true, odd: 30 }),
-  profile('Bandit', { types: { weapons: OFTEN, gear: OFTEN, junk: SOMETIMES, keepsakes: SOMETIMES, consumables: SOMETIMES, papers: SOMETIMES, armor: SOMETIMES }, wealth: ['destitute', 'common'], owners: ['people'], places: ['wilderness'], coins: true, odd: 30 }),
-  profile('Commoner', { types: { junk: OFTEN, keepsakes: OFTEN, papers: SOMETIMES, gear: SOMETIMES, tools: SOMETIMES }, wealth: ['destitute', 'common'], owners: ['people'], places: ['town'], count: 4, coins: true, odd: 5 }),
+  profile('Goblin', { types: { junk: OFTEN, weapons: OFTEN, gear: SOMETIMES, keepsakes: SOMETIMES, valuables: SOMETIMES }, wealth: ['wretched', 'squalid', 'poor', 'modest'], owners: ['people'], places: ['dungeon', 'wilderness'], count: 4, coins: true, odd: 30 }),
+  profile('Bandit', { types: { weapons: OFTEN, gear: OFTEN, junk: SOMETIMES, keepsakes: SOMETIMES, consumables: SOMETIMES, papers: SOMETIMES, armor: SOMETIMES }, wealth: ['wretched', 'squalid', 'poor', 'modest'], owners: ['people'], places: ['wilderness'], coins: true, odd: 30 }),
+  profile('Commoner', { types: { junk: OFTEN, keepsakes: OFTEN, papers: SOMETIMES, gear: SOMETIMES, tools: SOMETIMES }, wealth: ['wretched', 'squalid', 'poor', 'modest'], owners: ['people'], places: ['town'], count: 4, coins: true, odd: 5 }),
   profile('Merchant', { types: { valuables: OFTEN, papers: OFTEN, gear: SOMETIMES, tools: SOMETIMES, consumables: SOMETIMES, keepsakes: SOMETIMES }, wealth: ['comfortable', 'wealthy'], owners: ['people'], places: ['town'], count: 6, coins: true }),
-  profile('Soldier', { types: { weapons: OFTEN, gear: OFTEN, armor: SOMETIMES, papers: SOMETIMES, keepsakes: SOMETIMES, junk: SOMETIMES }, wealth: ['common'], owners: ['people'], places: ['military'], coins: true, odd: 5 }),
+  profile('Soldier', { types: { weapons: OFTEN, gear: OFTEN, armor: SOMETIMES, papers: SOMETIMES, keepsakes: SOMETIMES, junk: SOMETIMES }, wealth: ['poor', 'modest'], owners: ['people'], places: ['military'], coins: true, odd: 5 }),
   profile('Military officer', { types: { papers: OFTEN, weapons: OFTEN, valuables: SOMETIMES, armor: SOMETIMES, gear: SOMETIMES, keepsakes: SOMETIMES }, wealth: ['comfortable', 'wealthy'], owners: ['people'], places: ['military'], count: 6, coins: true }),
-  profile('Noble', { types: { valuables: OFTEN, keepsakes: OFTEN, papers: OFTEN, gear: SOMETIMES, weapons: SOMETIMES }, wealth: ['wealthy', 'noble'], owners: ['people'], places: ['town'], coins: true }),
-  profile('Priest', { types: { gear: OFTEN, papers: OFTEN, keepsakes: SOMETIMES, consumables: SOMETIMES, valuables: SOMETIMES }, wealth: ['common', 'comfortable'], owners: ['people'], places: ['temple'], coins: true }),
-  profile('Sailor', { types: { gear: OFTEN, junk: OFTEN, keepsakes: OFTEN, weapons: SOMETIMES, papers: SOMETIMES, tools: SOMETIMES }, wealth: ['destitute', 'common'], owners: ['people'], places: ['ship'], coins: true, odd: 20 }),
-  profile('Skeleton or zombie', { types: { junk: OFTEN, keepsakes: OFTEN, weapons: SOMETIMES, armor: SOMETIMES, valuables: SOMETIMES }, wealth: ['destitute', 'common'], owners: ['undead'], places: ['dungeon'], count: 3, odd: 10 }),
+  profile('Noble', { types: { valuables: OFTEN, keepsakes: OFTEN, papers: OFTEN, gear: SOMETIMES, weapons: SOMETIMES }, wealth: ['wealthy', 'aristocratic'], owners: ['people'], places: ['town'], coins: true }),
+  profile('Priest', { types: { gear: OFTEN, papers: OFTEN, keepsakes: SOMETIMES, consumables: SOMETIMES, valuables: SOMETIMES }, wealth: ['poor', 'modest', 'comfortable'], owners: ['people'], places: ['temple'], coins: true }),
+  profile('Sailor', { types: { gear: OFTEN, junk: OFTEN, keepsakes: OFTEN, weapons: SOMETIMES, papers: SOMETIMES, tools: SOMETIMES }, wealth: ['wretched', 'squalid', 'poor', 'modest'], owners: ['people'], places: ['ship'], coins: true, odd: 20 }),
+  profile('Skeleton or zombie', { types: { junk: OFTEN, keepsakes: OFTEN, weapons: SOMETIMES, armor: SOMETIMES, valuables: SOMETIMES }, wealth: ['wretched', 'squalid', 'poor', 'modest'], owners: ['undead'], places: ['dungeon'], count: 3, odd: 10 }),
   profile('Beast', { types: { materials: OFTEN, junk: SOMETIMES }, owners: ['beast'], places: ['wilderness'], count: 3, odd: 5 }),
   profile('Monster\'s lair', { types: { materials: OFTEN, junk: OFTEN, valuables: OFTEN, weapons: SOMETIMES, armor: SOMETIMES, keepsakes: SOMETIMES }, owners: ['monster'], count: 7, coins: true, odd: 20 }),
   profile('Construct', { types: { materials: OFTEN, junk: SOMETIMES }, owners: ['construct'], count: 3 }),
@@ -137,13 +140,15 @@ export const fillIn = (text: string, dice: Dice = cryptoDice) => text.replace(/\
   return part.includes('/') ? pick(part.split('/'), dice)!.trim() : whole
 })
 
-/** What someone of each wealth carries. */
+/** What someone of each wealth carries: 2d6 days of what the SRD says their lifestyle costs. The 2d6 is ours. */
 const COINS: Record<string, string> = {
-  destitute: '{2d6} CP',
-  common: '{3d6} CP and {1d6} SP',
-  comfortable: '{3d6} SP and {2d6} GP',
-  wealthy: '{2d6} SP and {6d6} GP',
-  noble: '{4d6x10} GP and {2d6} PP',
+  wretched: 'None',
+  squalid: '{2d6} SP',
+  poor: '{2d6x2} SP',
+  modest: '{2d6} GP',
+  comfortable: '{2d6x2} GP',
+  wealthy: '{2d6x4} GP',
+  aristocratic: '{2d6x10} GP',
 }
 
 /** Small things worth stealing. */

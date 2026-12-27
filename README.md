@@ -254,14 +254,15 @@ Pick a profile (Goblin, Military officer, Blacksmith's workshop) or set the filt
 - **What to look for** sets each type to Never, Sometimes or Often. Often is three times as likely. **Useful only** and **Flavor only** set them all at once. Mounts and vehicles stay out until you ask for them.
 - **Wealth**, **Who has it** and **Where** narrow it down. Ticking two in a group finds either. An item with no tags in a group fits all of it. **Used for crafting** only finds items tagged with that craft.
 - **Chance of something out of place** can swap one item for something from another wealth, or from a person if a beast had it. Craft filters turn it off.
+- **Wealth** uses the SRD's lifestyles, Wretched to Aristocratic. The SRD gives their cost a day but not what they own, so the rest is ours: each finds SRD items worth one day to 30 days of that cost, and carries 2d6 days of it in coins. Wretched is free, so it finds what Squalid does and has no coins. Squalid has no minimum and Aristocratic no maximum.
 - It rolls the type first, then the item, so a type with a long list doesn't crowd out the others. Nothing comes up twice in one roll.
 - **Your own items** and **Your own profiles** are saved on the server, so players can't read them. A name can have parts that are rolled: `{name}`, `{2d6}`, `{2d6x10}` or `{red/blue}`.
 
 **How it works**
 
 - `shared/dm/loot.ts` has the tags, profiles, coins and rolling; `ownLoot.ts` the saving. Both are tested in `loot.test.ts`.
-- `scripts/srd-loot.mjs` makes `shared/dm/srdLoot.json`: the 198 pieces of equipment in the System Reference Document 5.2 (CC BY 4.0), from Open5e, with our tags. Change those tags in the script.
-- The SRD has no crafting materials, valuables, letters, keepsakes or junk, so those types are empty until you add your own items. The page says so when a profile looks for one, and when it can't fill the number of items asked for.
+- `scripts/srd-loot.mjs` makes `shared/dm/srdLoot.json`: the 198 pieces of equipment in the System Reference Document 5.2.1 (CC BY 4.0), from Open5e, and its 100 trinkets, from `scripts/srd-trinkets.mjs`. The tags, and which type each trinket is, are ours. Change them in the scripts. All 198 prices were checked against Wizards' own PDF on 2026-12-26.
+- The SRD has no crafting materials or valuables, so those types are empty until you add your own items. The page says so when a profile looks for one, and when it can't fill the number of items asked for.
 
 ### Spell Scroll generator (`/dm/scrolls`)
 
